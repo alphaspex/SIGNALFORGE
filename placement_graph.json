@@ -1,0 +1,20 @@
+{
+  "fe-auth": {
+    "kind": "page",
+    "pages": [
+      "auth"
+    ]
+  },
+  "fe-dashboard": {
+    "kind": "page",
+    "pages": [
+      "dashboard"
+    ]
+  },
+  "fe-landing": {
+    "kind": "page",
+    "pages": [
+      "home"
+    ]
+  }
+}
