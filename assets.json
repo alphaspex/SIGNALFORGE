@@ -9,6 +9,26 @@
       "srv-auth"
     ]
   },
+  "bookings-store.json": {
+    "description": "Initial bookings store for srv-bookings with bookings object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "bookings-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-bookings/bookings-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-bookings"
+    ]
+  },
+  "config-store.json": {
+    "description": "Missing config store referenced by srv-config logic; create initial empty bundle with defaults path for srv-config",
+    "id": "config-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-config/config-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-config"
+    ]
+  },
   "customers-store.json": {
     "description": "Initial customers store for srv-customers with customers object",
     "id": "customers-store.json",
@@ -17,6 +37,26 @@
     "type": "json",
     "used_by": [
       "srv-customers"
+    ]
+  },
+  "employees-store.json": {
+    "description": "Initial employees store for srv-employees with employees object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "employees-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-employees/employees-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-employees"
+    ]
+  },
+  "invoices-store.json": {
+    "description": "Initial invoices store for srv-invoices with invoices object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "invoices-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-invoices/invoices-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-invoices"
     ]
   },
   "orders-store.json": {
