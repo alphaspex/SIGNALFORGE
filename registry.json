@@ -262,6 +262,88 @@
       }
     }
   },
+  "fe-documents": {
+    "capabilities": {
+      "clearError": {
+        "comment": "hide and clear list error"
+      },
+      "clearForm": {
+        "comment": "clear all form fields hidden id and form error"
+      },
+      "clearFormError": {
+        "comment": "hide and clear form error"
+      },
+      "getFormValues": {
+        "comment": "get current form values including hidden document_id"
+      },
+      "getSearchValue": {
+        "comment": "get current search toolbar value"
+      },
+      "getStatusFilter": {
+        "comment": "get current status filter value"
+      },
+      "renderRow": {
+        "comment": "append one document row to tbody"
+      },
+      "renderRows": {
+        "comment": "replace tbody rows with supplied documents"
+      },
+      "setControlsEnabled": {
+        "comment": "enable or disable toolbar form and row controls for double-submit guard"
+      },
+      "setError": {
+        "comment": "show list error text"
+      },
+      "setFormEnabled": {
+        "comment": "enable or disable form fields and save cancel buttons"
+      },
+      "setFormError": {
+        "comment": "show form error text"
+      },
+      "setFormValues": {
+        "comment": "set provided form fields preserving others"
+      },
+      "setStatusFilterOptions": {
+        "comment": "populate status filter options keeping generic All"
+      },
+      "showFormView": {
+        "comment": "show form view and hide list view"
+      },
+      "showListView": {
+        "comment": "show list view and hide form view"
+      }
+    },
+    "signals": {
+      "DOCUMENTS_LOAD": {
+        "comment": "load documents",
+        "payload": {
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "DOCUMENT_CREATE_REQUEST": {
+        "comment": "create document",
+        "payload": {
+          "actor_role": "string",
+          "description": "string",
+          "file_name": "string",
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "DOCUMENT_UPDATE_REQUEST": {
+        "comment": "update document",
+        "payload": {
+          "actor_role": "string",
+          "description": "string",
+          "document_id": "string",
+          "file_name": "string",
+          "status": "string",
+          "title": "string"
+        }
+      }
+    }
+  },
   "fe-employees": {
     "capabilities": {
       "clearError": {

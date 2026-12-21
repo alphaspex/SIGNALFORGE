@@ -23,6 +23,12 @@
       "customers"
     ]
   },
+  "fe-documents": {
+    "kind": "page",
+    "pages": [
+      "documents"
+    ]
+  },
   "fe-employees": {
     "kind": "page",
     "pages": [

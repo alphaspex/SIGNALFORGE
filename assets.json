@@ -39,6 +39,16 @@
       "srv-customers"
     ]
   },
+  "documents-store.json": {
+    "description": "Initial documents store for srv-documents with documents object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "documents-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-documents/documents-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-documents"
+    ]
+  },
   "employees-store.json": {
     "description": "Initial employees store for srv-employees with employees object; Stage1 ephemeral with PostgreSQL migration path",
     "id": "employees-store.json",
