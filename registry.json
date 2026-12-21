@@ -60,6 +60,86 @@
       }
     }
   },
+  "fe-bookings": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error message"
+      },
+      "clearForm": {
+        "comment": "clear form values"
+      },
+      "getBookingId": {
+        "comment": "get current booking_id for update"
+      },
+      "getFormValues": {
+        "comment": "get customer_id title status date and booking_id"
+      },
+      "getSearchValue": {
+        "comment": "get search input value"
+      },
+      "getStatusFilter": {
+        "comment": "get status filter value"
+      },
+      "renderBookings": {
+        "comment": "render bookings rows into table"
+      },
+      "setBookings": {
+        "comment": "render bookings rows into table"
+      },
+      "setControlsDisabled": {
+        "comment": "disable or enable controls"
+      },
+      "setControlsEnabled": {
+        "comment": "enable or disable controls for double-submit guard"
+      },
+      "setError": {
+        "comment": "show error message"
+      },
+      "setFormValues": {
+        "comment": "set form values including date"
+      },
+      "showCreate": {
+        "comment": "show create form"
+      },
+      "showList": {
+        "comment": "show bookings list"
+      },
+      "showUpdate": {
+        "comment": "show edit form optionally with values"
+      }
+    },
+    "signals": {
+      "BOOKINGS_LOAD": {
+        "comment": "load bookings with search and status filter",
+        "payload": {
+          "actor_role": "string",
+          "search": "string",
+          "status": "string"
+        }
+      },
+      "BOOKING_CREATE_REQUEST": {
+        "comment": "create booking request",
+        "payload": {
+          "actor_role": "string",
+          "customer_id": "string",
+          "date": "string",
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "BOOKING_UPDATE_REQUEST": {
+        "comment": "update booking request",
+        "payload": {
+          "actor_role": "string",
+          "booking_id": "string",
+          "customer_id": "string",
+          "date": "string",
+          "status": "string",
+          "title": "string"
+        }
+      }
+    }
+  },
   "fe-config": {
     "capabilities": {
       "clearError": {
@@ -177,6 +257,149 @@
           "email": "string",
           "name": "string",
           "phone": "string",
+          "status": "string"
+        }
+      }
+    }
+  },
+  "fe-employees": {
+    "capabilities": {
+      "clearError": {
+        "comment": "hide and clear fe-employees-error"
+      },
+      "clearForm": {
+        "comment": "clear form, role=Regular user, status=Active"
+      },
+      "getFormValues": {
+        "comment": "return {employee_id,name,email,role,status} from form fields"
+      },
+      "getSearchValue": {
+        "comment": "return fe-employees-search value"
+      },
+      "getStatusFilter": {
+        "comment": "return fe-employees-status-filter value"
+      },
+      "renderEmployees": {
+        "comment": "render employee rows into fe-employees-tbody; each row has .fe-employees-edit-btn with data-employee-id"
+      },
+      "setControlsEnabled": {
+        "comment": "enable/disable search, status filter, create and row edit buttons"
+      },
+      "setError": {
+        "comment": "show message in fe-employees-error"
+      },
+      "setFormEnabled": {
+        "comment": "enable/disable form fields and save/cancel for double-submit guard"
+      },
+      "setFormValues": {
+        "comment": "set form fields from {employee_id|id,name,email,role,status}"
+      },
+      "showCreate": {
+        "comment": "show create form view and clear form"
+      },
+      "showList": {
+        "comment": "show list view, hide form view"
+      },
+      "showUpdate": {
+        "comment": "show edit form view, optionally setFormValues(values)"
+      }
+    },
+    "signals": {
+      "EMPLOYEES_LOAD": {
+        "comment": "load employees",
+        "payload": {
+          "actor_role": "string",
+          "status": "string"
+        }
+      },
+      "EMPLOYEE_CREATE_REQUEST": {
+        "comment": "create employee",
+        "payload": {
+          "actor_role": "string",
+          "email": "string",
+          "name": "string",
+          "role": "string",
+          "status": "string"
+        }
+      },
+      "EMPLOYEE_UPDATE_REQUEST": {
+        "comment": "update employee",
+        "payload": {
+          "actor_role": "string",
+          "email": "string",
+          "employee_id": "string",
+          "name": "string",
+          "role": "string",
+          "status": "string"
+        }
+      }
+    }
+  },
+  "fe-invoices": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error message"
+      },
+      "clearForm": {
+        "comment": "clear create/edit form"
+      },
+      "getForm": {
+        "comment": "get create/edit form values"
+      },
+      "getSearch": {
+        "comment": "get search text"
+      },
+      "getStatusFilter": {
+        "comment": "get status filter value"
+      },
+      "renderRows": {
+        "comment": "render invoice rows into table"
+      },
+      "setError": {
+        "comment": "show error message"
+      },
+      "setForm": {
+        "comment": "set create/edit form values"
+      },
+      "showCreate": {
+        "comment": "show create form view"
+      },
+      "showEdit": {
+        "comment": "show edit form view with optional data"
+      },
+      "showForm": {
+        "comment": "show create or edit form view"
+      },
+      "showList": {
+        "comment": "show list view"
+      }
+    },
+    "signals": {
+      "INVOICES_LOAD": {
+        "comment": "load invoices",
+        "payload": {
+          "actor_role": "string?",
+          "status": "string?"
+        }
+      },
+      "INVOICE_CREATE_REQUEST": {
+        "comment": "create invoice",
+        "payload": {
+          "actor_role": "string?",
+          "amount": "float",
+          "customer_id": "string",
+          "due_date": "string",
+          "status": "string"
+        }
+      },
+      "INVOICE_UPDATE_REQUEST": {
+        "comment": "update invoice",
+        "payload": {
+          "actor_role": "string?",
+          "amount": "float",
+          "customer_id": "string",
+          "due_date": "string",
+          "invoice_id": "string",
           "status": "string"
         }
       }

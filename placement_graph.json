@@ -5,6 +5,12 @@
       "auth"
     ]
   },
+  "fe-bookings": {
+    "kind": "page",
+    "pages": [
+      "bookings"
+    ]
+  },
   "fe-config": {
     "kind": "page",
     "pages": [
@@ -15,6 +21,18 @@
     "kind": "page",
     "pages": [
       "customers"
+    ]
+  },
+  "fe-employees": {
+    "kind": "page",
+    "pages": [
+      "employees"
+    ]
+  },
+  "fe-invoices": {
+    "kind": "page",
+    "pages": [
+      "invoices"
     ]
   },
   "fe-orders": {
