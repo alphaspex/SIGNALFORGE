@@ -16,5 +16,17 @@
     "pages": [
       "customers"
     ]
+  },
+  "fe-orders": {
+    "kind": "page",
+    "pages": [
+      "orders"
+    ]
+  },
+  "fe-products": {
+    "kind": "page",
+    "pages": [
+      "products"
+    ]
   }
 }

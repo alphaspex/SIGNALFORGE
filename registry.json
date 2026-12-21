@@ -181,5 +181,149 @@
         }
       }
     }
+  },
+  "fe-orders": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error"
+      },
+      "clearForm": {
+        "comment": "clear form"
+      },
+      "getFormValues": {
+        "comment": "get form values"
+      },
+      "getSearchValue": {
+        "comment": "get search value"
+      },
+      "getStatusFilter": {
+        "comment": "get status filter value"
+      },
+      "renderOrdersRows": {
+        "comment": "render orders rows"
+      },
+      "setControlsEnabled": {
+        "comment": "enable or disable toolbar controls"
+      },
+      "setError": {
+        "comment": "set error message"
+      },
+      "setFormEnabled": {
+        "comment": "enable or disable form controls"
+      },
+      "setFormValues": {
+        "comment": "set form values"
+      },
+      "setSearchValue": {
+        "comment": "set search value"
+      },
+      "setStatusFilter": {
+        "comment": "set status filter value"
+      },
+      "showCreateView": {
+        "comment": "show create view"
+      },
+      "showEditView": {
+        "comment": "show edit view"
+      },
+      "showListView": {
+        "comment": "show list view"
+      }
+    },
+    "signals": {
+      "ORDERS_LOAD": {
+        "comment": "load orders list",
+        "payload": {
+          "actor_role": "string",
+          "customer_id": "string",
+          "status": "string"
+        }
+      },
+      "ORDER_CREATE_REQUEST": {
+        "comment": "create order request",
+        "payload": {
+          "customer_id": "string",
+          "quantity": "float",
+          "status": "string",
+          "total": "float"
+        }
+      },
+      "ORDER_UPDATE_REQUEST": {
+        "comment": "update order request",
+        "payload": {
+          "customer_id": "string",
+          "order_id": "string",
+          "quantity": "float",
+          "status": "string",
+          "total": "float"
+        }
+      }
+    }
+  },
+  "fe-products": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear and hide error area"
+      },
+      "clearForm": {
+        "comment": "clear create/edit form fields"
+      },
+      "getFormValues": {
+        "comment": "get current form values"
+      },
+      "getSearchValue": {
+        "comment": "get search input value"
+      },
+      "getStatusFilter": {
+        "comment": "get status filter value"
+      },
+      "renderProducts": {
+        "comment": "render products list into table"
+      },
+      "setError": {
+        "comment": "show error message or clear if empty"
+      },
+      "setFormValues": {
+        "comment": "set form values for editing"
+      },
+      "showCreate": {
+        "comment": "show empty create form"
+      },
+      "showList": {
+        "comment": "hide form and show list"
+      },
+      "showUpdate": {
+        "comment": "show edit form preserving values"
+      }
+    },
+    "signals": {
+      "PRODUCTS_LOAD": {
+        "comment": "load products",
+        "payload": {
+          "actor_role": "string",
+          "search": "string",
+          "status": "string"
+        }
+      },
+      "PRODUCT_CREATE_REQUEST": {
+        "comment": "create product",
+        "payload": {
+          "actor_role": "string",
+          "name": "string",
+          "price": "float",
+          "status": "string"
+        }
+      },
+      "PRODUCT_UPDATE_REQUEST": {
+        "comment": "update product",
+        "payload": {
+          "actor_role": "string",
+          "name": "string",
+          "price": "float",
+          "product_id": "string",
+          "status": "string"
+        }
+      }
+    }
   }
 }
