@@ -28,5 +28,11 @@
     "pages": [
       "products"
     ]
+  },
+  "fe-tasks": {
+    "kind": "page",
+    "pages": [
+      "tasks"
+    ]
   }
 }

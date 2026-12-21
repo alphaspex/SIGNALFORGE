@@ -325,5 +325,72 @@
         }
       }
     }
+  },
+  "fe-tasks": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error message"
+      },
+      "clearForm": {
+        "comment": "reset create/edit form"
+      },
+      "getFormValues": {
+        "comment": "read current form values"
+      },
+      "getSearch": {
+        "comment": "read search text"
+      },
+      "getStatusFilter": {
+        "comment": "read status filter value"
+      },
+      "setError": {
+        "comment": "show or clear error message"
+      },
+      "setFormValues": {
+        "comment": "populate create/edit form values"
+      },
+      "setSearch": {
+        "comment": "set search text"
+      },
+      "setStatusFilter": {
+        "comment": "set status filter value"
+      },
+      "setTasks": {
+        "comment": "render tasks table rows from task list"
+      }
+    },
+    "signals": {
+      "TASKS_LOAD": {
+        "comment": "load tasks",
+        "payload": {
+          "actor_role": "string",
+          "search": "string",
+          "status": "string"
+        }
+      },
+      "TASK_CREATE_REQUEST": {
+        "comment": "create task",
+        "payload": {
+          "actor_role": "string",
+          "assignee": "string",
+          "description": "string",
+          "due_date": "string",
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "TASK_UPDATE_REQUEST": {
+        "comment": "update task",
+        "payload": {
+          "actor_role": "string",
+          "assignee": "string",
+          "description": "string",
+          "due_date": "string",
+          "status": "string",
+          "task_id": "string",
+          "title": "string"
+        }
+      }
+    }
   }
 }
