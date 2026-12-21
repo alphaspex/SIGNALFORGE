@@ -1,1 +1,63 @@
-{}
+{
+  "fe-auth": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error message"
+      },
+      "setError": {
+        "comment": "set error message"
+      },
+      "setProfile": {
+        "comment": "set profile name email and role"
+      },
+      "setRole": {
+        "comment": "set role badge text"
+      },
+      "showLogin": {
+        "comment": "show login view"
+      },
+      "showProfile": {
+        "comment": "show profile view"
+      },
+      "showRegister": {
+        "comment": "show register view"
+      }
+    },
+    "signals": {
+      "AUTH_FAILED": {
+        "comment": "auth failed with message",
+        "payload": {
+          "message": "string"
+        }
+      },
+      "AUTH_SUCCESS": {
+        "comment": "auth succeeded with token and profile",
+        "payload": {
+          "email": "string",
+          "name": "string",
+          "role": "string",
+          "token": "string"
+        }
+      },
+      "LOGIN_REQUEST": {
+        "comment": "request login with email password",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "LOGOUT": {
+        "comment": "logout and clear session",
+        "payload": {}
+      },
+      "REGISTER_REQUEST": {
+        "comment": "request register with email name password",
+        "payload": {
+          "email": "string",
+          "name": "string",
+          "password": "string"
+        }
+      }
+    }
+  }
+}

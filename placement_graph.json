@@ -1,1 +1,8 @@
-{}
+{
+  "fe-auth": {
+    "kind": "page",
+    "pages": [
+      "auth"
+    ]
+  }
+}
