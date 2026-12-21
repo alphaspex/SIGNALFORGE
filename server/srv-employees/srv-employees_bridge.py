@@ -1,6 +1,5 @@
 # >>> declare_bridge
 def declare_bridge(ctx):
-    ctx.uses('json')
     ctx.route('/api/employees', 'GET', 'employees-list')
     ctx.route('/api/employees', 'POST', 'employees-create')
     ctx.route('/api/employees/:employee_id', 'PUT', 'employees-update')
