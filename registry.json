@@ -262,6 +262,31 @@
       }
     }
   },
+  "fe-dashboard": {
+    "capabilities": {
+      "shapeQuery": {
+        "comment": "Return dashboard DOM refs for summary, search, filter, table body, error and loading controls"
+      }
+    },
+    "signals": {
+      "DASHBOARD_LOAD": {
+        "comment": "load dashboard summary and table",
+        "payload": {
+          "actor_role": "string",
+          "query": "string",
+          "status": "string"
+        }
+      },
+      "DASHBOARD_SEARCH_REQUEST": {
+        "comment": "request dashboard search",
+        "payload": {
+          "actor_role": "string",
+          "query": "string",
+          "status": "string"
+        }
+      }
+    }
+  },
   "fe-documents": {
     "capabilities": {
       "clearError": {
@@ -487,6 +512,86 @@
       }
     }
   },
+  "fe-notifications": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error message"
+      },
+      "clearForm": {
+        "comment": "clear form values including hidden notification_id"
+      },
+      "disableControls": {
+        "comment": "disable all controls"
+      },
+      "enableControls": {
+        "comment": "enable all controls"
+      },
+      "getFilters": {
+        "comment": "get search and status filters"
+      },
+      "getFormValues": {
+        "comment": "get form values including hidden notification_id"
+      },
+      "getSearch": {
+        "comment": "get search filter value"
+      },
+      "getStatusFilter": {
+        "comment": "get status filter value"
+      },
+      "renderRows": {
+        "comment": "render notification rows into table body"
+      },
+      "setControlsEnabled": {
+        "comment": "enable or disable all controls for double-submit guard"
+      },
+      "setError": {
+        "comment": "set error message"
+      },
+      "setFormValues": {
+        "comment": "set form values including hidden notification_id"
+      },
+      "showCreateView": {
+        "comment": "show create view with cleared form"
+      },
+      "showListView": {
+        "comment": "show list view"
+      },
+      "showUpdateView": {
+        "comment": "show update/edit view"
+      }
+    },
+    "signals": {
+      "NOTIFICATIONS_LOAD": {
+        "comment": "load/search/filter notifications; title carries search text",
+        "payload": {
+          "actor_role": "string",
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "NOTIFICATION_CREATE_REQUEST": {
+        "comment": "create notification request",
+        "payload": {
+          "actor_role": "string",
+          "due_date": "string",
+          "message": "string",
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "NOTIFICATION_UPDATE_REQUEST": {
+        "comment": "update notification request",
+        "payload": {
+          "actor_role": "string",
+          "due_date": "string",
+          "message": "string",
+          "notification_id": "string",
+          "status": "string",
+          "title": "string"
+        }
+      }
+    }
+  },
   "fe-orders": {
     "capabilities": {
       "clearError": {
@@ -627,6 +732,72 @@
           "price": "float",
           "product_id": "string",
           "status": "string"
+        }
+      }
+    }
+  },
+  "fe-reports": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error message"
+      },
+      "getFormValues": {
+        "comment": "get create/generate form values"
+      },
+      "getSearchValue": {
+        "comment": "get current search text"
+      },
+      "getStatusFilter": {
+        "comment": "get current status filter value"
+      },
+      "renderReports": {
+        "comment": "render reports table rows"
+      },
+      "setControlsDisabled": {
+        "comment": "disable all controls for double-submit guard"
+      },
+      "setControlsEnabled": {
+        "comment": "enable all controls"
+      },
+      "setError": {
+        "comment": "show error message"
+      },
+      "setReports": {
+        "comment": "alias for renderReports"
+      },
+      "showCreate": {
+        "comment": "show create report form"
+      },
+      "showGenerate": {
+        "comment": "show generate report form"
+      },
+      "showList": {
+        "comment": "show reports list view"
+      }
+    },
+    "signals": {
+      "REPORTS_LOAD": {
+        "comment": "load reports with optional status filter",
+        "payload": {
+          "status": "string"
+        }
+      },
+      "REPORT_CREATE_REQUEST": {
+        "comment": "create report request",
+        "payload": {
+          "config_value": "string",
+          "module_id": "string",
+          "status": "string",
+          "title": "string"
+        }
+      },
+      "REPORT_GENERATE_REQUEST": {
+        "comment": "generate report request",
+        "payload": {
+          "config_value": "string",
+          "module_id": "string",
+          "status": "string",
+          "title": "string"
         }
       }
     }

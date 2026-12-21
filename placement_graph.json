@@ -23,6 +23,12 @@
       "customers"
     ]
   },
+  "fe-dashboard": {
+    "kind": "page",
+    "pages": [
+      "dashboard"
+    ]
+  },
   "fe-documents": {
     "kind": "page",
     "pages": [
@@ -41,6 +47,12 @@
       "invoices"
     ]
   },
+  "fe-notifications": {
+    "kind": "page",
+    "pages": [
+      "notifications"
+    ]
+  },
   "fe-orders": {
     "kind": "page",
     "pages": [
@@ -51,6 +63,12 @@
     "kind": "page",
     "pages": [
       "products"
+    ]
+  },
+  "fe-reports": {
+    "kind": "page",
+    "pages": [
+      "reports"
     ]
   },
   "fe-tasks": {
