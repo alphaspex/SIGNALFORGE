@@ -32,6 +32,54 @@ No third-party Python dependencies are required by the declared imports
 default export. If dependencies are added later, install them in your image
 build before the start command.
 
+## Environment variables — confirmed vs. assumed (req-013 audit)
+
+Audit scope: root `Dockerfile` and this `DEPLOYMENT.md` only. `_framework/*`
+was not inspected or edited, and `imports.json` was not created or edited.
+Line citations refer to the files as provided in this round. Placeholder
+examples below are illustrative only and are not real secrets or real hosts.
+
+### Confirmed (evidenced in built infra files)
+
+| Variable / setting | Purpose | Required vs. optional / default | Safe placeholder example | Evidence |
+|---|---|---|---|---|
+| `HOST` | Bind address for the backend process | Optional; default `0.0.0.0` (`Dockerfile:15`, `DEPLOYMENT.md:22`) | `0.0.0.0` | `Dockerfile:4` documents `HOST` (default `0.0.0.0`); `Dockerfile:15` sets `ENV HOST=0.0.0.0`; `DEPLOYMENT.md:21-22` repeats the default |
+| `PORT` | Bind port for the backend process; respects a runtime-injected `$PORT` | Optional; default `8000` — do NOT treat as required (`Dockerfile:16`, `DEPLOYMENT.md:23`) | `8000` | `Dockerfile:4` documents `PORT` (default `8000`); `Dockerfile:13-16` sets `PORT=8000` and notes hosts may override; `Dockerfile:21-23` healthcheck reads `$PORT` with `8000` fallback; `DEPLOYMENT.md:23` notes many hosts inject their own `$PORT` |
+| Start command `python _framework/http_server.py` | Backend entrypoint (not an env var; listed to anchor the contract) | Fixed by the export runtime contract | `python _framework/http_server.py` | `Dockerfile:3`, `Dockerfile:25` (`CMD ["python", "_framework/http_server.py"]`); `DEPLOYMENT.md:16`, `DEPLOYMENT.md:20` |
+| Health endpoint `GET /_framework/health` | Liveness/readiness check returning HTTP 200 JSON (not an env var) | Fixed by the export runtime contract | `GET /_framework/health` | `Dockerfile:5`, `Dockerfile:22-23` (HEALTHCHECK); `DEPLOYMENT.md:24` |
+| `EXPOSE 8000` | Container metadata documenting the default port (not an env var) | Default only; runtime `$PORT` may differ | `8000` | `Dockerfile:18`; `DEPLOYMENT.md` Option B1 describes `EXPOSE 8000` with runtime override |
+
+No other environment variable is confirmed by the `Dockerfile`. In
+particular, the `Dockerfile` sets only `HOST` and `PORT` (`Dockerfile:15-16`).
+
+### Assumed / unconfirmed (explicitly NOT architect-confirmed facts)
+
+| Name | Status | Why it is not confirmed | Safe placeholder example |
+|---|---|---|---|
+| Frontend API base URL variable (exact name unknown) | Assumed/generic only | This guide's wiring section ("How frontend and backend connect") describes configuring an API base URL via environment/host settings but does not evidence one exact variable name in any built artifact audited here. Do not invent a name; use whatever exact name the frontend build/host actually provides, if any. | `https://example.invalid` (placeholder only) |
+| `TITANKRON_PUBLIC_URL` | Unconfirmed | Mentioned in the prior version of this guide (`DEPLOYMENT.md:25-26`) but not evidenced in the `Dockerfile` or any other built artifact audited here. Listed here only to flag it as unconfirmed; do not rely on it as a confirmed contract. | `https://example.invalid` (placeholder only) |
+| `TITANKRON_LOG_INGEST_URL` | Unconfirmed | Mentioned in the prior version of this guide (`DEPLOYMENT.md:27`) but not evidenced in the `Dockerfile` or any other built artifact audited here. | `https://example.invalid` (placeholder only) |
+| `TITANKRON_LOG_INGEST_TOKEN` | Unconfirmed | Mentioned in the prior version of this guide (`DEPLOYMENT.md:28`) but not evidenced in the `Dockerfile` or any other built artifact audited here. Never commit a real value; if a host provides one, set it only in backend host settings. | `example-placeholder-token` (placeholder only, not a real secret) |
+
+### Where to set variables (host-agnostic, no provider lock-in)
+
+- All-in-one (frontend + backend together, Option B1): set `HOST`/`PORT`
+  in the container/host runtime environment (e.g. `docker run -e PORT=8000 -e HOST=0.0.0.0`, or the host's env settings). If the platform injects
+  `$PORT`, leave `PORT` unset/overridden by the platform — it is optional
+  with default `8000`. The frontend API base URL can be empty/relative
+  (same origin) in this mode.
+- Split-hosted (Option B2): set `HOST`/`PORT` only on the backend host;
+  set the frontend API base URL (exact name per the frontend's actual
+  wiring — see Assumed above) in the frontend host's settings to the
+  backend's public base URL, using a placeholder-style example such as
+  `https://example.invalid` until a real public URL is known.
+- Frontend alone (Option A): no backend `HOST`/`PORT` and no Python
+  process are needed on the static host; only the frontend API base URL
+  setting applies, and only if a separately hosted backend is used.
+
+Empty `bridge_log_index` / `server_bridge_log_index` before deployment is
+normal pre-deploy Stage 1 state, not a blocker for this documentation.
+
 ## Option A — Frontend alone (static deployment)
 
 Use this when you only need the UI and do not need live backend data, or when
