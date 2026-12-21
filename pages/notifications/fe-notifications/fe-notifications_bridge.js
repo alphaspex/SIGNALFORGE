@@ -1,5 +1,0 @@
-// >>> wire
-function wire(ctx) { return (
-(ctx) => { const schema = {actor_role:'string?', notification_id:'string?', title:'string?', message:'string?', status:'string?', due_date:'string?'}; ctx.endpoint('loadNotifications','/api/notifications',schema,'notifications-list',{method:'GET'}); ctx.endpoint('createNotification','/api/notifications',schema,'notifications-create',{method:'POST'}); ctx.endpoint('updateNotification','/api/notifications/:notification_id',schema,'notifications-update',{method:'PUT'}); ctx.route('NOTIFICATIONS_LOAD','loadNotifications'); ctx.route('NOTIFICATION_CREATE_REQUEST','createNotification'); ctx.route('NOTIFICATION_UPDATE_REQUEST','updateNotification'); ctx.validate([{field:'notification_id',required:true,endpoint:'updateNotification',message:'notification_id is required for update'}]); ctx.declareFlow({name:'notifications-crud',steps:['NOTIFICATIONS_LOAD->loadNotifications','NOTIFICATION_CREATE_REQUEST->createNotification','NOTIFICATION_UPDATE_REQUEST->updateNotification'],comment:'PUT path notification_id takes precedence over body; requires non-empty notification_id'}); }
-)(ctx); }
-// <<< wire

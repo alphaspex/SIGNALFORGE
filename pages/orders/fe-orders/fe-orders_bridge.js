@@ -1,5 +1,0 @@
-// >>> wire
-function wire(ctx) { return (
-(ctx) => { const schema = {actor_role:'string?', customer_id:'string?', order_id:'string?', quantity:'float?', status:'string?', total:'float?'}; ctx.endpoint('listOrders','/api/orders',schema,'orders-list',{method:'GET'}); ctx.endpoint('createOrder','/api/orders',schema,'orders-create',{method:'POST'}); ctx.endpoint('updateOrder','/api/orders/:order_id',schema,'orders-update',{method:'PUT'}); ctx.route('ORDERS_LOAD','listOrders'); ctx.route('ORDER_CREATE_REQUEST','createOrder'); ctx.route('ORDER_UPDATE_REQUEST','updateOrder'); ctx.validate({field:'actor_role',type:'string',required:false}); ctx.validate({field:'customer_id',type:'string',required:true,endpoints:['createOrder','updateOrder']}); ctx.validate({field:'order_id',type:'string',required:true,endpoints:['updateOrder']}); ctx.validate({field:'quantity',type:'float',required:false}); ctx.validate({field:'status',type:'string',required:false}); ctx.validate({field:'total',type:'float',required:false}); ctx.declareFlow('orders_crud',['listOrders','createOrder','updateOrder']); }
-)(ctx); }
-// <<< wire
