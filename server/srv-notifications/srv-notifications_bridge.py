@@ -1,6 +1,5 @@
 # >>> declare_bridge
 def declare_bridge(ctx):
-    ctx.uses('json')
     ctx.feeds('srv-notifications')
     ctx.route('/api/notifications', 'GET', 'notifications-list')
     ctx.route('/api/notifications', 'POST', 'notifications-create')
