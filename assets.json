@@ -69,6 +69,16 @@
       "srv-invoices"
     ]
   },
+  "notifications-store.json": {
+    "description": "Initial notifications store for srv-notifications with notifications object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "notifications-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-notifications/notifications-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-notifications"
+    ]
+  },
   "orders-store.json": {
     "description": "Initial orders store for srv-orders with orders object; Stage1 ephemeral with PostgreSQL migration path",
     "id": "orders-store.json",
@@ -87,6 +97,16 @@
     "type": "json",
     "used_by": [
       "srv-products"
+    ]
+  },
+  "reports-store.json": {
+    "description": "Initial reports store for srv-reports with reports object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "reports-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-reports/reports-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-reports"
     ]
   },
   "tasks-store.json": {
