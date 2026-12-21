@@ -31,7 +31,6 @@ def _validate_update_document_id(payload):
 
 # >>> declare_bridge
 def declare_bridge(ctx):
-    ctx.uses('json')
     ctx.feeds('srv-documents')
     ctx.route('/api/documents', 'GET', 'documents-list')
     ctx.route('/api/documents', 'POST', 'documents-create')

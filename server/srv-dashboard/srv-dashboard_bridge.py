@@ -1,6 +1,5 @@
 # >>> declare_bridge
 def declare_bridge(ctx):
-    ctx.uses('json')
     ctx.feeds('srv-dashboard')
     ctx.route('/api/dashboard/summary', 'GET', 'dashboard-summary')
     ctx.route('/api/dashboard/search', 'GET', 'dashboard-search')

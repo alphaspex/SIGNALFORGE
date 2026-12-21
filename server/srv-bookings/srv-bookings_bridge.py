@@ -1,6 +1,5 @@
 # >>> declare_bridge
 def declare_bridge(ctx):
-    ctx.uses('json')
     ctx.route('/api/bookings', 'GET', 'bookings-list')
     ctx.route('/api/bookings', 'POST', 'bookings-create')
     ctx.route('/api/bookings/:booking_id', 'PUT', 'bookings-update')
