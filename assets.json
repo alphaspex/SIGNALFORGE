@@ -18,5 +18,33 @@
     "used_by": [
       "srv-customers"
     ]
+  },
+  "orders-store.json": {
+    "description": "Initial orders store for srv-orders with orders object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "orders-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-orders/orders-store.json.json",
+    "type": "json",
+    "used_by": [
+      "srv-orders"
+    ]
+  },
+  "products-store.json": {
+    "description": "Initial products store for srv-products with products object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "products-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-products/products-store.json.json",
+    "type": "json",
+    "used_by": []
+  },
+  "tasks-store.json": {
+    "description": "Initial tasks store for srv-tasks with tasks object; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "tasks-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-tasks/tasks-store.json.json",
+    "type": "json",
+    "used_by": [
+      "srv-tasks"
+    ]
   }
 }
