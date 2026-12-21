@@ -35,7 +35,9 @@
     "lives_on": "server",
     "path": "assets/srv-products/products-store.json.json",
     "type": "json",
-    "used_by": []
+    "used_by": [
+      "srv-products"
+    ]
   },
   "tasks-store.json": {
     "description": "Initial tasks store for srv-tasks with tasks object; Stage1 ephemeral with PostgreSQL migration path",
