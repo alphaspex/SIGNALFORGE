@@ -4,5 +4,17 @@
     "pages": [
       "auth"
     ]
+  },
+  "fe-config": {
+    "kind": "page",
+    "pages": [
+      "admin"
+    ]
+  },
+  "fe-customers": {
+    "kind": "page",
+    "pages": [
+      "customers"
+    ]
   }
 }

@@ -59,5 +59,66 @@
         }
       }
     }
+  },
+  "fe-config": {
+    "capabilities": {
+      "clearError": {
+        "comment": "clear error area"
+      },
+      "getDefaultsNotice": {
+        "comment": "return defaults notice element for binding"
+      },
+      "getErrorArea": {
+        "comment": "return error area element for binding"
+      },
+      "getKvList": {
+        "comment": "return key value list element for binding"
+      },
+      "getModuleList": {
+        "comment": "return module list element for binding"
+      },
+      "getSaveControl": {
+        "comment": "return save control element for binding"
+      },
+      "setDefaultsNotice": {
+        "comment": "set defaults notice text"
+      },
+      "setEntries": {
+        "comment": "populate key value editor rows"
+      },
+      "setError": {
+        "comment": "show error message"
+      },
+      "setModules": {
+        "comment": "populate module list with toggles"
+      },
+      "setSaveEnabled": {
+        "comment": "enable or disable save control"
+      },
+      "setSaveStatus": {
+        "comment": "set save status text"
+      }
+    },
+    "signals": {
+      "CONFIG_LOAD": {
+        "comment": "request config load for selected module",
+        "payload": {
+          "actor_role": "string",
+          "moduleId": "string"
+        }
+      },
+      "CONFIG_SAVE_REQUEST": {
+        "comment": "request save of edited config entries",
+        "payload": {
+          "actor_role": "string",
+          "entries": "object",
+          "moduleId": "string"
+        }
+      }
+    }
+  },
+  "fe-customers": {
+    "capabilities": {},
+    "signals": {}
   }
 }

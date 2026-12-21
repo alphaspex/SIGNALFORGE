@@ -1,1 +1,22 @@
-{}
+{
+  "auth-store.json": {
+    "description": "Initial auth store for srv-auth with users and sessions objects; Stage1 ephemeral with PostgreSQL migration path",
+    "id": "auth-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-auth/auth-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-auth"
+    ]
+  },
+  "customers-store.json": {
+    "description": "Initial customers store for srv-customers with customers object",
+    "id": "customers-store.json",
+    "lives_on": "server",
+    "path": "assets/srv-customers/customers-store.json",
+    "type": "json",
+    "used_by": [
+      "srv-customers"
+    ]
+  }
+}
