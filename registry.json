@@ -153,6 +153,33 @@
         "comment": "show update form optionally populated"
       }
     },
-    "signals": {}
+    "signals": {
+      "CUSTOMERS_LOAD": {
+        "comment": "load customers with search and status filter",
+        "payload": {
+          "search": "string",
+          "status": "string"
+        }
+      },
+      "CUSTOMER_CREATE_REQUEST": {
+        "comment": "create customer request",
+        "payload": {
+          "email": "string",
+          "name": "string",
+          "phone": "string",
+          "status": "string"
+        }
+      },
+      "CUSTOMER_UPDATE_REQUEST": {
+        "comment": "update customer request",
+        "payload": {
+          "customer_id": "string",
+          "email": "string",
+          "name": "string",
+          "phone": "string",
+          "status": "string"
+        }
+      }
+    }
   }
 }
