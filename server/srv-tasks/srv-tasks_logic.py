@@ -1,11 +1,42 @@
+import hmac
+import hashlib
+import base64
+
 # >>> declare_contract
 def declare_contract(ctx):
     ctx.inputs({'action': 'string', 'token': 'string?', 'task_id': 'string?', 'title': 'string?', 'description': 'string?', 'status': 'string?', 'priority': 'string?', 'project': 'string?', 'assignee': 'string?'})
     ctx.outputs({'ok': 'boolean', 'tasks': 'list?', 'task': 'dict?', 'projects': 'list?', 'activity': 'list?', 'error': 'string?'})
+    ctx.uses('hmac')
+    ctx.uses('hashlib')
+    ctx.uses('base64')
 # <<< declare_contract
 
 # >>> handle
 def handle(inputs):
+    FLOWBOARD_TOKEN_SECRET = 'flowboard-dev-secret-v1'
+    token = inputs.get('token') if isinstance(inputs, dict) else None
+    if not token or not isinstance(token, str) or not token.strip():
+        return {'ok': False, 'error': 'Unauthorized'}
+    parts = token.strip().split('.')
+    if len(parts) != 2:
+        return {'ok': False, 'error': 'Unauthorized'}
+    payload, sig = parts
+    if not payload or not sig:
+        return {'ok': False, 'error': 'Unauthorized'}
+    try:
+        padded = payload + '=' * (-len(payload) % 4)
+        decoded_email = base64.urlsafe_b64decode(padded.encode()).decode('utf-8')
+    except Exception:
+        return {'ok': False, 'error': 'Unauthorized'}
+    if not decoded_email or not decoded_email.strip() or '@' not in decoded_email or ' ' in decoded_email.strip():
+        return {'ok': False, 'error': 'Unauthorized'}
+    try:
+        expected = hmac.new(FLOWBOARD_TOKEN_SECRET.encode(), decoded_email.encode(), hashlib.sha256).hexdigest()
+        sig_ok = hmac.compare_digest(expected, sig)
+    except Exception:
+        return {'ok': False, 'error': 'Unauthorized'}
+    if not sig_ok:
+        return {'ok': False, 'error': 'Unauthorized'}
     if not hasattr(handle, '_tasks'):
         handle._projects = [{'id': 'proj-alpha', 'name': 'Alpha Project', 'description': 'Core product launch'}, {'id': 'proj-beta', 'name': 'Beta Project', 'description': 'Internal tooling and improvements'}]
         handle._activity = [{'id': 'act-1', 'user': 'alice', 'text': 'alice moved task-1 to in-progress', 'time': '2026-01-01T09:00:00Z'}, {'id': 'act-2', 'user': 'bob', 'text': 'bob completed task-3', 'time': '2026-01-01T10:30:00Z'}, {'id': 'act-3', 'user': 'carol', 'text': 'carol created task-5', 'time': '2026-01-01T11:15:00Z'}, {'id': 'act-4', 'user': 'alice', 'text': 'alice updated priority on task-2', 'time': '2026-01-01T12:00:00Z'}]
@@ -51,12 +82,12 @@ def handle(inputs):
                 break
         if found is None:
             return {'ok': False, 'error': 'task not found: ' + task_id.strip()}
-        for field in ('title', 'status', 'priority', 'description', 'assignee', 'project'):
-            if inputs.get(field) is not None:
-                val = inputs.get(field)
-                if field == 'title' and isinstance(val, str) and not val.strip():
-                    return {'ok': False, 'error': 'title must not be empty'}
-                found[field] = val.strip() if isinstance(val, str) else val
+        for field in ('title', 'description', 'status', 'priority', 'project', 'assignee'):
+            val = inputs.get(field)
+            if val is None:
+                continue
+            if isinstance(val, str) and val.strip():
+                found[field] = val.strip()
         return {'ok': True, 'task': dict(found), 'tasks': copy_tasks(), 'projects': copy_projects(), 'activity': copy_activity()}
     return {'ok': False, 'error': 'unknown action: ' + action}
 # <<< handle
