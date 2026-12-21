@@ -1,6 +1,6 @@
 // >>> initAuthGuard
 function initAuthGuard(ctx) { return (
-(ctx) => { ctx.declareSignal('TASKS_LIST_REQUEST',{token:'string'},'request task list'); const token = localStorage.getItem('flowboard_token'); const user = localStorage.getItem('flowboard_user'); if (!token) { ctx.navigate('auth?mode=login'); return; } if (user) { ctx.query('fe-dashboard','setUser',{label:user}); } ctx.query('fe-dashboard','clearError',{}); ctx.emit('TASKS_LIST_REQUEST',{token}); }
+(ctx) => { ctx.declareSignal('TASKS_LIST_REQUEST',{token:'string'},'request task list'); const token = localStorage.getItem('flowboard_token'); const user = localStorage.getItem('flowboard_user'); if (!token) { ctx.navigate('?page=auth&mode=login'); return; } if (user) { ctx.query('fe-dashboard','setUser',{label:user}); } ctx.query('fe-dashboard','clearError',{}); ctx.emit('TASKS_LIST_REQUEST',{token}); }
 )(ctx); }
 // <<< initAuthGuard
 
@@ -24,6 +24,6 @@ function handleTaskUpdate(ctx) { return (
 
 // >>> handleLogoutAndFilter
 function handleLogoutAndFilter(ctx) { return (
-(ctx) => { ctx.declareSignal('USER_LOGOUT',{},'user logout'); ctx.on('click','logout-btn',()=>{ ctx.emit('USER_LOGOUT',{}); localStorage.removeItem('flowboard_token'); localStorage.removeItem('flowboard_user'); ctx.navigate('auth?mode=login'); }); ctx.on('click','filter-all',()=>{ ctx.query('fe-dashboard','setFilter',{filter:'all'}); ctx.query('fe-dashboard','renderTasks',{filter:'all'}); }); ctx.on('click','filter-todo',()=>{ ctx.query('fe-dashboard','setFilter',{filter:'todo'}); ctx.query('fe-dashboard','renderTasks',{filter:'todo'}); }); ctx.on('click','filter-done',()=>{ ctx.query('fe-dashboard','setFilter',{filter:'done'}); ctx.query('fe-dashboard','renderTasks',{filter:'done'}); }); }
+(ctx) => { ctx.declareSignal('USER_LOGOUT',{},'user logout'); ctx.on('click','logout-btn',()=>{ ctx.emit('USER_LOGOUT',{}); localStorage.removeItem('flowboard_token'); localStorage.removeItem('flowboard_user'); ctx.navigate('?page=auth&mode=login'); }); ctx.on('click','filter-all',()=>{ ctx.query('fe-dashboard','setFilter',{filter:'all'}); ctx.query('fe-dashboard','renderTasks',{filter:'all'}); }); ctx.on('click','filter-todo',()=>{ ctx.query('fe-dashboard','setFilter',{filter:'todo'}); ctx.query('fe-dashboard','renderTasks',{filter:'todo'}); }); ctx.on('click','filter-done',()=>{ ctx.query('fe-dashboard','setFilter',{filter:'done'}); ctx.query('fe-dashboard','renderTasks',{filter:'done'}); }); }
 )(ctx); }
 // <<< handleLogoutAndFilter
