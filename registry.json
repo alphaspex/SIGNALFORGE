@@ -118,7 +118,41 @@
     }
   },
   "fe-customers": {
-    "capabilities": {},
+    "capabilities": {
+      "clearError": {
+        "comment": "hide and clear error"
+      },
+      "clearForm": {
+        "comment": "clear create/edit form"
+      },
+      "getFormValues": {
+        "comment": "get create/edit form values with status"
+      },
+      "getRoleFilter": {
+        "comment": "get status/role filter value"
+      },
+      "getSearchValue": {
+        "comment": "get search input value"
+      },
+      "renderCustomers": {
+        "comment": "render customers rows into table body"
+      },
+      "setError": {
+        "comment": "show error message"
+      },
+      "setFormValues": {
+        "comment": "set create/edit form values from customer"
+      },
+      "showCreate": {
+        "comment": "show create form"
+      },
+      "showList": {
+        "comment": "show list and hide form"
+      },
+      "showUpdate": {
+        "comment": "show update form optionally populated"
+      }
+    },
     "signals": {}
   }
 }
