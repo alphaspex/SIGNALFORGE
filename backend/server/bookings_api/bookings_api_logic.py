@@ -4,246 +4,264 @@ import datetime
 
 # >>> declare_contract
 def declare_contract(ctx):
-    ctx.inputs({
-        'operation': 'string',
-        'user_id': 'string?',
-        'user_role': 'string?',
-        'booking_id': 'string?',
-        'provider_id': 'string?',
-        'service_id': 'string?',
-        'appointment_date': 'string?',
-        'appointment_time': 'string?',
-        'status': 'string?'
-    })
-    ctx.outputs({
-        'success': 'boolean',
-        'data': 'any?',
-        'error': 'string?'
-    })
+    ctx.inputs({'operation': 'string', 'user_id': 'string?', 'user_role': 'string?', 'booking_id': 'string?', 'provider_id': 'string?', 'service_id': 'string?', 'appointment_date': 'string?', 'appointment_time': 'string?', 'status': 'string?'})
+    ctx.outputs({'success': 'boolean', 'data': 'any?', 'error': 'string?'})
     ctx.uses('os')
     ctx.uses('json')
     ctx.uses('datetime')
     ctx.data('project_settings.json')
 # <<< declare_contract
 
-# >>> _get_customer_history
-def _get_customer_history(user_id):
-    try:
-        bookings = _load_bookings()
-        customer_bookings = [b for b in bookings if b.get('customer_id') == user_id]
-        customer_bookings.sort(key=lambda b: b.get('created_at', ''), reverse=True)
-        return {'success': True, 'data': customer_bookings}
-    except Exception as e:
-        return {'success': False, 'error': f'Failed to fetch booking history: {str(e)}'}
-# <<< _get_customer_history
+# >>> _now
+def _now():
+    return datetime.datetime.utcnow().isoformat() + 'Z'
+# <<< _now
 
-# >>> _create_appointment
-def _create_appointment(customer_id, provider_id, service_id, appointment_date, appointment_time):
-    try:
-        bookings = _load_bookings()
-
-        # Check provider availability: no conflicting booking at same date/time
-        for b in bookings:
-            if (b.get('provider_id') == provider_id
-                    and b.get('appointment_date') == appointment_date
-                    and b.get('appointment_time') == appointment_time
-                    and b.get('status') in ('pending', 'accepted')):
-                return {'success': False, 'error': 'Provider is not available at the selected date and time'}
-
-        new_booking = {
-            'id': _generate_booking_id(),
-            'customer_id': customer_id,
-            'provider_id': provider_id,
-            'service_id': service_id,
-            'appointment_date': appointment_date,
-            'appointment_time': appointment_time,
-            'status': 'pending',
-            'created_at': datetime.datetime.utcnow().isoformat() + 'Z',
-            'updated_at': datetime.datetime.utcnow().isoformat() + 'Z'
-        }
-
-        bookings.append(new_booking)
-        _save_bookings(bookings)
-        return {'success': True, 'data': new_booking}
-    except Exception as e:
-        return {'success': False, 'error': f'Failed to create appointment: {str(e)}'}
-# <<< _create_appointment
-
-# >>> _provider_accept_reject
-def _provider_accept_reject(provider_id, booking_id, status):
-    try:
-        bookings = _load_bookings()
-        booking = None
-        booking_index = None
-        for i, b in enumerate(bookings):
-            if b.get('id') == booking_id:
-                booking = b
-                booking_index = i
-                break
-
-        if not booking:
-            return {'success': False, 'error': 'Booking not found'}
-
-        if booking.get('provider_id') != provider_id:
-            return {'success': False, 'error': 'Unauthorized: provider does not own this booking'}
-
-        if booking.get('status') != 'pending':
-            return {'success': False, 'error': f"Booking is already {booking.get('status')}, cannot accept or reject"}
-
-        booking['status'] = status
-        booking['updated_at'] = datetime.datetime.utcnow().isoformat() + 'Z'
-        bookings[booking_index] = booking
-        _save_bookings(bookings)
-        return {'success': True, 'data': booking}
-    except Exception as e:
-        return {'success': False, 'error': f'Failed to update booking: {str(e)}'}
-# <<< _provider_accept_reject
-
-# >>> _cancel_booking
-def _cancel_booking(user_id, user_role, booking_id):
-    try:
-        bookings = _load_bookings()
-        booking = None
-        booking_index = None
-        for i, b in enumerate(bookings):
-            if b.get('id') == booking_id:
-                booking = b
-                booking_index = i
-                break
-
-        if not booking:
-            return {'success': False, 'error': 'Booking not found'}
-
-        is_customer = user_role == 'customer' and booking.get('customer_id') == user_id
-        is_provider = user_role == 'provider' and booking.get('provider_id') == user_id
-
-        if not is_customer and not is_provider:
-            return {'success': False, 'error': 'Unauthorized: you do not own this booking'}
-
-        if booking.get('status') == 'cancelled':
-            return {'success': False, 'error': 'Booking is already cancelled'}
-
-        booking['status'] = 'cancelled'
-        booking['updated_at'] = datetime.datetime.utcnow().isoformat() + 'Z'
-        bookings[booking_index] = booking
-        _save_bookings(bookings)
-        return {'success': True, 'data': booking}
-    except Exception as e:
-        return {'success': False, 'error': f'Failed to cancel booking: {str(e)}'}
-# <<< _cancel_booking
-
-# >>> _load_bookings
-def _load_bookings():
-    import os
-    import json
-
+# >>> _db_path
+def _db_path():
     settings_path = os.environ.get('PROJECT_SETTINGS_PATH', 'project_settings.json')
     try:
         with open(settings_path, 'r') as f:
             settings = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        settings = {}
+        if isinstance(settings, dict):
+            p = settings.get('db_path') or settings.get('bookings_db_path')
+            if p:
+                return str(p)
+    except Exception:
+        pass
+    return os.environ.get('BOOKINGS_DB_PATH', 'data/bookings.json')
+# <<< _db_path
 
-    db_path = settings.get('db_path', 'data/bookings.json')
+# >>> _load_bookings
+def _load_bookings():
     try:
-        with open(db_path, 'r') as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
+        with open(_db_path(), 'r') as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
         return []
 # <<< _load_bookings
 
 # >>> _save_bookings
 def _save_bookings(bookings):
-    import os
-    import json
-
-    settings_path = os.environ.get('PROJECT_SETTINGS_PATH', 'project_settings.json')
-    try:
-        with open(settings_path, 'r') as f:
-            settings = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        settings = {}
-
-    db_path = settings.get('db_path', 'data/bookings.json')
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
-    with open(db_path, 'w') as f:
+    db_path = _db_path()
+    directory = os.path.dirname(db_path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    tmp_path = db_path + '.tmp'
+    with open(tmp_path, 'w') as f:
         json.dump(bookings, f, indent=2)
+    os.replace(tmp_path, db_path)
 # <<< _save_bookings
 
 # >>> _generate_booking_id
-def _generate_booking_id():
-    import os
-    import json
-
-    settings_path = os.environ.get('PROJECT_SETTINGS_PATH', 'project_settings.json')
-    try:
-        with open(settings_path, 'r') as f:
-            settings = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        settings = {}
-
-    db_path = settings.get('db_path', 'data/bookings.json')
-    try:
-        with open(db_path, 'r') as f:
-            bookings = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        bookings = []
-
-    if not bookings:
-        return 'booking_1'
-    max_id = 0
-    for b in bookings:
-        try:
-            num = int(str(b.get('id', 'booking_0')).split('_')[-1])
-            if num > max_id:
-                max_id = num
-        except (ValueError, AttributeError):
-            continue
-    return f'booking_{max_id + 1}'
+def _generate_booking_id(bookings):
+    existing = set(str(b.get('id')) for b in bookings if isinstance(b, dict))
+    stamp = datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S%f')
+    base = 'booking_' + stamp + '_' + str(os.getpid())
+    candidate = base
+    n = 1
+    while candidate in existing:
+        n += 1
+        candidate = base + '_' + str(n)
+    return candidate
 # <<< _generate_booking_id
+
+# >>> _valid_date
+def _valid_date(value):
+    if not isinstance(value, str) or not value.strip():
+        return False
+    v = value.strip()
+    try:
+        datetime.date.fromisoformat(v[:10])
+        return len(v) == 10 and v[4] == '-' and v[7] == '-'
+    except Exception:
+        return False
+# <<< _valid_date
+
+# >>> _valid_time
+def _valid_time(value):
+    if not isinstance(value, str) or not value.strip():
+        return False
+    v = value.strip()
+    for fmt in ('%H:%M:%S', '%H:%M'):
+        try:
+            datetime.datetime.strptime(v, fmt)
+            return True
+        except Exception:
+            continue
+    try:
+        datetime.time.fromisoformat(v)
+        return True
+    except Exception:
+        return False
+# <<< _valid_time
+
+# >>> _find_booking
+def _find_booking(bookings, booking_id):
+    for i, b in enumerate(bookings):
+        if isinstance(b, dict) and b.get('id') == booking_id:
+            return b, i
+    return None, None
+# <<< _find_booking
+
+# >>> _is_owner
+def _is_owner(booking, user_id, user_role):
+    if not user_id:
+        return True
+    if user_role == 'admin':
+        return True
+    if user_role == 'customer':
+        return booking.get('customer_id') == user_id
+    if user_role == 'provider':
+        return booking.get('provider_id') == user_id
+    return booking.get('customer_id') == user_id or booking.get('provider_id') == user_id
+# <<< _is_owner
+
+# >>> _create_booking
+def _create_booking(user_id, provider_id, service_id, appointment_date, appointment_time):
+    try:
+        bookings = _load_bookings()
+        for b in bookings:
+            if isinstance(b, dict) and b.get('provider_id') == provider_id and b.get('appointment_date') == appointment_date and b.get('appointment_time') == appointment_time and b.get('status') in ('pending', 'accepted', 'confirmed'):
+                return {'success': False, 'error': 'Provider is not available at the selected date and time'}
+        now = _now()
+        booking = {'id': _generate_booking_id(bookings), 'customer_id': user_id, 'provider_id': provider_id, 'service_id': service_id, 'appointment_date': appointment_date, 'appointment_time': appointment_time, 'status': 'pending', 'created_at': now, 'updated_at': now}
+        bookings.append(booking)
+        _save_bookings(bookings)
+        return {'success': True, 'data': booking}
+    except Exception as e:
+        return {'success': False, 'error': 'Failed to create appointment: ' + str(e)}
+# <<< _create_booking
+
+# >>> _get_bookings
+def _get_bookings(user_id, user_role, booking_id, provider_id, status):
+    try:
+        bookings = [b for b in _load_bookings() if isinstance(b, dict)]
+        if booking_id:
+            booking, _idx = _find_booking(bookings, booking_id)
+            if not booking:
+                return {'success': False, 'error': 'Booking not found'}
+            if not _is_owner(booking, user_id, user_role):
+                return {'success': False, 'error': 'Unauthorized: you do not own this booking'}
+            return {'success': True, 'data': booking}
+        result = bookings
+        if user_id and user_role == 'customer':
+            result = [b for b in result if b.get('customer_id') == user_id]
+        elif user_id and user_role == 'provider':
+            result = [b for b in result if b.get('provider_id') == user_id]
+        if provider_id:
+            result = [b for b in result if b.get('provider_id') == provider_id]
+        if status:
+            result = [b for b in result if b.get('status') == status]
+        result = sorted(result, key=lambda b: b.get('created_at', ''), reverse=True)
+        return {'success': True, 'data': result}
+    except Exception as e:
+        return {'success': False, 'error': 'Failed to fetch bookings: ' + str(e)}
+# <<< _get_bookings
+
+# >>> _update_booking
+def _update_booking(user_id, user_role, booking_id, status):
+    try:
+        bookings = _load_bookings()
+        booking, idx = _find_booking(bookings, booking_id)
+        if not booking:
+            return {'success': False, 'error': 'Booking not found'}
+        if user_id and user_role == 'provider':
+            if booking.get('provider_id') != user_id:
+                return {'success': False, 'error': 'Unauthorized: provider does not own this booking'}
+            if status not in ('accepted', 'rejected', 'confirmed', 'cancelled'):
+                return {'success': False, 'error': 'Invalid status for provider: must be accepted, rejected, confirmed or cancelled'}
+        elif user_id and user_role == 'customer':
+            if booking.get('customer_id') != user_id:
+                return {'success': False, 'error': 'Unauthorized: you do not own this booking'}
+            if status != 'cancelled':
+                return {'success': False, 'error': 'Invalid status for customer: must be cancelled'}
+        elif user_id and user_role not in ('admin',):
+            if not _is_owner(booking, user_id, user_role):
+                return {'success': False, 'error': 'Unauthorized: you do not own this booking'}
+        current = booking.get('status')
+        if current in ('cancelled', 'rejected', 'completed'):
+            return {'success': False, 'error': 'Booking is already ' + str(current) + ', cannot update'}
+        if current == status:
+            return {'success': False, 'error': 'Booking is already ' + str(status)}
+        allowed = {'pending': ('accepted', 'rejected', 'confirmed', 'cancelled'), 'accepted': ('confirmed', 'cancelled', 'completed'), 'confirmed': ('cancelled', 'completed')}
+        if current in allowed and status not in allowed[current]:
+            return {'success': False, 'error': 'Cannot transition booking from ' + str(current) + ' to ' + str(status)}
+        booking['status'] = status
+        booking['updated_at'] = _now()
+        bookings[idx] = booking
+        _save_bookings(bookings)
+        return {'success': True, 'data': booking}
+    except Exception as e:
+        return {'success': False, 'error': 'Failed to update booking: ' + str(e)}
+# <<< _update_booking
+
+# >>> _cancel_booking
+def _cancel_booking(user_id, user_role, booking_id):
+    try:
+        bookings = _load_bookings()
+        booking, idx = _find_booking(bookings, booking_id)
+        if not booking:
+            return {'success': False, 'error': 'Booking not found'}
+        if not _is_owner(booking, user_id, user_role):
+            return {'success': False, 'error': 'Unauthorized: you do not own this booking'}
+        if booking.get('status') == 'cancelled':
+            return {'success': False, 'error': 'Booking is already cancelled'}
+        if booking.get('status') in ('rejected', 'completed'):
+            return {'success': False, 'error': 'Booking is already ' + str(booking.get('status')) + ', cannot cancel'}
+        booking['status'] = 'cancelled'
+        booking['updated_at'] = _now()
+        bookings[idx] = booking
+        _save_bookings(bookings)
+        return {'success': True, 'data': booking}
+    except Exception as e:
+        return {'success': False, 'error': 'Failed to cancel booking: ' + str(e)}
+# <<< _cancel_booking
 
 # >>> handle
 def handle(inputs):
-    operation = inputs.get('operation')
-    user_id = inputs.get('user_id')
-    user_role = inputs.get('user_role')
-    booking_id = inputs.get('booking_id')
-    provider_id = inputs.get('provider_id')
-    service_id = inputs.get('service_id')
-    appointment_date = inputs.get('appointment_date')
-    appointment_time = inputs.get('appointment_time')
-    status = inputs.get('status')
-
-    if operation not in ('get_customer_history', 'create_appointment', 'provider_accept_reject', 'cancel_booking'):
-        return {'success': False, 'error': 'Invalid operation'}
-
-    if operation == 'get_customer_history':
-        if not user_id or user_role != 'customer':
-            return {'success': False, 'error': 'Unauthorized: customer role required'}
-        return _get_customer_history(user_id)
-
-    if operation == 'create_appointment':
-        if not user_id or user_role != 'customer':
-            return {'success': False, 'error': 'Unauthorized: customer role required'}
-        if not provider_id or not service_id or not appointment_date or not appointment_time:
-            return {'success': False, 'error': 'Missing required fields: provider_id, service_id, appointment_date, appointment_time'}
-        return _create_appointment(user_id, provider_id, service_id, appointment_date, appointment_time)
-
-    if operation == 'provider_accept_reject':
-        if not user_id or user_role != 'provider':
-            return {'success': False, 'error': 'Unauthorized: provider role required'}
-        if not booking_id or not status:
-            return {'success': False, 'error': 'Missing required fields: booking_id, status'}
-        if status not in ('accepted', 'rejected'):
-            return {'success': False, 'error': 'Invalid status: must be accepted or rejected'}
-        return _provider_accept_reject(user_id, booking_id, status)
-
-    if operation == 'cancel_booking':
-        if not user_id:
-            return {'success': False, 'error': 'Unauthorized: user_id required'}
-        if not booking_id:
-            return {'success': False, 'error': 'Missing required field: booking_id'}
-        return _cancel_booking(user_id, user_role, booking_id)
-
-    return {'success': False, 'error': 'Unhandled operation'}
+    try:
+        if not isinstance(inputs, dict):
+            return {'success': False, 'error': 'Invalid inputs'}
+        operation = inputs.get('operation')
+        user_id = inputs.get('user_id')
+        user_role = inputs.get('user_role')
+        booking_id = inputs.get('booking_id')
+        provider_id = inputs.get('provider_id')
+        service_id = inputs.get('service_id')
+        appointment_date = inputs.get('appointment_date')
+        appointment_time = inputs.get('appointment_time')
+        status = inputs.get('status')
+        aliases = {'create_appointment': 'create', 'get_customer_history': 'get', 'provider_accept_reject': 'update', 'cancel_booking': 'cancel'}
+        operation = aliases.get(operation, operation)
+        if operation not in ('create', 'get', 'update', 'cancel'):
+            return {'success': False, 'error': 'Invalid operation'}
+        if operation == 'create':
+            if user_role and user_role != 'customer':
+                return {'success': False, 'error': 'Unauthorized: customer role required'}
+            if not user_id or not provider_id or not service_id or not appointment_date or not appointment_time:
+                return {'success': False, 'error': 'Missing required fields: user_id, provider_id, service_id, appointment_date, appointment_time'}
+            if not _valid_date(appointment_date):
+                return {'success': False, 'error': 'Invalid appointment_date: must be ISO date YYYY-MM-DD'}
+            if not _valid_time(appointment_time):
+                return {'success': False, 'error': 'Invalid appointment_time: must be ISO time HH:MM or HH:MM:SS'}
+            return _create_booking(user_id, provider_id, service_id, appointment_date, appointment_time)
+        if operation == 'get':
+            if status and status not in ('pending', 'accepted', 'rejected', 'confirmed', 'cancelled', 'completed'):
+                return {'success': False, 'error': 'Invalid status filter'}
+            return _get_bookings(user_id, user_role, booking_id, provider_id, status)
+        if operation == 'update':
+            if not booking_id or not status:
+                return {'success': False, 'error': 'Missing required fields: booking_id, status'}
+            if status not in ('pending', 'accepted', 'rejected', 'confirmed', 'cancelled', 'completed'):
+                return {'success': False, 'error': 'Invalid status'}
+            return _update_booking(user_id, user_role, booking_id, status)
+        if operation == 'cancel':
+            if not booking_id:
+                return {'success': False, 'error': 'Missing required field: booking_id'}
+            return _cancel_booking(user_id, user_role, booking_id)
+        return {'success': False, 'error': 'Unhandled operation'}
+    except Exception as e:
+        return {'success': False, 'error': 'Failed to process booking operation: ' + str(e)}
 # <<< handle

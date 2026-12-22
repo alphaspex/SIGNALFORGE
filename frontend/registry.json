@@ -315,7 +315,7 @@
         }
       },
       "CREATE_BOOKING": {
-        "comment": "Create a new booking",
+        "comment": "Create a new booking (external)",
         "payload": {
           "date": "string",
           "notes": "string",
@@ -351,7 +351,40 @@
         "comment": "injects favorite card elements into the favorites grid"
       }
     },
-    "signals": {}
+    "signals": {
+      "CANCEL_BOOKING": {
+        "comment": "Cancel a booking via bridge",
+        "payload": {
+          "bookingId": "string",
+          "userId": "string"
+        }
+      },
+      "FETCH_BOOKINGS": {
+        "comment": "Refetch bookings after cancellation",
+        "payload": {
+          "userId": "string"
+        }
+      },
+      "FETCH_FAVORITES": {
+        "comment": "Fetch user favorites via bridge",
+        "payload": {}
+      },
+      "FETCH_PROFILE": {
+        "comment": "Fetch user profile via bridge",
+        "payload": {}
+      },
+      "UPDATE_PROFILE": {
+        "comment": "Update user profile via bridge; includes bridge operation/status/userId plus profile fields",
+        "payload": {
+          "email": "string",
+          "location": "string",
+          "name": "string",
+          "operation": "string",
+          "status": "string",
+          "userId": "string"
+        }
+      }
+    }
   },
   "landing": {
     "capabilities": {
@@ -408,7 +441,7 @@
         }
       },
       "CREATE_BOOKING": {
-        "comment": "Create a new booking",
+        "comment": "Create a new booking - delegated to booking component",
         "payload": {
           "date": "string",
           "notes": "string",

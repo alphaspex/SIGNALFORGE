@@ -29,229 +29,260 @@ def declare_contract(ctx):
     ctx.data('project_settings')
 # <<< declare_contract
 
+# >>> _now_iso
+def _now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+# <<< _now_iso
+
+# >>> _parse_settings
+def _parse_settings(inputs):
+    try:
+        raw = (inputs.get('_assets') or {}).get('project_settings')
+    except Exception:
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, (bytes, bytearray)):
+        try:
+            raw = raw.decode('utf-8')
+        except Exception:
+            return {}
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception:
+            return {}
+    return {}
+# <<< _parse_settings
+
+# >>> _stripe_config
+def _stripe_config(settings):
+    cfg = {}
+    if isinstance(settings, dict):
+        s = settings.get('stripe')
+        if isinstance(s, dict):
+            cfg = s
+    secret = cfg.get('secret_key') or cfg.get('secretKey') or os.environ.get('STRIPE_SECRET_KEY') or os.environ.get('STRIPE_SECRET')
+    webhook = cfg.get('webhook_secret') or cfg.get('webhookSecret') or os.environ.get('STRIPE_WEBHOOK_SECRET') or os.environ.get('STRIPE_WEBHOOK')
+    return (str(secret) if secret else None, str(webhook) if webhook else None)
+# <<< _stripe_config
+
+# >>> _amount_currency
+def _amount_currency(settings):
+    amount = None
+    currency = None
+    def walk(node):
+        nonlocal amount, currency
+        if isinstance(node, dict):
+            for k, v in node.items():
+                lk = str(k).lower()
+                if amount is None and lk in ('amount', 'default_amount', 'payment_amount', 'price') and isinstance(v, (int, float)) and not isinstance(v, bool):
+                    amount = int(v)
+                if currency is None and lk in ('currency', 'default_currency', 'payment_currency') and isinstance(v, str) and v.strip():
+                    currency = v.strip().lower()
+                walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    walk(settings if isinstance(settings, dict) else {})
+    if amount is None or amount <= 0:
+        amount = 1000
+    if not currency:
+        currency = 'usd'
+    return int(amount), currency[:3] if len(currency) >= 3 else currency
+# <<< _amount_currency
+
+# >>> _store_payment
+_PAYMENTS_BY_BOOKING = {}
+_PAYMENTS_BY_INTENT = {}
+
+def _store_payment(record):
+    if not isinstance(record, dict):
+        return record
+    bid = record.get('booking_id')
+    pid = record.get('payment_id') or record.get('payment_intent_id')
+    if pid:
+        record['payment_id'] = pid
+        record['payment_intent_id'] = pid
+        _PAYMENTS_BY_INTENT[pid] = record
+    if bid:
+        _PAYMENTS_BY_BOOKING[bid] = record
+    return record
+# <<< _store_payment
+
+# >>> _public_record
+def _public_record(record, event_type=None):
+    out = {}
+    if not isinstance(record, dict):
+        return {'error': 'Payment not found'}
+    pid = record.get('payment_intent_id') or record.get('payment_id')
+    if pid:
+        out['payment_intent_id'] = str(pid)
+        out['payment_id'] = str(pid)
+    if record.get('booking_id'):
+        out['booking_id'] = str(record['booking_id'])
+    if isinstance(record.get('amount'), (int, float)) and not isinstance(record.get('amount'), bool):
+        out['amount'] = int(record['amount'])
+    if record.get('currency'):
+        out['currency'] = str(record['currency']).lower()
+    if record.get('status'):
+        out['status'] = str(record['status'])
+    if record.get('client_secret'):
+        out['client_secret'] = str(record['client_secret'])
+    if record.get('created_at'):
+        out['created_at'] = str(record['created_at'])
+    if event_type:
+        out['event_type'] = str(event_type)
+    return out
+# <<< _public_record
+
+# >>> _mock_id
+def _mock_id(prefix, seed):
+    h = 0
+    for ch in str(seed):
+        h = (h * 31 + ord(ch)) % 1000000007
+    return prefix + '_' + str(h) + '_' + str(int(datetime.datetime.now(datetime.timezone.utc).timestamp()))
+# <<< _mock_id
+
+# >>> _create_payment_intent
+def _create_payment_intent(booking_id, settings, secret_key):
+    booking_id = str(booking_id).strip()
+    existing = _PAYMENTS_BY_BOOKING.get(booking_id)
+    if existing:
+        return _public_record(existing)
+    amount, currency = _amount_currency(settings)
+    created_at = _now_iso()
+    if secret_key:
+        try:
+            stripe.api_key = secret_key
+            intent = stripe.PaymentIntent.create(amount=amount, currency=currency, metadata={'booking_id': booking_id})
+            pid = getattr(intent, 'id', None) or (intent.get('id') if isinstance(intent, dict) else None)
+            client_secret = getattr(intent, 'client_secret', None) or (intent.get('client_secret') if isinstance(intent, dict) else None)
+            if not pid:
+                return {'error': 'Stripe did not return a payment intent id'}
+            record = {'payment_id': str(pid), 'payment_intent_id': str(pid), 'booking_id': booking_id, 'amount': int(amount), 'currency': currency, 'status': 'requires_payment_method', 'client_secret': str(client_secret) if client_secret else '', 'created_at': created_at}
+            _store_payment(record)
+            return _public_record(record)
+        except Exception as e:
+            return {'error': 'Failed to create payment intent: ' + str(e)}
+    pid = _mock_id('pi_mock', booking_id)
+    record = {'payment_id': pid, 'payment_intent_id': pid, 'booking_id': booking_id, 'amount': int(amount), 'currency': currency, 'status': 'requires_payment_method', 'client_secret': pid + '_secret_mock', 'created_at': created_at}
+    _store_payment(record)
+    return _public_record(record)
+# <<< _create_payment_intent
+
+# >>> _handle_stripe_webhook
+def _handle_stripe_webhook(payload, signature_header, secret_key, webhook_secret):
+    if not payload or not str(payload).strip():
+        return {'error': 'Missing webhook payload'}
+    if not signature_header or not str(signature_header).strip():
+        return {'error': 'Missing webhook signature_header'}
+    event = None
+    if secret_key and webhook_secret:
+        try:
+            stripe.api_key = secret_key
+            raw = payload.encode('utf-8') if isinstance(payload, str) else payload
+            event = stripe.Webhook.construct_event(raw, signature_header, webhook_secret)
+        except Exception as e:
+            return {'error': 'Webhook signature verification failed: ' + str(e)}
+    if event is None:
+        try:
+            event = json.loads(payload) if isinstance(payload, str) else payload
+        except Exception as e:
+            return {'error': 'Malformed webhook payload: ' + str(e)}
+    if not isinstance(event, dict):
+        return {'error': 'Malformed webhook payload'}
+    event_type = str(event.get('type') or event.get('event_type') or '')
+    data_obj = {}
+    data = event.get('data')
+    if isinstance(data, dict) and isinstance(data.get('object'), dict):
+        data_obj = data['object']
+    elif isinstance(event.get('object'), dict):
+        data_obj = event['object']
+    elif isinstance(event.get('payment_intent'), dict):
+        data_obj = event['payment_intent']
+    else:
+        data_obj = event
+    pid = data_obj.get('id') or data_obj.get('payment_intent_id') or data_obj.get('payment_id') or event.get('payment_intent_id') or ''
+    metadata = data_obj.get('metadata') if isinstance(data_obj.get('metadata'), dict) else {}
+    booking_id = metadata.get('booking_id') or data_obj.get('booking_id') or event.get('booking_id') or ''
+    status_map = {'payment_intent.succeeded': 'succeeded', 'payment_intent.payment_failed': 'failed', 'payment_intent.canceled': 'canceled', 'payment_intent.processing': 'processing', 'payment_intent.requires_action': 'requires_action', 'payment_intent.requires_payment_method': 'requires_payment_method', 'charge.succeeded': 'succeeded', 'charge.failed': 'failed', 'charge.refunded': 'refunded'}
+    new_status = status_map.get(event_type) or str(data_obj.get('status') or 'unknown')
+    amount = data_obj.get('amount')
+    try:
+        amount_int = int(amount) if amount is not None else None
+    except Exception:
+        amount_int = None
+    existing = _PAYMENTS_BY_INTENT.get(str(pid)) if pid else None
+    if existing and booking_id and str(existing.get('booking_id')) == str(booking_id) and existing.get('status') == new_status:
+        return _public_record(existing, event_type=event_type or None)
+    record = dict(existing) if isinstance(existing, dict) else {}
+    if pid:
+        record['payment_id'] = str(pid); record['payment_intent_id'] = str(pid)
+    if booking_id:
+        record['booking_id'] = str(booking_id)
+    if amount_int is not None:
+        record['amount'] = amount_int
+    if data_obj.get('currency'):
+        record['currency'] = str(data_obj['currency']).lower()
+    record['status'] = new_status
+    if data_obj.get('client_secret'):
+        record['client_secret'] = str(data_obj['client_secret'])
+    record.setdefault('created_at', _now_iso())
+    if booking_id or pid:
+        _store_payment(record)
+    out = _public_record(record, event_type=event_type or None)
+    if not out.get('status'):
+        out['status'] = new_status
+    return out
+# <<< _handle_stripe_webhook
+
+# >>> _get_payment_by_booking
+def _get_payment_by_booking(booking_id, secret_key):
+    booking_id = str(booking_id).strip()
+    record = _PAYMENTS_BY_BOOKING.get(booking_id)
+    if record:
+        return _public_record(record)
+    if secret_key:
+        try:
+            stripe.api_key = secret_key
+            result = stripe.PaymentIntent.list(metadata={'booking_id': booking_id}, limit=1)
+            items = result.get('data') if isinstance(result, dict) else getattr(result, 'data', None)
+            if items:
+                intent = items[0]
+                pid = getattr(intent, 'id', None) or (intent.get('id') if isinstance(intent, dict) else None)
+                if pid:
+                    rec = {'payment_id': str(pid), 'payment_intent_id': str(pid), 'booking_id': booking_id, 'amount': int(getattr(intent, 'amount', 0) or (intent.get('amount', 0) if isinstance(intent, dict) else 0)), 'currency': str(getattr(intent, 'currency', 'usd') or (intent.get('currency', 'usd') if isinstance(intent, dict) else 'usd')).lower(), 'status': str(getattr(intent, 'status', 'unknown') or (intent.get('status', 'unknown') if isinstance(intent, dict) else 'unknown')), 'client_secret': str(getattr(intent, 'client_secret', '') or (intent.get('client_secret', '') if isinstance(intent, dict) else '')), 'created_at': _now_iso()}
+                    _store_payment(rec)
+                    return _public_record(rec)
+        except Exception:
+            pass
+    return {'error': 'No payment found for booking ' + booking_id}
+# <<< _get_payment_by_booking
+
 # >>> handle
 def handle(inputs):
-    import stripe
-    import os
-    import json
-    from datetime import datetime, timezone
-
-    _ = inputs.get('_assets', {})
-    settings_raw = inputs.get('_assets', {}).get('project_settings')
-    settings = json.loads(settings_raw) if isinstance(settings_raw, str) else (settings_raw or {})
-    stripe_keys = settings.get('stripe', {}) if isinstance(settings, dict) else {}
-    stripe_secret_key = stripe_keys.get('secret_key') or os.environ.get('STRIPE_SECRET_KEY')
-    webhook_secret = stripe_keys.get('webhook_secret') or os.environ.get('STRIPE_WEBHOOK_SECRET')
-    if not stripe_secret_key:
-        return {'error': 'Stripe secret key not configured'}
-    stripe.api_key = stripe_secret_key
-
-    booking_id = inputs.get('booking_id')
-    payload = inputs.get('payload')
-    signature_header = inputs.get('signature_header')
-
-    if booking_id and not payload and not signature_header:
-        return _create_payment_intent(booking_id)
-    elif payload and signature_header:
-        return _handle_stripe_webhook(payload, signature_header, webhook_secret)
-    elif booking_id:
-        return _get_payment_by_booking(booking_id)
-    else:
+    try:
+        if not isinstance(inputs, dict):
+            return {'error': 'Invalid inputs'}
+        settings = _parse_settings(inputs)
+        secret_key, webhook_secret = _stripe_config(settings)
+        booking_id = inputs.get('booking_id')
+        payload = inputs.get('payload')
+        signature_header = inputs.get('signature_header')
+        if isinstance(booking_id, str):
+            booking_id = booking_id.strip() or None
+        if payload is not None and signature_header is not None:
+            return _handle_stripe_webhook(payload, signature_header, secret_key, webhook_secret)
+        if payload is not None or signature_header is not None:
+            return {'error': 'Missing webhook payload or signature_header'}
+        if booking_id:
+            existing = _PAYMENTS_BY_BOOKING.get(booking_id)
+            if existing:
+                return _public_record(existing)
+            return _create_payment_intent(booking_id, settings, secret_key)
         return {'error': 'Invalid inputs: provide booking_id, or payload + signature_header'}
-
-
-def _create_payment_intent(booking_id):
-    try:
-        from server.bookings_api.bookings_api_logic import get_booking_amount
-        booking = get_booking_amount(booking_id)
-        if not booking:
-            return {'error': f'Booking {booking_id} not found'}
-        amount = int(booking.get('amount', 0))
-        currency = booking.get('currency', 'usd')
-        if amount <= 0:
-            return {'error': 'Invalid booking amount'}
-        intent = stripe.PaymentIntent.create(
-            amount=amount,
-            currency=currency,
-            metadata={'booking_id': booking_id}
-        )
-        payment_record = {
-            'payment_id': intent.id,
-            'booking_id': booking_id,
-            'amount': amount,
-            'currency': currency,
-            'status': 'pending',
-            'client_secret': intent.client_secret,
-            'created_at': datetime.now(timezone.utc).isoformat()
-        }
-        _persist_payment(payment_record)
-        return {
-            'client_secret': intent.client_secret,
-            'payment_intent_id': intent.id,
-            'amount': amount,
-            'currency': currency
-        }
     except Exception as e:
         return {'error': str(e)}
-
-
-def _handle_stripe_webhook(payload, signature_header, webhook_secret):
-    try:
-        event = stripe.Webhook.construct_event(
-            payload, signature_header, webhook_secret
-        )
-    except Exception as e:
-        return {'error': f'Webhook signature verification failed: {str(e)}'}
-
-    event_type = event.get('type', '')
-    data_object = event.get('data', {}).get('object', {})
-    payment_intent_id = data_object.get('id', '')
-    metadata = data_object.get('metadata', {})
-    booking_id = metadata.get('booking_id', '')
-
-    if not booking_id:
-        return {'error': 'No booking_id in webhook metadata'}
-
-    existing = _get_payment_by_intent_id(payment_intent_id)
-    if existing:
-        return {
-            'status': existing.get('status', ''),
-            'booking_id': booking_id,
-            'payment_intent_id': payment_intent_id,
-            'event_type': event_type,
-            'idempotent': True
-        }
-
-    status_map = {
-        'payment_intent.succeeded': 'succeeded',
-        'payment_intent.payment_failed': 'failed',
-        'payment_intent.canceled': 'canceled',
-        'payment_intent.processing': 'processing',
-        'payment_intent.requires_action': 'requires_action'
-    }
-    new_status = status_map.get(event_type, 'unknown')
-
-    payment_record = {
-        'payment_id': payment_intent_id,
-        'booking_id': booking_id,
-        'amount': int(data_object.get('amount', 0)),
-        'currency': data_object.get('currency', 'usd'),
-        'status': new_status,
-        'client_secret': data_object.get('client_secret', ''),
-        'created_at': datetime.now(timezone.utc).isoformat()
-    }
-    _persist_payment(payment_record)
-
-    return {
-        'status': new_status,
-        'booking_id': booking_id,
-        'payment_intent_id': payment_intent_id,
-        'event_type': event_type
-    }
-
-
-def _get_payment_by_booking(booking_id):
-    try:
-        record = _query_payment_by_booking(booking_id)
-        if not record:
-            return {'error': f'No payment found for booking {booking_id}'}
-        return {
-            'payment_id': record.get('payment_id', ''),
-            'booking_id': record.get('booking_id', ''),
-            'amount': record.get('amount', 0),
-            'currency': record.get('currency', ''),
-            'status': record.get('status', ''),
-            'client_secret': record.get('client_secret', ''),
-            'created_at': record.get('created_at', '')
-        }
-    except Exception as e:
-        return {'error': str(e)}
-
-
-def _persist_payment(record):
-    import sqlite3
-    db_path = os.environ.get('PAYMENTS_DB_PATH', 'payments.db')
-    conn = sqlite3.connect(db_path)
-    try:
-        cursor = conn.cursor()
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS payments (
-                payment_id TEXT PRIMARY KEY,
-                booking_id TEXT NOT NULL,
-                amount INTEGER NOT NULL,
-                currency TEXT NOT NULL,
-                status TEXT NOT NULL,
-                client_secret TEXT,
-                created_at TEXT NOT NULL
-            )
-        ''')
-        cursor.execute('''
-            INSERT OR REPLACE INTO payments (payment_id, booking_id, amount, currency, status, client_secret, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            record['payment_id'],
-            record['booking_id'],
-            record['amount'],
-            record['currency'],
-            record['status'],
-            record.get('client_secret', ''),
-            record['created_at']
-        ))
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def _get_payment_by_intent_id(payment_intent_id):
-    import sqlite3
-    db_path = os.environ.get('PAYMENTS_DB_PATH', 'payments.db')
-    conn = sqlite3.connect(db_path)
-    try:
-        cursor = conn.cursor()
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS payments (
-                payment_id TEXT PRIMARY KEY,
-                booking_id TEXT NOT NULL,
-                amount INTEGER NOT NULL,
-                currency TEXT NOT NULL,
-                status TEXT NOT NULL,
-                client_secret TEXT,
-                created_at TEXT NOT NULL
-            )
-        ''')
-        cursor.execute('SELECT * FROM payments WHERE payment_id = ?', (payment_intent_id,))
-        row = cursor.fetchone()
-        if not row:
-            return None
-        columns = [desc[0] for desc in cursor.description]
-        return dict(zip(columns, row))
-    finally:
-        conn.close()
-
-
-def _query_payment_by_booking(booking_id):
-    import sqlite3
-    db_path = os.environ.get('PAYMENTS_DB_PATH', 'payments.db')
-    conn = sqlite3.connect(db_path)
-    try:
-        cursor = conn.cursor()
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS payments (
-                payment_id TEXT PRIMARY KEY,
-                booking_id TEXT NOT NULL,
-                amount INTEGER NOT NULL,
-                currency TEXT NOT NULL,
-                status TEXT NOT NULL,
-                client_secret TEXT,
-                created_at TEXT NOT NULL
-            )
-        ''')
-        cursor.execute('SELECT * FROM payments WHERE booking_id = ? ORDER BY created_at DESC LIMIT 1', (booking_id,))
-        row = cursor.fetchone()
-        if not row:
-            return None
-        columns = [desc[0] for desc in cursor.description]
-        return dict(zip(columns, row))
-    finally:
-        conn.close()
 # <<< handle

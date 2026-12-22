@@ -5,19 +5,8 @@ import uuid
 
 # >>> declare_contract
 def declare_contract(ctx):
-    ctx.inputs({
-        'operation': 'string',
-        'service_id': 'string?',
-        'review_id': 'string?',
-        'customer_id': 'string?',
-        'rating': 'int?',
-        'comment': 'string?'
-    })
-    ctx.outputs({
-        'success': 'boolean',
-        'data': 'any?',
-        'error': 'string?'
-    })
+    ctx.inputs({'operation': 'string', 'service_id': 'string?', 'review_id': 'string?', 'customer_id': 'string?', 'rating': 'int?', 'comment': 'string?'})
+    ctx.outputs({'success': 'boolean', 'data': 'any?', 'error': 'string?'})
     ctx.uses('os')
     ctx.uses('json')
     ctx.uses('datetime')
@@ -28,136 +17,208 @@ def declare_contract(ctx):
 
 # >>> _get_reviews_by_service_id
 def _get_reviews_by_service_id(inputs):
-    service_id = inputs.get('service_id')
-    if not service_id:
-        return {'success': False, 'error': 'service_id is required'}
-    
-    reviews_db = inputs.get('_assets', {}).get('reviews_db', [])
-    reviews = [r for r in reviews_db if r.get('service_id') == service_id]
-    reviews.sort(key=lambda r: r.get('created_at', ''), reverse=True)
-    
-    return {'success': True, 'data': reviews}
+    try:
+        service_id = inputs.get('service_id')
+        if not service_id or not isinstance(service_id, str):
+            return {'success': False, 'error': 'service_id is required'}
+        reviews_db, err = _load_db(inputs, 'reviews_db')
+        if err:
+            return {'success': False, 'error': err}
+        reviews = [dict(r) for r in reviews_db if isinstance(r, dict) and r.get('service_id') == service_id]
+        reviews.sort(key=lambda r: r.get('created_at', '') or '', reverse=True)
+        return {'success': True, 'data': reviews}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
 # <<< _get_reviews_by_service_id
 
 # >>> _create_review
 def _create_review(inputs):
-    service_id = inputs.get('service_id')
-    customer_id = inputs.get('customer_id')
-    rating = inputs.get('rating')
-    comment = inputs.get('comment', '')
-    
-    if not service_id:
-        return {'success': False, 'error': 'service_id is required'}
-    if not customer_id:
-        return {'success': False, 'error': 'customer_id is required'}
-    if rating is None or not isinstance(rating, int) or rating < 1 or rating > 5:
-        return {'success': False, 'error': 'rating must be an integer between 1 and 5'}
-    
-    bookings_db = inputs.get('_assets', {}).get('bookings_db', [])
-    has_completed_booking = any(
-        b.get('customer_id') == customer_id and
-        b.get('service_id') == service_id and
-        b.get('status') == 'completed'
-        for b in bookings_db
-    )
-    
-    if not has_completed_booking:
-        return {'success': False, 'error': 'Customer must have a completed booking for this service before leaving a review'}
-    
-    reviews_db = inputs.get('_assets', {}).get('reviews_db', [])
-    
-    # Check for existing review from this customer for this service
-    existing = next((r for r in reviews_db if r.get('customer_id') == customer_id and r.get('service_id') == service_id), None)
-    if existing:
-        return {'success': False, 'error': 'Review already exists for this service by this customer'}
-    
-    new_review = {
-        'id': str(uuid.uuid4()),
-        'service_id': service_id,
-        'customer_id': customer_id,
-        'rating': rating,
-        'comment': comment,
-        'created_at': datetime.datetime.utcnow().isoformat() + 'Z',
-        'updated_at': datetime.datetime.utcnow().isoformat() + 'Z'
-    }
-    
-    reviews_db.append(new_review)
-    
-    return {'success': True, 'data': new_review}
+    try:
+        service_id = inputs.get('service_id')
+        customer_id = inputs.get('customer_id')
+        rating = inputs.get('rating')
+        comment = inputs.get('comment')
+        if not service_id or not isinstance(service_id, str):
+            return {'success': False, 'error': 'service_id is required'}
+        if not customer_id or not isinstance(customer_id, str):
+            return {'success': False, 'error': 'customer_id is required'}
+        rerr = _validate_rating(rating)
+        if rerr:
+            return {'success': False, 'error': rerr}
+        if comment is None:
+            return {'success': False, 'error': 'comment is required'}
+        if not isinstance(comment, str):
+            return {'success': False, 'error': 'comment must be a string'}
+        bookings_db, err = _load_db(inputs, 'bookings_db')
+        if err:
+            return {'success': False, 'error': err}
+        has_booking = any(isinstance(b, dict) and b.get('customer_id') == customer_id and b.get('service_id') == service_id for b in bookings_db)
+        if not has_booking:
+            return {'success': False, 'error': 'No booking found for this customer and service'}
+        reviews_db, err = _load_db(inputs, 'reviews_db')
+        if err:
+            return {'success': False, 'error': err}
+        now = _now_iso()
+        new_review = {'id': str(uuid.uuid4()), 'review_id': None, 'service_id': service_id, 'customer_id': customer_id, 'rating': rating, 'comment': comment, 'created_at': now, 'updated_at': now}
+        new_review['review_id'] = new_review['id']
+        reviews_db.append(new_review)
+        serr = _save_db(inputs, 'reviews_db', reviews_db)
+        if serr:
+            return {'success': False, 'error': serr}
+        return {'success': True, 'data': dict(new_review)}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
 # <<< _create_review
 
 # >>> _update_review
 def _update_review(inputs):
-    review_id = inputs.get('review_id')
-    customer_id = inputs.get('customer_id')
-    rating = inputs.get('rating')
-    comment = inputs.get('comment', '')
-    
-    if not review_id:
-        return {'success': False, 'error': 'review_id is required'}
-    if not customer_id:
-        return {'success': False, 'error': 'customer_id is required'}
-    
-    reviews_db = inputs.get('_assets', {}).get('reviews_db', [])
-    review = next((r for r in reviews_db if r.get('id') == review_id), None)
-    
-    if not review:
-        return {'success': False, 'error': 'Review not found'}
-    
-    if review.get('customer_id') != customer_id:
-        return {'success': False, 'error': 'Not authorized to update this review'}
-    
-    if rating is not None:
-        if not isinstance(rating, int) or rating < 1 or rating > 5:
-            return {'success': False, 'error': 'rating must be an integer between 1 and 5'}
+    try:
+        review_id = inputs.get('review_id') or inputs.get('id')
+        customer_id = inputs.get('customer_id')
+        rating = inputs.get('rating')
+        comment = inputs.get('comment')
+        if not review_id or not isinstance(review_id, str):
+            return {'success': False, 'error': 'review_id is required'}
+        rerr = _validate_rating(rating)
+        if rerr:
+            return {'success': False, 'error': rerr}
+        if comment is None:
+            return {'success': False, 'error': 'comment is required'}
+        if not isinstance(comment, str):
+            return {'success': False, 'error': 'comment must be a string'}
+        reviews_db, err = _load_db(inputs, 'reviews_db')
+        if err:
+            return {'success': False, 'error': err}
+        review = next((r for r in reviews_db if isinstance(r, dict) and (r.get('id') == review_id or r.get('review_id') == review_id)), None)
+        if not review:
+            return {'success': False, 'error': 'Review not found'}
+        if customer_id is not None and review.get('customer_id') != customer_id:
+            return {'success': False, 'error': 'Not authorized to update this review'}
         review['rating'] = rating
-    
-    if comment is not None:
         review['comment'] = comment
-    
-    review['updated_at'] = datetime.datetime.utcnow().isoformat() + 'Z'
-    
-    return {'success': True, 'data': review}
+        review['updated_at'] = _now_iso()
+        serr = _save_db(inputs, 'reviews_db', reviews_db)
+        if serr:
+            return {'success': False, 'error': serr}
+        return {'success': True, 'data': dict(review)}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
 # <<< _update_review
 
 # >>> _delete_review
 def _delete_review(inputs):
-    review_id = inputs.get('review_id')
-    customer_id = inputs.get('customer_id')
-    
-    if not review_id:
-        return {'success': False, 'error': 'review_id is required'}
-    if not customer_id:
-        return {'success': False, 'error': 'customer_id is required'}
-    
-    reviews_db = inputs.get('_assets', {}).get('reviews_db', [])
-    review_index = next((i for i, r in enumerate(reviews_db) if r.get('id') == review_id), None)
-    
-    if review_index is None:
-        return {'success': False, 'error': 'Review not found'}
-    
-    review = reviews_db[review_index]
-    
-    if review.get('customer_id') != customer_id:
-        return {'success': False, 'error': 'Not authorized to delete this review'}
-    
-    deleted_review = reviews_db.pop(review_index)
-    
-    return {'success': True, 'data': {'id': deleted_review.get('id'), 'message': 'Review deleted successfully'}}
+    try:
+        review_id = inputs.get('review_id') or inputs.get('id')
+        customer_id = inputs.get('customer_id')
+        if not review_id or not isinstance(review_id, str):
+            return {'success': False, 'error': 'review_id is required'}
+        reviews_db, err = _load_db(inputs, 'reviews_db')
+        if err:
+            return {'success': False, 'error': err}
+        idx = next((i for i, r in enumerate(reviews_db) if isinstance(r, dict) and (r.get('id') == review_id or r.get('review_id') == review_id)), None)
+        if idx is None:
+            return {'success': False, 'error': 'Review not found'}
+        review = reviews_db[idx]
+        if customer_id is not None and review.get('customer_id') != customer_id:
+            return {'success': False, 'error': 'Not authorized to delete this review'}
+        deleted = reviews_db.pop(idx)
+        serr = _save_db(inputs, 'reviews_db', reviews_db)
+        if serr:
+            return {'success': False, 'error': serr}
+        return {'success': True, 'data': {'id': deleted.get('id') or deleted.get('review_id'), 'review_id': deleted.get('review_id') or deleted.get('id'), 'message': 'Review deleted successfully'}}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
 # <<< _delete_review
+
+# >>> _now_iso
+def _now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+# <<< _now_iso
+
+# >>> _validate_rating
+def _validate_rating(rating):
+    if rating is None:
+        return 'rating is required'
+    if isinstance(rating, bool) or not isinstance(rating, int):
+        return 'rating must be an integer between 1 and 5'
+    if rating < 1 or rating > 5:
+        return 'rating must be an integer between 1 and 5'
+    return None
+# <<< _validate_rating
+
+# >>> _load_db
+def _load_db(inputs, key):
+    assets = inputs.get('_assets') if isinstance(inputs, dict) else None
+    if isinstance(assets, dict) and key in assets:
+        val = assets.get(key)
+        if val is None:
+            return ([], None)
+        if isinstance(val, list):
+            return (val, None)
+        if isinstance(val, dict):
+            inner = val.get(key) or val.get('data') or val.get('items')
+            if isinstance(inner, list):
+                return (inner, None)
+            return ([], 'Corrupt data store: ' + key)
+        if isinstance(val, str):
+            try:
+                parsed = json.loads(val) if val.strip() else []
+            except Exception:
+                return (None, 'Corrupt data store: ' + key)
+            return (parsed if isinstance(parsed, list) else [], None if isinstance(parsed, list) else 'Corrupt data store: ' + key)
+        return (None, 'Corrupt data store: ' + key)
+    path = os.environ.get(key.upper() + '_PATH') or os.environ.get(key.upper() + '_FILE')
+    if path and os.path.exists(path):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                parsed = json.load(f)
+        except Exception:
+            return (None, 'Corrupt data store: ' + key)
+        if isinstance(parsed, dict):
+            inner = parsed.get(key) or parsed.get('data') or parsed.get('items')
+            if isinstance(inner, list):
+                return (inner, None)
+            return (None, 'Corrupt data store: ' + key)
+        if isinstance(parsed, list):
+            return (parsed, None)
+        return (None, 'Corrupt data store: ' + key)
+    return ([], None)
+# <<< _load_db
+
+# >>> _save_db
+def _save_db(inputs, key, db):
+    assets = inputs.get('_assets') if isinstance(inputs, dict) else None
+    if isinstance(assets, dict) and key in assets and isinstance(assets.get(key), list):
+        return None
+    path = os.environ.get(key.upper() + '_PATH') or os.environ.get(key.upper() + '_FILE')
+    if not path:
+        return None
+    try:
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(db, f)
+        os.replace(tmp, path)
+    except Exception as e:
+        return 'Failed to persist ' + key + ': ' + str(e)
+    return None
+# <<< _save_db
 
 # >>> handle
 def handle(inputs):
-    operation = inputs.get('operation')
-    
-    if operation == 'get_reviews_by_service_id':
-        return _get_reviews_by_service_id(inputs)
-    elif operation == 'create_review':
-        return _create_review(inputs)
-    elif operation == 'update_review':
-        return _update_review(inputs)
-    elif operation == 'delete_review':
-        return _delete_review(inputs)
-    else:
-        return {'success': False, 'error': 'Unknown operation'}
+    try:
+        if not isinstance(inputs, dict):
+            return {'success': False, 'error': 'inputs must be an object'}
+        operation = inputs.get('operation')
+        if operation in ('get', 'get_reviews_by_service_id', 'list', 'get_reviews'):
+            return _get_reviews_by_service_id(inputs)
+        elif operation in ('create', 'create_review'):
+            return _create_review(inputs)
+        elif operation in ('update', 'update_review'):
+            return _update_review(inputs)
+        elif operation in ('delete', 'delete_review'):
+            return _delete_review(inputs)
+        else:
+            return {'success': False, 'error': 'Unknown operation'}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
 # <<< handle
