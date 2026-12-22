@@ -1,15 +1,3 @@
-# >>> declare_bridge
-def declare_bridge(ctx):
-    ctx.route('/auth/signup', 'POST', 'auth_signup')
-    ctx.route('/auth/login', 'POST', 'auth_login')
-    ctx.route('/auth/google', 'POST', 'auth_google')
-    ctx.route('/auth/forgot-password', 'POST', 'auth_forgot_password')
-    ctx.route('/auth/me', 'GET', 'auth_me')
-    ctx.route('/auth/logout', 'POST', 'auth_logout')
-    ctx.feeds('auth_api')
-    ctx.validate({'action': 'string?', 'email': 'string?', 'password': 'string?', 'confirm_password': 'string?', 'role': 'string?', 'google_id': 'string?', 'reset_token': 'string?'})
-# <<< declare_bridge
-
 # >>> apply_inferred_action
 def apply_inferred_action(payload=None, route_id=None, action=None, *args, **kwargs):
     route_to_action = {'auth_signup': 'signup', 'auth_login': 'login', 'auth_google': 'google', 'auth_forgot_password': 'forgot-password', 'auth_me': 'me', 'auth_logout': 'logout'}
@@ -49,3 +37,15 @@ def shape_auth_response(result=None, route_id=None, *args, **kwargs):
         return (401, body)
     return (400, body)
 # <<< shape_auth_response
+
+# >>> declare_bridge
+def declare_bridge(ctx):
+    ctx.route('/auth/signup', 'POST', 'auth_signup')
+    ctx.route('/auth/login', 'POST', 'auth_login')
+    ctx.route('/auth/google', 'POST', 'auth_google')
+    ctx.route('/auth/forgot-password', 'POST', 'auth_forgot_password')
+    ctx.route('/auth/me', 'GET', 'auth_me')
+    ctx.route('/auth/logout', 'POST', 'auth_logout')
+    ctx.feeds('auth_api')
+    ctx.validate({'action': 'string?', 'email': 'string?', 'password': 'string?', 'confirm_password': 'string?', 'role': 'string?', 'google_id': 'string?', 'reset_token': 'string?'})
+# <<< declare_bridge
