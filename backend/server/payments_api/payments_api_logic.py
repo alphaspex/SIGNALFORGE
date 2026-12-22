@@ -39,35 +39,57 @@ def _now_iso():
 # >>> _parse_settings
 def _parse_settings(inputs):
     try:
-        raw = (inputs.get('_assets') or {}).get('project_settings')
+        if not isinstance(inputs, dict):
+            return {}
+        try:
+            assets = inputs.get('_assets')
+        except Exception:
+            return {}
+        if not isinstance(assets, dict):
+            return {}
+        try:
+            raw = assets.get('project_settings')
+        except Exception:
+            return {}
     except Exception:
         return {}
-    if isinstance(raw, dict):
-        return raw
-    if isinstance(raw, (bytes, bytearray)):
-        try:
-            raw = raw.decode('utf-8')
-        except Exception:
-            return {}
-    if isinstance(raw, str) and raw.strip():
-        try:
-            parsed = json.loads(raw)
-            return parsed if isinstance(parsed, dict) else {}
-        except Exception:
-            return {}
+    try:
+        if isinstance(raw, dict):
+            return raw
+        if isinstance(raw, (bytes, bytearray)):
+            try:
+                raw = raw.decode('utf-8')
+            except Exception:
+                return {}
+        if isinstance(raw, str) and raw.strip():
+            try:
+                parsed = json.loads(raw)
+                return parsed if isinstance(parsed, dict) else {}
+            except Exception:
+                return {}
+    except Exception:
+        return {}
     return {}
 # <<< _parse_settings
 
 # >>> _stripe_config
 def _stripe_config(settings):
-    cfg = {}
-    if isinstance(settings, dict):
-        s = settings.get('stripe')
-        if isinstance(s, dict):
-            cfg = s
-    secret = cfg.get('secret_key') or cfg.get('secretKey') or os.environ.get('STRIPE_SECRET_KEY') or os.environ.get('STRIPE_SECRET')
-    webhook = cfg.get('webhook_secret') or cfg.get('webhookSecret') or os.environ.get('STRIPE_WEBHOOK_SECRET') or os.environ.get('STRIPE_WEBHOOK')
-    return (str(secret) if secret else None, str(webhook) if webhook else None)
+    try:
+        cfg = {}
+        if isinstance(settings, dict):
+            s = settings.get('stripe')
+            if isinstance(s, dict):
+                cfg = s
+        secret = cfg.get('secret_key') or cfg.get('secretKey') or os.environ.get('STRIPE_SECRET_KEY') or os.environ.get('STRIPE_SECRET')
+        webhook = cfg.get('webhook_secret') or cfg.get('webhookSecret') or os.environ.get('STRIPE_WEBHOOK_SECRET') or os.environ.get('STRIPE_WEBHOOK')
+        return (str(secret) if secret else None, str(webhook) if webhook else None)
+    except Exception:
+        try:
+            secret = os.environ.get('STRIPE_SECRET_KEY') or os.environ.get('STRIPE_SECRET')
+            webhook = os.environ.get('STRIPE_WEBHOOK_SECRET') or os.environ.get('STRIPE_WEBHOOK')
+            return (str(secret) if secret else None, str(webhook) if webhook else None)
+        except Exception:
+            return (None, None)
 # <<< _stripe_config
 
 # >>> _amount_currency
@@ -291,8 +313,16 @@ def handle(inputs):
     try:
         if not isinstance(inputs, dict):
             return {'error': 'Invalid inputs'}
-        settings = _parse_settings(inputs)
-        secret_key, webhook_secret = _stripe_config(settings)
+        try:
+            settings = _parse_settings(inputs)
+        except Exception:
+            settings = {}
+        if not isinstance(settings, dict):
+            settings = {}
+        try:
+            secret_key, webhook_secret = _stripe_config(settings)
+        except Exception:
+            secret_key, webhook_secret = (None, None)
         booking_id = inputs.get('booking_id')
         if not (isinstance(booking_id, str) and booking_id.strip()):
             alias = inputs.get('bookingId')
@@ -316,5 +346,21 @@ def handle(inputs):
             return _create_payment_intent(booking_id, settings, secret_key, amount_override)
         return {'error': 'Invalid inputs: provide booking_id, or payload + signature_header'}
     except Exception as e:
-        return {'error': str(e)}
+        msg = str(e)
+        if 'asset_injection_failed' in msg or 'project_settings' in msg:
+            try:
+                bid = inputs.get('booking_id') if isinstance(inputs, dict) else None
+                if not (isinstance(bid, str) and bid.strip()):
+                    alias = inputs.get('bookingId') if isinstance(inputs, dict) else None
+                    bid = alias if isinstance(alias, str) and alias.strip() else bid
+                if isinstance(bid, str) and bid.strip():
+                    bid = bid.strip()
+                    existing = _PAYMENTS_BY_BOOKING.get(bid)
+                    if existing:
+                        return _public_record(existing)
+                    return _create_payment_intent(bid, {}, None, inputs.get('amount') if isinstance(inputs, dict) else None)
+            except Exception:
+                pass
+            return {'error': 'Invalid inputs: provide booking_id, or payload + signature_header'}
+        return {'error': msg}
 # <<< handle

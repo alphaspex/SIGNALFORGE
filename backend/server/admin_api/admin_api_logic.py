@@ -34,7 +34,10 @@ def declare_contract(ctx):
         'reportNote': 'string?',
         'isActive': 'boolean?',
         'isActiveCategory': 'boolean?',
-        'active': 'boolean?'
+        'active': 'boolean?',
+        'token': 'string?',
+        'admin_token': 'string?',
+        'is_admin': 'boolean?'
     })
     ctx.outputs({
         'success': 'boolean',
@@ -175,20 +178,23 @@ def _normalize_inputs(inputs):
     for alias, canonical in aliases.items():
         if data.get(canonical) is None and data.get(alias) is not None:
             data[canonical] = data.get(alias)
-    # name -> category_name alias (canonical category_name takes precedence)
     if data.get('category_name') is None and data.get('name') is not None:
         data['category_name'] = data.get('name')
-    # active -> is_active, and for categories -> is_active_category if not present
+    # provider_status fallback from status in provider context
+    if data.get('provider_status') is None and data.get('status') is not None:
+        act = str(data.get('action') or '')
+        if 'provider' in act:
+            data['provider_status'] = data.get('status')
     if data.get('active') is not None:
         if data.get('is_active') is None:
             data['is_active'] = data.get('active')
-        # category context detection
         action_val = str(data.get('action') or '')
         if data.get('is_active_category') is None and ('categor' in action_val or data.get('category_id') is not None or data.get('categoryId') is not None or data.get('category_name') is not None or data.get('categoryName') is not None):
             data['is_active_category'] = data.get('active')
-    # Normalize action whitespace/case
     if isinstance(data.get('action'), str):
         data['action'] = data['action'].strip()
+    if isinstance(data.get('admin_user_id'), str):
+        data['admin_user_id'] = data['admin_user_id'].strip()
     return data
 # <<< _normalize_inputs
 
@@ -210,17 +216,52 @@ def _infer_action(data):
     return 'list_users'
 # <<< _infer_action
 
+# >>> _admin_guard
+def _admin_guard(data):
+    admin_role = os.environ.get('ADMIN_ROLE', 'admin') or 'admin'
+    admin_id = data.get('admin_user_id')
+    if isinstance(admin_id, str):
+        admin_id = admin_id.strip()
+    token = data.get('admin_token') or data.get('token')
+    if isinstance(token, str):
+        token = token.strip()
+    role = data.get('role')
+    if isinstance(role, str):
+        role = role.strip()
+    is_admin = data.get('is_admin')
+    has_id = bool(admin_id)
+    has_token = bool(token)
+    has_role = role is not None and role != ''
+    has_is_admin = is_admin is not None
+    if not (has_id or has_token or has_role or has_is_admin):
+        return 'unauthorized'
+    if has_id:
+        user_role = os.environ.get(f'USER_ROLE_{admin_id}', admin_role)
+        if user_role != admin_role:
+            return 'forbidden'
+        return None
+    if has_token:
+        expected = os.environ.get('ADMIN_TOKEN')
+        if expected:
+            return None if token == expected else 'forbidden'
+        if not (has_role or has_is_admin):
+            return 'forbidden'
+    if has_is_admin:
+        if has_role and role != admin_role:
+            return 'forbidden'
+        return None if is_admin is True else 'forbidden'
+    if has_role:
+        return None if role == admin_role else 'forbidden'
+    return 'forbidden'
+# <<< _admin_guard
+
 # >>> handle
 def handle(inputs):
     try:
         data = _normalize_inputs(inputs or {})
-        admin_user_id = data.get('admin_user_id')
-        # Preserve existing admin auth check only when an id is supplied
-        if admin_user_id:
-            admin_role = os.environ.get('ADMIN_ROLE', 'admin')
-            user_role = os.environ.get(f'USER_ROLE_{admin_user_id}', admin_role)
-            if user_role != admin_role:
-                return {'success': False, 'error': 'Unauthorized: admin access required', 'data': None}
+        guard_error = _admin_guard(data)
+        if guard_error:
+            return {'success': False, 'error': guard_error, 'data': None}
         action = _infer_action(data)
         if action == 'list_users':
             return _list_users()

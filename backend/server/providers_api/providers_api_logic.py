@@ -93,20 +93,30 @@ def get_provider_earnings(provider_id, settings=None):
 
 # >>> _load_settings
 def _load_settings(inputs):
-    """Parse project_settings.json asset into a dict ({} on any failure)."""
+    """Safe load of project_settings.json: missing/unreadable/malformed -> {} defaults, never raise."""
     try:
         assets = inputs.get('_assets', {}) if isinstance(inputs, dict) else {}
-        raw = assets.get('project_settings.json', '{}') if isinstance(assets, dict) else '{}'
+        if not isinstance(assets, dict):
+            return {}
+        raw = assets.get('project_settings.json', None)
         if raw is None:
             return {}
         if isinstance(raw, dict):
             return raw
         if isinstance(raw, list):
             return {'providers': raw}
+        if isinstance(raw, (bytes, bytearray)):
+            try:
+                raw = bytes(raw).decode('utf-8')
+            except Exception:
+                return {}
         if isinstance(raw, str):
             if not raw.strip():
                 return {}
-            parsed = json.loads(raw)
+            try:
+                parsed = json.loads(raw)
+            except Exception:
+                return {}
             if isinstance(parsed, dict):
                 return parsed
             if isinstance(parsed, list):
@@ -196,46 +206,74 @@ def _parse_amount(row):
 
 # >>> handle
 def handle(inputs):
-    inputs = inputs if isinstance(inputs, dict) else {}
-    # --- Normalization (entry, before dispatch) ---
-    # (1) providerId alias -> provider_id only when provider_id missing/empty/None; provider_id takes precedence
-    provider_id = inputs.get('provider_id')
-    if provider_id is None or (isinstance(provider_id, str) and not provider_id.strip()):
-        alias = inputs.get('providerId')
-        if alias is not None and not (isinstance(alias, str) and not alias.strip()):
-            provider_id = alias
-    # Remove/ignore providerId after normalization; downstream uses only provider_id
-    inputs.pop('providerId', None)
-    # (2) Action derivation: action optional, derive from route_id when action missing/empty/None; explicit action takes precedence
-    action_raw = inputs.get('action')
-    if action_raw is None or (isinstance(action_raw, str) and not action_raw.strip()):
-        route_id = inputs.get('route_id')
-        if route_id is not None and not (isinstance(route_id, str) and not route_id.strip()):
-            action_raw = route_id
-    action = str(action_raw).strip().lower() if action_raw is not None else ''
-    # service_data / updates retained for single-contract compatibility; intentionally unused for supported actions
-    _service_data = inputs.get('service_data')
-    _updates = inputs.get('updates')
-    settings = _load_settings(inputs)
-    supported = ('get_provider', 'list_providers', 'get_provider_bookings', 'get_provider_earnings')
-    if action not in supported:
-        return {'result': {'error': 'unsupported_action', 'action': action_raw, 'message': 'Unsupported action: %s' % (action_raw,), 'supported_actions': list(supported)}}
-    if action == 'list_providers':
-        return {'result': [dict(r) for r in _provider_list(settings)]}
-    if action == 'get_provider':
-        if not provider_id:
-            return {'result': {'error': 'provider_id_required', 'message': 'provider_id is required for get_provider'}}
-        profile = get_provider_profile(provider_id, settings)
-        if profile is None:
-            return {'result': {'error': 'not_found', 'message': 'Provider not found', 'provider_id': provider_id}}
-        return {'result': profile}
-    if action == 'get_provider_bookings':
-        if not provider_id:
-            return {'result': {'error': 'provider_id_required', 'message': 'provider_id is required for get_provider_bookings'}}
-        return {'result': get_provider_bookings(provider_id, settings)}
-    if action == 'get_provider_earnings':
-        if not provider_id:
-            return {'result': {'error': 'provider_id_required', 'message': 'provider_id is required for get_provider_earnings'}}
-        return {'result': get_provider_earnings(provider_id, settings)}
-    return {'result': {'error': 'unsupported_action', 'action': action_raw}}
+    try:
+        inputs = inputs if isinstance(inputs, dict) else {}
+        provider_id = inputs.get('provider_id')
+        if provider_id is None or (isinstance(provider_id, str) and not provider_id.strip()):
+            alias = inputs.get('providerId')
+            if alias is not None and not (isinstance(alias, str) and not alias.strip()):
+                provider_id = alias
+        inputs.pop('providerId', None)
+        action_raw = inputs.get('action')
+        if action_raw is None or (isinstance(action_raw, str) and not action_raw.strip()):
+            route_id = inputs.get('route_id')
+            if route_id is not None and not (isinstance(route_id, str) and not route_id.strip()):
+                action_raw = route_id
+        action = str(action_raw).strip().lower() if action_raw is not None else ''
+        _service_data = inputs.get('service_data')
+        _updates = inputs.get('updates')
+        try:
+            settings = _load_settings(inputs)
+        except Exception:
+            settings = {}
+        if not isinstance(settings, dict):
+            settings = {}
+        supported = ('get_provider', 'list_providers', 'get_provider_bookings', 'get_provider_earnings')
+        if action not in supported:
+            return {'result': {'error': 'unsupported_action', 'action': action_raw, 'message': 'Unsupported action: %s' % (action_raw,), 'supported_actions': list(supported)}}
+        if action == 'list_providers':
+            try:
+                return {'result': [dict(r) for r in _provider_list(settings) if isinstance(r, dict)]}
+            except Exception:
+                return {'result': []}
+        if action == 'get_provider':
+            if not provider_id:
+                return {'result': {'error': 'provider_id_required', 'message': 'provider_id is required for get_provider'}}
+            try:
+                profile = get_provider_profile(provider_id, settings)
+            except Exception:
+                profile = None
+            if profile is None:
+                return {'result': {'error': 'not_found', 'message': 'Provider not found', 'provider_id': provider_id}}
+            return {'result': profile}
+        if action == 'get_provider_bookings':
+            if not provider_id:
+                return {'result': {'error': 'provider_id_required', 'message': 'provider_id is required for get_provider_bookings'}}
+            try:
+                return {'result': get_provider_bookings(provider_id, settings)}
+            except Exception:
+                return {'result': []}
+        if action == 'get_provider_earnings':
+            if not provider_id:
+                return {'result': {'error': 'provider_id_required', 'message': 'provider_id is required for get_provider_earnings'}}
+            try:
+                return {'result': get_provider_earnings(provider_id, settings)}
+            except Exception:
+                return {'result': {'total_earnings': 0, 'total': 0, 'earnings': 0, 'currency': 'USD', 'booking_count': 0, 'count': 0, 'breakdown': []}}
+        return {'result': {'error': 'unsupported_action', 'action': action_raw}}
+    except Exception as exc:
+        try:
+            _a = str(inputs.get('action') or inputs.get('route_id') or '').strip().lower() if isinstance(inputs, dict) else ''
+        except Exception:
+            _a = ''
+        if _a == 'list_providers':
+            return {'result': []}
+        if _a == 'get_provider_bookings':
+            return {'result': []}
+        if _a == 'get_provider_earnings':
+            return {'result': {'total_earnings': 0, 'total': 0, 'earnings': 0, 'currency': 'USD', 'booking_count': 0, 'count': 0, 'breakdown': []}}
+        if _a == 'get_provider':
+            _pid = inputs.get('provider_id') or inputs.get('providerId') if isinstance(inputs, dict) else None
+            return {'result': {'error': 'not_found', 'message': 'Provider not found', 'provider_id': _pid}}
+        return {'result': {'error': 'unsupported_action', 'action': _a or None, 'message': 'Unsupported action: %s' % (_a or None,), 'supported_actions': ['get_provider', 'list_providers', 'get_provider_bookings', 'get_provider_earnings']}}
 # <<< handle

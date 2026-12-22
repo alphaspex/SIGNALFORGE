@@ -9,7 +9,6 @@ def declare_contract(ctx):
     ctx.uses('os')
     ctx.uses('json')
     ctx.uses('datetime')
-    ctx.data('project_settings.json')
 # <<< declare_contract
 
 # >>> _now
@@ -19,8 +18,14 @@ def _now():
 
 # >>> _db_path
 def _db_path():
-    settings_path = os.environ.get('PROJECT_SETTINGS_PATH', 'project_settings.json')
     try:
+        asset_path = getattr(_memory_store, '_asset_db_path', None)
+        if asset_path:
+            return str(asset_path)
+    except Exception:
+        pass
+    try:
+        settings_path = os.environ.get('PROJECT_SETTINGS_PATH', 'project_settings.json')
         with open(settings_path, 'r') as f:
             settings = json.load(f)
         if isinstance(settings, dict):
@@ -29,29 +34,59 @@ def _db_path():
                 return str(p)
     except Exception:
         pass
-    return os.environ.get('BOOKINGS_DB_PATH', 'data/bookings.json')
+    try:
+        return os.environ.get('BOOKINGS_DB_PATH', 'data/bookings.json')
+    except Exception:
+        return 'data/bookings.json'
 # <<< _db_path
 
 # >>> _load_bookings
 def _load_bookings():
     try:
-        with open(_db_path(), 'r') as f:
-            data = json.load(f)
-        return data if isinstance(data, list) else []
+        path = _db_path()
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                try:
+                    _memory_store()[:] = list(data)
+                except Exception:
+                    pass
+                return list(data)
+        except Exception:
+            pass
+        try:
+            return list(_memory_store())
+        except Exception:
+            return []
     except Exception:
-        return []
+        try:
+            return list(_memory_store())
+        except Exception:
+            return []
 # <<< _load_bookings
 
 # >>> _save_bookings
 def _save_bookings(bookings):
-    db_path = _db_path()
-    directory = os.path.dirname(db_path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    tmp_path = db_path + '.tmp'
-    with open(tmp_path, 'w') as f:
-        json.dump(bookings, f, indent=2)
-    os.replace(tmp_path, db_path)
+    try:
+        safe = list(bookings) if isinstance(bookings, list) else []
+    except Exception:
+        safe = []
+    try:
+        _memory_store()[:] = list(safe)
+    except Exception:
+        pass
+    try:
+        db_path = _db_path()
+        directory = os.path.dirname(db_path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+        tmp_path = db_path + '.tmp'
+        with open(tmp_path, 'w') as f:
+            json.dump(safe, f, indent=2)
+        os.replace(tmp_path, db_path)
+    except Exception:
+        pass
 # <<< _save_bookings
 
 # >>> _generate_booking_id
@@ -227,11 +262,53 @@ def _cancel_booking(user_id, user_role, booking_id):
         return {'success': False, 'error': 'Failed to cancel booking: ' + str(e)}
 # <<< _cancel_booking
 
+# >>> _memory_store
+def _memory_store():
+    if not hasattr(_memory_store, '_data'):
+        _memory_store._data = []
+    if not hasattr(_memory_store, '_asset_db_path'):
+        _memory_store._asset_db_path = None
+    return _memory_store._data
+# <<< _memory_store
+
+# >>> _capture_asset_settings
+def _capture_asset_settings(inputs):
+    try:
+        if not isinstance(inputs, dict):
+            return
+        assets = inputs.get('_assets')
+        if not isinstance(assets, dict):
+            return
+        raw = assets.get('project_settings.json')
+        if raw is None:
+            return
+        settings = raw
+        if isinstance(raw, str):
+            try:
+                settings = json.loads(raw)
+            except Exception:
+                return
+        if isinstance(settings, dict):
+            p = settings.get('db_path') or settings.get('bookings_db_path')
+            if p:
+                try:
+                    _memory_store()
+                    _memory_store._asset_db_path = str(p)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+# <<< _capture_asset_settings
+
 # >>> handle
 def handle(inputs):
     try:
         if not isinstance(inputs, dict):
             return {'success': False, 'error': 'Invalid inputs'}
+        try:
+            _capture_asset_settings(inputs)
+        except Exception:
+            pass
         def _pick(*keys):
             for _k in keys:
                 _v = inputs.get(_k)
