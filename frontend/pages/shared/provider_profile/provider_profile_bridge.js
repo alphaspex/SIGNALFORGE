@@ -3,10 +3,19 @@ function wire(ctx) { return (
 (ctx) => {
   ctx.endpoint('getProviderApi', '/providers/:id', { providerId: 'string' }, 'get_provider', { method: 'GET' });
   ctx.endpoint('getReviewsApi', '/reviews', { serviceId: 'string' }, 'get_reviews', { method: 'GET' });
+  ctx.endpoint('listProvidersApi', '/providers', {}, 'list_providers', { method: 'GET' });
+  ctx.endpoint('getProviderBookingsApi', '/providers/:id/bookings', { providerId: 'string' }, 'get_provider_bookings', { method: 'GET' });
+  ctx.endpoint('getProviderEarningsApi', '/providers/:id/earnings', { providerId: 'string' }, 'get_provider_earnings', { method: 'GET' });
+  ctx.endpoint('getServiceApi', '/services/:id', { serviceId: 'string' }, 'get_service', { method: 'GET' });
+  ctx.endpoint('createServiceApi', '/services', {}, 'create_service', { method: 'POST' });
+  ctx.endpoint('updateServiceApi', '/services/:id', { serviceId: 'string' }, 'update_service', { method: 'PUT' });
+  ctx.endpoint('deleteServiceApi', '/services/:id', { serviceId: 'string' }, 'delete_service', { method: 'DELETE' });
   ctx.route('FETCH_PROVIDER', 'getProviderApi');
   ctx.route('FETCH_REVIEWS', 'getReviewsApi');
+  ctx.route('SERVICE_FILTERED', 'getServiceApi');
   ctx.validate('FETCH_PROVIDER', { providerId: 'string' });
   ctx.validate('FETCH_REVIEWS', { serviceId: 'string' });
+  ctx.validate('SERVICE_FILTERED', { serviceId: 'string' });
 }
 )(ctx); }
 // <<< wire
