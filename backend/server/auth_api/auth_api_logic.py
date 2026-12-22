@@ -13,25 +13,10 @@ def declare_contract(ctx):
     ctx.uses('uuid')
 # <<< declare_contract
 
-# >>> handle
-def handle(inputs, transport=None):
-    if not isinstance(inputs, dict):
-        inputs = {}
-    def _clean_str(v):
-        return v.strip() if isinstance(v, str) else v
-    action_raw = inputs.get('action')
-    email = _clean_str(inputs.get('email'))
-    if isinstance(email, str):
-        email = email.strip().lower() or None
-    password = inputs.get('password')
-    confirm_password = inputs.get('confirm_password')
-    role = _clean_str(inputs.get('role'))
-    google_id = _clean_str(inputs.get('google_id'))
-    reset_token = _clean_str(inputs.get('reset_token'))
-    if password and confirm_password and confirm_password != password:
-        return {'success': False, 'error': 'passwords do not match'}
-    _ACTION_MAP = {'signup': 'signup', 'login': 'login', 'google': 'google', 'forgot_password': 'forgot', 'forgot-password': 'forgot', 'forgot': 'forgot', 'forgotpassword': 'forgot', 'me': 'me', 'logout': 'logout'}
-    def _normalize_action(v):
+# >>> apply_inferred_action
+def apply_inferred_action(inputs, transport=None):
+    _MAP = {'signup': 'signup', 'register': 'signup', 'login': 'login', 'signin': 'login', 'sign-in': 'login', 'google': 'google', 'google-auth': 'google', 'forgot_password': 'forgot', 'forgot-password': 'forgot', 'forgot': 'forgot', 'forgotpassword': 'forgot', 'forgot_password_request': 'forgot', 'reset-password': 'forgot', 'reset_password': 'forgot', 'me': 'me', 'auth_me': 'me', 'current-user': 'me', 'current_user': 'me', 'profile': 'me', 'logout': 'logout', 'signout': 'logout', 'sign-out': 'logout'}
+    def _norm(v):
         if not isinstance(v, str):
             return None
         s = v.strip().lower()
@@ -42,48 +27,88 @@ def handle(inputs, transport=None):
             parts = [p for p in s.split('/') if p]
             s = parts[-1] if parts else s
         s = s.split('.')[0].strip()
-        return _ACTION_MAP.get(s)
-    def _route_candidates_from(obj):
-        cands = []
+        return _MAP.get(s)
+    def _cands(obj):
+        out = []
         if isinstance(obj, dict):
-            for k in ('action','_action','route','_route','route_id','_route_id','endpoint','_endpoint','path','_path','url','_url','request_path','_request_path','operation','_operation','intent','_intent','action_hint','_action_hint','route_identifier','_route_identifier','_transport_path','transport_path'):
+            for k in ('action', '_action', 'route', '_route', 'route_id', '_route_id', 'endpoint', '_endpoint', 'path', '_path', 'url', '_url', 'request_path', '_request_path', 'operation', '_operation', 'intent', '_intent', 'action_hint', '_action_hint', 'route_identifier', '_route_identifier', '_transport_path', 'transport_path'):
                 if obj.get(k):
-                    cands.append(obj.get(k))
-            for k in ('params','query','headers'):
+                    out.append(obj.get(k))
+            for k in ('params', 'query', 'headers'):
                 sub = obj.get(k)
                 if isinstance(sub, dict):
-                    for kk in ('action','route','path','endpoint','_route','route_id'):
+                    for kk in ('action', 'route', 'path', 'endpoint', '_route', 'route_id'):
                         if sub.get(kk):
-                            cands.append(sub.get(kk))
+                            out.append(sub.get(kk))
         elif obj is not None:
-            for attr in ('path','route','endpoint','url','action'):
+            for attr in ('path', 'route', 'endpoint', 'url', 'action'):
                 try:
                     v = getattr(obj, attr, None)
                 except Exception:
                     v = None
                 if v:
-                    cands.append(v)
-        return cands
-    action = _normalize_action(action_raw)
-    if not action:
-        for cand in _route_candidates_from(inputs) + _route_candidates_from(transport) + _route_candidates_from(inputs.get('_transport')) + _route_candidates_from(inputs.get('transport')):
-            action = _normalize_action(cand) if isinstance(cand, str) else None
-            if action:
-                break
-    if not action:
-        token_hint = inputs.get('token')
-        if token_hint:
-            action = 'me'
-        elif google_id:
-            action = 'google'
-        elif reset_token:
-            action = 'forgot'
-        elif email and password and role:
-            action = 'signup'
-        elif email and password:
-            action = 'login'
-        elif email:
-            action = 'forgot'
+                    out.append(v)
+        return out
+    if not isinstance(inputs, dict):
+        inputs = {}
+    a = _norm(inputs.get('action'))
+    if a:
+        return a
+    for cand in _cands(inputs) + _cands(transport) + _cands(inputs.get('_transport')) + _cands(inputs.get('transport')):
+        a = _norm(cand) if isinstance(cand, str) else None
+        if a:
+            return a
+    email = inputs.get('email')
+    password = inputs.get('password')
+    role = inputs.get('role')
+    if inputs.get('token'):
+        return 'me'
+    if inputs.get('google_id'):
+        return 'google'
+    if inputs.get('reset_token'):
+        return 'forgot'
+    if email and password and role:
+        return 'signup'
+    if email and password:
+        return 'login'
+    if email:
+        return 'forgot'
+    return None
+# <<< apply_inferred_action
+
+# >>> shape_auth_response
+def shape_auth_response(result):
+    if not isinstance(result, dict):
+        return {'success': False, 'error': 'invalid response'}
+    out = dict(result)
+    for k in ('password', 'confirm_password', 'password_hash', 'reset_token', 'reset_token_expires'):
+        out.pop(k, None)
+    u = out.get('user')
+    if isinstance(u, dict):
+        cu = dict(u)
+        for k in ('password', 'confirm_password', 'password_hash', 'reset_token', 'reset_token_expires', 'google_id'):
+            cu.pop(k, None)
+        out['user'] = cu
+    return out
+# <<< shape_auth_response
+
+# >>> handle
+def handle(inputs, transport=None):
+    if not isinstance(inputs, dict):
+        inputs = {}
+    def _clean(v):
+        return v.strip() if isinstance(v, str) else v
+    email = _clean(inputs.get('email'))
+    if isinstance(email, str):
+        email = email.strip().lower() or None
+    password = inputs.get('password')
+    confirm_password = inputs.get('confirm_password')
+    role = _clean(inputs.get('role'))
+    google_id = _clean(inputs.get('google_id'))
+    reset_token = _clean(inputs.get('reset_token'))
+    if password and confirm_password and confirm_password != password:
+        return shape_auth_response({'success': False, 'error': 'passwords do not match'})
+    action = apply_inferred_action(inputs, transport)
     db_path = os.environ.get('AUTH_DB_PATH', 'auth_db.json')
     secret = os.environ.get('AUTH_SECRET', 'dev-secret-change-me')
     def load_db():
@@ -96,7 +121,7 @@ def handle(inputs, transport=None):
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             return {'users': []}
     def save_db(db):
-        tmp_path = db_path + '.tmp'
+        tmp_path = db_path + '.tmp.' + str(uuid.uuid4())
         with open(tmp_path, 'w') as f:
             json.dump(db, f, indent=2)
         os.replace(tmp_path, db_path)
@@ -112,46 +137,46 @@ def handle(inputs, transport=None):
     def make_token(user_id):
         payload = {'sub': str(user_id), 'iat': int(datetime.datetime.utcnow().timestamp())}
         return str(uuid.uuid4()) + ':' + json.dumps(payload)
-    def find_user_by_email(db, em):
+    def find_by_email(db, em):
         for u in db['users']:
-            if isinstance(u.get('email'), str) and u.get('email').strip().lower() == em:
+            if isinstance(u, dict) and isinstance(u.get('email'), str) and u.get('email').strip().lower() == em:
                 return u
         return None
-    def find_user_by_google(db, gid):
+    def find_by_google(db, gid):
         for u in db['users']:
-            if u.get('google_id') == gid:
+            if isinstance(u, dict) and u.get('google_id') == gid:
                 return u
         return None
     def public_user(u):
-        return {'id': u['id'], 'email': u.get('email'), 'role': u.get('role', 'customer'), 'created_at': u.get('created_at')}
+        return {'id': u.get('id'), 'email': u.get('email'), 'role': u.get('role', 'customer'), 'created_at': u.get('created_at')}
     def unauthorized():
         body = json.dumps({'success': False, 'error': 'unauthorized'})
-        return {'success': False, 'error': 'unauthorized', '_response': {'status': 401, 'headers': {'Content-Type': 'application/json'}, 'body_bytes': body.encode('utf-8'), 'content_type': 'application/json'}}
+        return shape_auth_response({'success': False, 'error': 'unauthorized', '_response': {'status': 401, 'headers': {'Content-Type': 'application/json'}, 'body_bytes': body.encode('utf-8'), 'content_type': 'application/json'}})
     db = load_db()
     if action == 'signup':
         if not email or not password:
-            return {'success': False, 'error': 'email and password are required'}
-        if find_user_by_email(db, email):
-            return {'success': False, 'error': 'email already registered'}
+            return shape_auth_response({'success': False, 'error': 'email and password are required'})
+        if find_by_email(db, email):
+            return shape_auth_response({'success': False, 'error': 'email already registered'})
         user_id = str(uuid.uuid4())
         now = datetime.datetime.utcnow().isoformat()
         user = {'id': user_id, 'email': email, 'password_hash': hash_password(password), 'role': role or 'customer', 'google_id': None, 'created_at': now, 'updated_at': now}
         db['users'].append(user)
         save_db(db)
-        return {'success': True, 'user': public_user(user), 'token': make_token(user_id)}
+        return shape_auth_response({'success': True, 'user': public_user(user), 'token': make_token(user_id)})
     elif action == 'login':
         if not email or not password:
-            return {'success': False, 'error': 'email and password are required'}
-        user = find_user_by_email(db, email)
+            return shape_auth_response({'success': False, 'error': 'email and password are required'})
+        user = find_by_email(db, email)
         if not user or not user.get('password_hash') or user.get('password_hash') != hash_password(password):
-            return {'success': False, 'error': 'invalid email or password'}
-        return {'success': True, 'user': public_user(user), 'token': make_token(user['id'])}
+            return shape_auth_response({'success': False, 'error': 'invalid email or password'})
+        return shape_auth_response({'success': True, 'user': public_user(user), 'token': make_token(user['id'])})
     elif action == 'google':
         if not google_id and not email:
-            return {'success': False, 'error': 'google_id is required'}
-        user = find_user_by_google(db, google_id) if google_id else None
+            return shape_auth_response({'success': False, 'error': 'google_id is required'})
+        user = find_by_google(db, google_id) if google_id else None
         if not user and email:
-            user = find_user_by_email(db, email)
+            user = find_by_email(db, email)
             if user and google_id and not user.get('google_id'):
                 user['google_id'] = google_id
                 user['updated_at'] = datetime.datetime.utcnow().isoformat()
@@ -162,19 +187,18 @@ def handle(inputs, transport=None):
             user = {'id': user_id, 'email': email, 'password_hash': None, 'role': role or 'customer', 'google_id': google_id, 'created_at': now, 'updated_at': now}
             db['users'].append(user)
             save_db(db)
-        return {'success': True, 'user': public_user(user), 'token': make_token(user['id'])}
+        return shape_auth_response({'success': True, 'user': public_user(user), 'token': make_token(user['id'])})
     elif action == 'forgot':
         if not email and not reset_token:
-            return {'success': False, 'error': 'email is required'}
+            return shape_auth_response({'success': False, 'error': 'email is required'})
         if not email:
-            return {'success': True}
-        user = find_user_by_email(db, email)
+            return shape_auth_response({'success': True})
+        user = find_by_email(db, email)
         if user:
-            token = str(uuid.uuid4())
-            user['reset_token'] = token
+            user['reset_token'] = str(uuid.uuid4())
             user['reset_token_expires'] = (datetime.datetime.utcnow() + datetime.timedelta(hours=1)).isoformat()
             save_db(db)
-        return {'success': True}
+        return shape_auth_response({'success': True})
     elif action == 'me':
         token = inputs.get('token')
         if not token and isinstance(transport, dict):
@@ -196,13 +220,13 @@ def handle(inputs, transport=None):
             return unauthorized()
         user = None
         for u in db['users']:
-            if str(u.get('id')) == str(payload.get('sub')):
+            if isinstance(u, dict) and str(u.get('id')) == str(payload.get('sub')):
                 user = u
                 break
         if not user:
             return unauthorized()
-        return {'success': True, 'user': public_user(user)}
+        return shape_auth_response({'success': True, 'user': public_user(user)})
     elif action == 'logout':
-        return {'success': True}
-    return {'success': False, 'error': 'unknown action'}
+        return shape_auth_response({'success': True})
+    return shape_auth_response({'success': False, 'error': 'unknown action'})
 # <<< handle
