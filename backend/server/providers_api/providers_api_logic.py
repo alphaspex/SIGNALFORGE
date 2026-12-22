@@ -18,7 +18,6 @@ def declare_contract(ctx):
     ctx.uses('os')
     ctx.uses('json')
     ctx.uses('datetime')
-    ctx.data('project_settings.json')
 # <<< declare_contract
 
 # >>> get_provider_profile
@@ -93,7 +92,7 @@ def get_provider_earnings(provider_id, settings=None):
 
 # >>> _load_settings
 def _load_settings(inputs):
-    """Safe load of project_settings.json: missing/unreadable/malformed -> {} defaults, never raise."""
+    """Safe load: missing/unreadable/malformed/bytes asset -> {} defaults, never raise. No asset dependency declared."""
     try:
         assets = inputs.get('_assets', {}) if isinstance(inputs, dict) else {}
         if not isinstance(assets, dict):

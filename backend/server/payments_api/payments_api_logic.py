@@ -28,7 +28,6 @@ def declare_contract(ctx):
     ctx.uses('os')
     ctx.uses('json')
     ctx.uses('datetime')
-    ctx.data('project_settings')
 # <<< declare_contract
 
 # >>> _now_iso

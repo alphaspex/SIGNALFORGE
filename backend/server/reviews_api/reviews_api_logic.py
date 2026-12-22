@@ -11,8 +11,6 @@ def declare_contract(ctx):
     ctx.uses('json')
     ctx.uses('datetime')
     ctx.uses('uuid')
-    ctx.data('reviews_db')
-    ctx.data('bookings_db')
 # <<< declare_contract
 
 # >>> _get_reviews_by_service_id
@@ -49,8 +47,9 @@ def _create_review(inputs):
             return {'success': False, 'error': 'comment is required'}
         if not isinstance(comment, str):
             return {'success': False, 'error': 'comment must be a string'}
-        bookings_db, err = _load_db(inputs, 'bookings_db')
-        if err:
+        try:
+            bookings_db, err = _load_db(inputs, 'bookings_db')
+        except Exception:
             bookings_db = []
         if bookings_db:
             has_booking = any(isinstance(b, dict) and b.get('customer_id') == customer_id and b.get('service_id') == service_id for b in bookings_db)
@@ -168,6 +167,12 @@ def _load_db(inputs, key):
     except Exception:
         pass
     try:
+        store = getattr(_load_db, '_memory_store', None)
+        if isinstance(store, dict) and isinstance(store.get(key), list):
+            return (store.get(key), None)
+    except Exception:
+        pass
+    try:
         path = os.environ.get(key.upper() + '_PATH') or os.environ.get(key.upper() + '_FILE')
         if path and os.path.exists(path):
             try:
@@ -181,12 +186,6 @@ def _load_db(inputs, key):
                 inner = parsed.get(key) or parsed.get('data') or parsed.get('items')
                 if isinstance(inner, list):
                     return (inner, None)
-    except Exception:
-        pass
-    try:
-        store = getattr(_load_db, '_memory_store', None)
-        if isinstance(store, dict) and isinstance(store.get(key), list):
-            return (store.get(key), None)
     except Exception:
         pass
     return ([], None)
@@ -205,13 +204,16 @@ def _save_db(inputs, key, db):
             store[key] = db
         except Exception:
             pass
-        assets = inputs.get('_assets') if isinstance(inputs, dict) else None
-        if isinstance(assets, dict) and key in assets and isinstance(assets.get(key), list):
-            return None
-        path = os.environ.get(key.upper() + '_PATH') or os.environ.get(key.upper() + '_FILE')
-        if not path:
-            return None
         try:
+            assets = inputs.get('_assets') if isinstance(inputs, dict) else None
+            if isinstance(assets, dict) and key in assets and isinstance(assets.get(key), list):
+                return None
+        except Exception:
+            pass
+        try:
+            path = os.environ.get(key.upper() + '_PATH') or os.environ.get(key.upper() + '_FILE')
+            if not path:
+                return None
             tmp = path + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump(db, f)
