@@ -167,3 +167,95 @@ function wireProfileUpdate(ctx) { return (
 }
 )(ctx); }
 // <<< wireProfileUpdate
+
+// >>> wireReviews
+function wireReviews(ctx) { return (
+(ctx) => {
+  const root = document.getElementById('dashboard-root');
+  if (!root) return;
+  const getUserId = () => {
+    try { const d = localStorage.getItem('userId'); if (d) return d; const raw = localStorage.getItem('user'); if (raw) { const u = JSON.parse(raw); if (u && (u.userId || u.id || u.customerId)) return String(u.userId || u.id || u.customerId); } } catch (e) {}
+    return root.getAttribute('data-user-id') || root.getAttribute('data-customer-id') || '';
+  };
+  const setState = (k, v) => { const r = document.getElementById('dashboard-root'); if (r) r.setAttribute(k, v); };
+  const fieldVal = (scope, names) => {
+    for (const n of names) {
+      const el = scope && scope.querySelector ? scope.querySelector('[name="' + n + '"]') : null;
+      if (el && el.value !== undefined && String(el.value).trim() !== '') return String(el.value).trim();
+      if (scope && scope.getAttribute) { const a = scope.getAttribute('data-' + n) || scope.getAttribute('data-' + n.replace(/_/g, '-')); if (a) return a; }
+    }
+    return '';
+  };
+  const closestScope = (el) => {
+    if (!el || !el.closest) return root;
+    return el.closest('form') || el.closest('[data-review-id],[data-review_id],[data-service-id],[data-service_id]') || (el.parentElement || root);
+  };
+  const parseRating = (v) => { const n = Number(v); return Number.isFinite(n) ? n : NaN; };
+  const handleCreate = async (scope, trigger) => {
+    const serviceId = fieldVal(scope, ['serviceId','service_id']) || (trigger && (trigger.getAttribute('data-service-id') || trigger.getAttribute('data-service_id') || '')) || '';
+    const customerId = fieldVal(scope, ['customerId','customer_id']) || getUserId();
+    const rating = parseRating(fieldVal(scope, ['rating']));
+    const comment = fieldVal(scope, ['comment']);
+    if (!serviceId || !customerId) { setState('data-error', 'serviceId and customerId are required to create a review'); return; }
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) { setState('data-error', 'Rating must be between 1 and 5'); return; }
+    if (!comment) { setState('data-error', 'Comment is required to create a review'); return; }
+    setState('data-loading', 'review'); setState('data-error', '');
+    try {
+      const result = await ctx.emit('CREATE_REVIEW', { serviceId: String(serviceId), customerId: String(customerId), rating: rating, comment: String(comment) });
+      if (result && result.ok === false) { setState('data-error', String(result.error || 'Failed to create review')); return; }
+      setState('data-review-created', 'true');
+    } catch (err) { setState('data-error', String(err && err.message || err || 'Failed to create review')); }
+    finally { setState('data-loading', 'false'); }
+  };
+  const handleUpdate = async (scope, trigger) => {
+    const reviewId = fieldVal(scope, ['reviewId','review_id']) || (trigger && (trigger.getAttribute('data-review-id') || trigger.getAttribute('data-review_id') || '')) || '';
+    const rating = parseRating(fieldVal(scope, ['rating']));
+    const comment = fieldVal(scope, ['comment']);
+    if (!reviewId) { setState('data-error', 'reviewId is required to update a review'); return; }
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) { setState('data-error', 'Rating must be between 1 and 5'); return; }
+    if (!comment) { setState('data-error', 'Comment is required to update a review'); return; }
+    setState('data-loading', 'review'); setState('data-error', '');
+    try {
+      const result = await ctx.emit('UPDATE_REVIEW', { reviewId: String(reviewId), rating: rating, comment: String(comment) });
+      if (result && result.ok === false) { setState('data-error', String(result.error || 'Failed to update review')); return; }
+      setState('data-review-updated', 'true');
+    } catch (err) { setState('data-error', String(err && err.message || err || 'Failed to update review')); }
+    finally { setState('data-loading', 'false'); }
+  };
+  const handleDelete = async (scope, trigger) => {
+    const reviewId = fieldVal(scope, ['reviewId','review_id']) || (trigger && (trigger.getAttribute('data-review-id') || trigger.getAttribute('data-review_id') || '')) || '';
+    if (!reviewId) { setState('data-error', 'reviewId is required to delete a review'); return; }
+    setState('data-loading', 'review'); setState('data-error', '');
+    try {
+      const result = await ctx.emit('DELETE_REVIEW', { reviewId: String(reviewId) });
+      if (result && result.ok === false) { setState('data-error', String(result.error || 'Failed to delete review')); return; }
+      setState('data-review-deleted', 'true');
+    } catch (err) { setState('data-error', String(err && err.message || err || 'Failed to delete review')); }
+    finally { setState('data-loading', 'false'); }
+  };
+  root.addEventListener('click', async (event) => {
+    const target = event.target;
+    if (!target || !target.closest) return;
+    const delBtn = target.closest('[data-action="delete-review"],[data-delete-review]');
+    if (delBtn) { event.preventDefault(); await handleDelete(closestScope(delBtn), delBtn); return; }
+    const updBtn = target.closest('[data-action="update-review"],[data-update-review]');
+    if (updBtn) { event.preventDefault(); await handleUpdate(closestScope(updBtn), updBtn); return; }
+    const createBtn = target.closest('[data-action="create-review"],[data-create-review]');
+    if (createBtn) { event.preventDefault(); await handleCreate(closestScope(createBtn), createBtn); }
+  });
+  root.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!form || !form.getAttribute) return;
+    const action = form.getAttribute('data-action') || form.getAttribute('data-review-action') || '';
+    const isCreate = action === 'create-review' || form.getAttribute('data-create-review') !== null;
+    const isUpdate = action === 'update-review' || form.getAttribute('data-update-review') !== null;
+    const isDelete = action === 'delete-review' || form.getAttribute('data-delete-review') !== null;
+    if (!isCreate && !isUpdate && !isDelete) return;
+    event.preventDefault();
+    if (isCreate) await handleCreate(form, form);
+    else if (isUpdate) await handleUpdate(form, form);
+    else await handleDelete(form, form);
+  });
+}
+)(ctx); }
+// <<< wireReviews

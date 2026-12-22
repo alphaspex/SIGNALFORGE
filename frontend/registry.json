@@ -324,6 +324,13 @@
           "time": "string"
         }
       },
+      "FETCH_PAYMENT": {
+        "comment": "Fetch payment for booking; accepts booking_id and/or bookingId, normalized to booking_id",
+        "payload": {
+          "bookingId": "string",
+          "booking_id": "string"
+        }
+      },
       "create_payment_intent": {
         "comment": "Create Stripe payment intent",
         "payload": {
@@ -359,6 +366,21 @@
           "userId": "string"
         }
       },
+      "CREATE_REVIEW": {
+        "comment": "Create a review via bridge; accepts service_id/customer_id aliases in DOM",
+        "payload": {
+          "comment": "string",
+          "customerId": "string",
+          "rating": "number",
+          "serviceId": "string"
+        }
+      },
+      "DELETE_REVIEW": {
+        "comment": "Delete a review via bridge; accepts review_id alias in DOM",
+        "payload": {
+          "reviewId": "string"
+        }
+      },
       "FETCH_BOOKINGS": {
         "comment": "Refetch bookings after cancellation",
         "payload": {
@@ -383,6 +405,14 @@
           "status": "string",
           "userId": "string"
         }
+      },
+      "UPDATE_REVIEW": {
+        "comment": "Update a review via bridge; accepts review_id alias in DOM",
+        "payload": {
+          "comment": "string",
+          "rating": "number",
+          "reviewId": "string"
+        }
       }
     }
   },
@@ -404,7 +434,52 @@
         "comment": "inject service category cards into the grid"
       }
     },
-    "signals": {}
+    "signals": {
+      "FETCH_PROVIDERS": {
+        "comment": "Fetch providers via bridge fetchProviders",
+        "payload": {}
+      },
+      "FETCH_SERVICES": {
+        "comment": "Fetch services via bridge fetchServices",
+        "payload": {}
+      },
+      "PROVIDER_CARDS_LOADED": {
+        "comment": "Provider cards injected into carousel",
+        "payload": {
+          "count": "number"
+        }
+      },
+      "PROVIDER_SELECTED": {
+        "comment": "Navigate to provider profile",
+        "payload": {
+          "providerId": "string"
+        }
+      },
+      "SEARCH_ERROR": {
+        "comment": "Missing provider ID",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "SEARCH_RESULTS_INJECTED": {
+        "comment": "Search results injected below hero",
+        "payload": {
+          "count": "number"
+        }
+      },
+      "SEARCH_SUBMITTED": {
+        "comment": "User submitted a search query",
+        "payload": {
+          "query": "string"
+        }
+      },
+      "SERVICE_SELECTED": {
+        "comment": "User selected a service category",
+        "payload": {
+          "serviceId": "string"
+        }
+      }
+    }
   },
   "nav": {
     "capabilities": {

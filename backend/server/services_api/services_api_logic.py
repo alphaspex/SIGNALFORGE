@@ -8,6 +8,7 @@ def declare_contract(ctx):
         'operation': 'string?',
         'filters': 'dict?',
         'service_id': 'string?',
+        'serviceId': 'string?',
         'provider_id': 'string?',
         'payload': 'dict?',
         'category': 'string?',
@@ -329,6 +330,10 @@ def handle(inputs):
     operation = inputs.get('operation')
     filters = dict(inputs.get('filters') or {})
     service_id = inputs.get('service_id')
+    # Normalize serviceId -> service_id only when service_id missing/empty/non-string
+    service_alias = inputs.get('serviceId')
+    if service_alias is not None and (not isinstance(service_id, str) or service_id.strip() == ''):
+        service_id = service_alias
     provider_id = inputs.get('provider_id')
     payload = inputs.get('payload') or {}
 
