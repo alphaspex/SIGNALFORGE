@@ -15,7 +15,7 @@ def declare_contract(ctx):
 
 # >>> apply_inferred_action
 def apply_inferred_action(inputs, transport=None):
-    _MAP = {'signup': 'signup', 'register': 'signup', 'login': 'login', 'signin': 'login', 'sign-in': 'login', 'google': 'google', 'google-auth': 'google', 'forgot_password': 'forgot', 'forgot-password': 'forgot', 'forgot': 'forgot', 'forgotpassword': 'forgot', 'forgot_password_request': 'forgot', 'reset-password': 'forgot', 'reset_password': 'forgot', 'me': 'me', 'auth_me': 'me', 'current-user': 'me', 'current_user': 'me', 'profile': 'me', 'logout': 'logout', 'signout': 'logout', 'sign-out': 'logout'}
+    _MAP = {'signup': 'signup', 'register': 'signup', 'auth_signup': 'signup', 'login': 'login', 'signin': 'login', 'sign-in': 'login', 'auth_login': 'login', 'google': 'google', 'google-auth': 'google', 'auth_google': 'google', 'forgot_password': 'forgot', 'forgot-password': 'forgot', 'forgot': 'forgot', 'forgotpassword': 'forgot', 'forgot_password_request': 'forgot', 'reset-password': 'forgot', 'reset_password': 'forgot', 'auth_forgot_password': 'forgot', 'auth_forgot-password': 'forgot', 'auth_forgot': 'forgot', 'me': 'me', 'auth_me': 'me', 'current-user': 'me', 'current_user': 'me', 'profile': 'me', 'logout': 'logout', 'signout': 'logout', 'sign-out': 'logout', 'auth_logout': 'logout'}
     def _norm(v):
         if not isinstance(v, str):
             return None
@@ -27,6 +27,12 @@ def apply_inferred_action(inputs, transport=None):
             parts = [p for p in s.split('/') if p]
             s = parts[-1] if parts else s
         s = s.split('.')[0].strip()
+        if s in _MAP:
+            return _MAP[s]
+        if s.startswith('auth_'):
+            rest = s[5:]
+            if rest in _MAP:
+                return _MAP[rest]
         return _MAP.get(s)
     def _cands(obj):
         out = []
@@ -37,11 +43,11 @@ def apply_inferred_action(inputs, transport=None):
             for k in ('params', 'query', 'headers'):
                 sub = obj.get(k)
                 if isinstance(sub, dict):
-                    for kk in ('action', 'route', 'path', 'endpoint', '_route', 'route_id'):
+                    for kk in ('action', 'route', 'path', 'endpoint', '_route', 'route_id', '_route_id'):
                         if sub.get(kk):
                             out.append(sub.get(kk))
         elif obj is not None:
-            for attr in ('path', 'route', 'endpoint', 'url', 'action'):
+            for attr in ('path', 'route', 'endpoint', 'url', 'action', 'route_id'):
                 try:
                     v = getattr(obj, attr, None)
                 except Exception:
@@ -202,11 +208,13 @@ def handle(inputs, transport=None):
     elif action == 'me':
         token = inputs.get('token')
         if not token and isinstance(transport, dict):
+            token = transport.get('token')
             hdrs = transport.get('headers') or {}
             if isinstance(hdrs, dict):
-                auth = hdrs.get('Authorization') or hdrs.get('authorization') or ''
-                if isinstance(auth, str) and auth.lower().startswith('bearer '):
-                    token = auth[7:].strip()
+                for hk, hv in hdrs.items():
+                    if isinstance(hk, str) and hk.lower() == 'authorization' and isinstance(hv, str) and hv.lower().startswith('bearer '):
+                        token = hv[7:].strip()
+                        break
         if not token:
             return unauthorized()
         parts = str(token).split(':', 1)
