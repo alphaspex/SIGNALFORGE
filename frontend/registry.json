@@ -1,0 +1,499 @@
+{
+  "admin_dashboard": {
+    "capabilities": {
+      "getCategoriesTable": {
+        "comment": "Returns the categories table element"
+      },
+      "getProvidersTable": {
+        "comment": "Returns the providers table element"
+      },
+      "getReviewsTable": {
+        "comment": "Returns the reviews table element"
+      },
+      "getStatsCards": {
+        "comment": "Returns the stats cards grid container element"
+      },
+      "getUsersTable": {
+        "comment": "Returns the users table element"
+      },
+      "injectCategoryRows": {
+        "comment": "Injects category rows into the categories table tbody"
+      },
+      "injectProviderRows": {
+        "comment": "Injects provider rows into the providers table tbody"
+      },
+      "injectReviewRows": {
+        "comment": "Injects review rows into the reviews table tbody"
+      },
+      "injectUserRows": {
+        "comment": "Injects user rows into the users table tbody"
+      }
+    },
+    "signals": {
+      "ADMIN_CATEGORIES_ERROR": {
+        "comment": "Admin categories load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "ADMIN_CATEGORIES_LOADED": {
+        "comment": "Admin categories loaded from bridge",
+        "payload": {
+          "categories": "array"
+        }
+      },
+      "ADMIN_CATEGORY_CREATED": {
+        "comment": "Category created successfully",
+        "payload": {
+          "category": "object"
+        }
+      },
+      "ADMIN_CATEGORY_CREATE_ERROR": {
+        "comment": "Category creation failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "ADMIN_CATEGORY_UPDATED": {
+        "comment": "Category updated successfully",
+        "payload": {
+          "category": "object",
+          "categoryId": "string"
+        }
+      },
+      "ADMIN_CATEGORY_UPDATE_ERROR": {
+        "comment": "Category update failed",
+        "payload": {
+          "categoryId": "string",
+          "error": "string"
+        }
+      },
+      "ADMIN_GET_CATEGORIES": {
+        "comment": "Fetch admin categories via bridge",
+        "payload": {}
+      },
+      "ADMIN_GET_PROVIDERS": {
+        "comment": "Fetch admin providers via bridge",
+        "payload": {}
+      },
+      "ADMIN_GET_REVIEWS": {
+        "comment": "Fetch admin reviews via bridge",
+        "payload": {}
+      },
+      "ADMIN_GET_STATS": {
+        "comment": "Fetch admin stats via bridge",
+        "payload": {}
+      },
+      "ADMIN_GET_USERS": {
+        "comment": "Fetch admin users via bridge",
+        "payload": {}
+      },
+      "ADMIN_POST_CATEGORY": {
+        "comment": "Create a new category via bridge",
+        "payload": {
+          "description": "string",
+          "name": "string"
+        }
+      },
+      "ADMIN_PROVIDERS_ERROR": {
+        "comment": "Admin providers load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "ADMIN_PROVIDERS_LOADED": {
+        "comment": "Admin providers loaded from bridge",
+        "payload": {
+          "providers": "array"
+        }
+      },
+      "ADMIN_PROVIDER_UPDATED": {
+        "comment": "Provider updated successfully",
+        "payload": {
+          "provider": "object",
+          "providerId": "string"
+        }
+      },
+      "ADMIN_PROVIDER_UPDATE_ERROR": {
+        "comment": "Provider update failed",
+        "payload": {
+          "error": "string",
+          "providerId": "string"
+        }
+      },
+      "ADMIN_PUT_CATEGORY": {
+        "comment": "Update a category via bridge",
+        "payload": {
+          "categoryId": "string",
+          "description": "string",
+          "name": "string"
+        }
+      },
+      "ADMIN_PUT_PROVIDER": {
+        "comment": "Update provider status via bridge",
+        "payload": {
+          "active": "boolean",
+          "providerId": "string"
+        }
+      },
+      "ADMIN_PUT_REVIEW": {
+        "comment": "Moderate a review via bridge",
+        "payload": {
+          "reviewId": "string",
+          "status": "string"
+        }
+      },
+      "ADMIN_PUT_USER": {
+        "comment": "Update user status via bridge",
+        "payload": {
+          "active": "boolean",
+          "userId": "string"
+        }
+      },
+      "ADMIN_REVIEWS_ERROR": {
+        "comment": "Admin reviews load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "ADMIN_REVIEWS_LOADED": {
+        "comment": "Admin reviews loaded from bridge",
+        "payload": {
+          "reviews": "array"
+        }
+      },
+      "ADMIN_REVIEW_MODERATED": {
+        "comment": "Review moderated successfully",
+        "payload": {
+          "reviewId": "string",
+          "status": "string"
+        }
+      },
+      "ADMIN_REVIEW_MODERATE_ERROR": {
+        "comment": "Review moderation failed",
+        "payload": {
+          "error": "string",
+          "reviewId": "string"
+        }
+      },
+      "ADMIN_STATS_ERROR": {
+        "comment": "Admin stats load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "ADMIN_STATS_LOADED": {
+        "comment": "Admin stats loaded successfully",
+        "payload": {
+          "stats": "object"
+        }
+      },
+      "ADMIN_USERS_ERROR": {
+        "comment": "Admin users load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "ADMIN_USERS_LOADED": {
+        "comment": "Admin users loaded from bridge",
+        "payload": {
+          "users": "array"
+        }
+      },
+      "ADMIN_USER_TOGGLED": {
+        "comment": "User status toggled successfully",
+        "payload": {
+          "active": "boolean",
+          "userId": "string"
+        }
+      },
+      "ADMIN_USER_TOGGLE_ERROR": {
+        "comment": "User toggle failed",
+        "payload": {
+          "error": "string",
+          "userId": "string"
+        }
+      }
+    }
+  },
+  "auth": {
+    "capabilities": {
+      "getForgotPasswordForm": {
+        "comment": "Returns the forgot password <form> element"
+      },
+      "getGoogleButton": {
+        "comment": "Returns the Google OAuth <button> element"
+      },
+      "getLoginForm": {
+        "comment": "Returns the login <form> element"
+      },
+      "getRoleSelect": {
+        "comment": "Returns the role selection <select> element"
+      },
+      "getSignupForm": {
+        "comment": "Returns the signup <form> element"
+      },
+      "injectAuthMessage": {
+        "comment": "Injects an auth status message into the message container"
+      }
+    },
+    "signals": {
+      "AUTH_FORGOT_PASSWORD": {
+        "comment": "Forgot password request emitted to bridge",
+        "payload": {
+          "email": "string"
+        }
+      },
+      "AUTH_GOOGLE": {
+        "comment": "Google OAuth sign-in request emitted to bridge",
+        "payload": {}
+      },
+      "AUTH_LOGIN": {
+        "comment": "Login request emitted to bridge",
+        "payload": {
+          "email": "string",
+          "password": "string",
+          "role": "string"
+        }
+      },
+      "AUTH_LOGOUT": {
+        "comment": "Logout request emitted to bridge",
+        "payload": {}
+      },
+      "AUTH_ME": {
+        "comment": "Check current auth session emitted to bridge",
+        "payload": {}
+      },
+      "AUTH_SIGNUP": {
+        "comment": "Signup request emitted to bridge",
+        "payload": {
+          "confirm_password": "string",
+          "email": "string",
+          "password": "string",
+          "role": "string"
+        }
+      },
+      "AUTH_STATE_CHANGED": {
+        "comment": "Auth state change broadcast to other components",
+        "payload": {
+          "authenticated": "boolean",
+          "role": "string",
+          "user": "object"
+        }
+      }
+    }
+  },
+  "booking": {
+    "capabilities": {
+      "getDateInput": {
+        "comment": "returns the date input element"
+      },
+      "getPaymentButton": {
+        "comment": "returns the payment button element"
+      },
+      "getServiceSelect": {
+        "comment": "returns the service select element"
+      },
+      "getTimeInput": {
+        "comment": "returns the time input element"
+      },
+      "injectBookingSummary": {
+        "comment": "injects pricing summary HTML into the summary container"
+      }
+    },
+    "signals": {
+      "BOOKING_ERROR": {
+        "comment": "Booking failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "BOOKING_SUCCESS": {
+        "comment": "Booking created successfully",
+        "payload": {
+          "booking": "object"
+        }
+      },
+      "CREATE_BOOKING": {
+        "comment": "Create a new booking",
+        "payload": {
+          "date": "string",
+          "notes": "string",
+          "providerId": "string",
+          "serviceId": "string",
+          "time": "string"
+        }
+      },
+      "create_payment_intent": {
+        "comment": "Create Stripe payment intent",
+        "payload": {
+          "amount": "number",
+          "bookingId": "string"
+        }
+      }
+    }
+  },
+  "dashboard": {
+    "capabilities": {
+      "getBookingsList": {
+        "comment": "returns the booking history list element"
+      },
+      "getFavoritesGrid": {
+        "comment": "returns the favorites grid element"
+      },
+      "getProfileSection": {
+        "comment": "returns the profile section element"
+      },
+      "injectBookingCards": {
+        "comment": "injects booking card elements into the bookings list"
+      },
+      "injectFavoriteCards": {
+        "comment": "injects favorite card elements into the favorites grid"
+      }
+    },
+    "signals": {}
+  },
+  "landing": {
+    "capabilities": {
+      "getSearchButton": {
+        "comment": "get the search button element"
+      },
+      "getSearchInput": {
+        "comment": "get the search input element"
+      },
+      "injectProviderCards": {
+        "comment": "inject provider cards into the carousel"
+      },
+      "injectSearchResults": {
+        "comment": "inject search results below the hero"
+      },
+      "injectServiceCards": {
+        "comment": "inject service category cards into the grid"
+      }
+    },
+    "signals": {}
+  },
+  "provider_profile": {
+    "capabilities": {
+      "getBookButton": {
+        "comment": "Return booking button element for external event wiring"
+      },
+      "setBookingState": {
+        "comment": "Update booking button state (loading, error)"
+      },
+      "setPortfolioImages": {
+        "comment": "Populate portfolio image gallery"
+      },
+      "setProviderData": {
+        "comment": "Inject provider header data (name, specialty, rating, location, avatar)"
+      },
+      "setReviews": {
+        "comment": "Populate reviews list"
+      },
+      "setServices": {
+        "comment": "Populate services grid"
+      }
+    },
+    "signals": {
+      "BOOKING_ERROR": {
+        "comment": "Booking failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "BOOKING_SUCCESS": {
+        "comment": "Booking created successfully",
+        "payload": {
+          "booking": "object"
+        }
+      },
+      "CREATE_BOOKING": {
+        "comment": "Create a new booking",
+        "payload": {
+          "date": "string",
+          "notes": "string",
+          "providerId": "string",
+          "serviceId": "string",
+          "time": "string"
+        }
+      },
+      "FETCH_PROVIDER": {
+        "comment": "Fetch provider data by ID",
+        "payload": {
+          "providerId": "string"
+        }
+      },
+      "FETCH_REVIEWS": {
+        "comment": "Fetch reviews filtered by service ID",
+        "payload": {
+          "serviceId": "string"
+        }
+      },
+      "PROVIDER_LOAD_ERROR": {
+        "comment": "Provider data load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "REVIEWS_LOAD_ERROR": {
+        "comment": "Reviews load failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "SERVICE_FILTERED": {
+        "comment": "Service filter changed",
+        "payload": {
+          "serviceId": "string"
+        }
+      }
+    }
+  },
+  "search": {
+    "capabilities": {
+      "getCategoryFilter": {
+        "comment": "Returns the category filter select element"
+      },
+      "getLocationInput": {
+        "comment": "Returns the location text input element"
+      },
+      "getPriceRange": {
+        "comment": "Returns the price range input element"
+      },
+      "getResultsGrid": {
+        "comment": "Returns the results grid container element"
+      },
+      "getSearchButton": {
+        "comment": "Returns the search button element"
+      },
+      "getSearchInput": {
+        "comment": "Returns the location text input element"
+      },
+      "injectServiceCards": {
+        "comment": "Injects an array of service card DOM elements into the results grid"
+      }
+    },
+    "signals": {
+      "SEARCH_ERROR": {
+        "comment": "Search request failed",
+        "payload": {
+          "error": "string"
+        }
+      },
+      "SEARCH_REQUESTED": {
+        "comment": "User submitted search with filters",
+        "payload": {
+          "category": "string",
+          "location": "string",
+          "maxPrice": "number"
+        }
+      },
+      "SEARCH_RESULTS_LOADED": {
+        "comment": "Search results returned from bridge",
+        "payload": {
+          "results": "array"
+        }
+      }
+    }
+  }
+}

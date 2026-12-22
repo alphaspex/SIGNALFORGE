@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: titankron-backend
+    env: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    envVars:
+      - key: HOST
+        value: "0.0.0.0"
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: titankron-db
+          property: connectionString
+    healthCheckPath: /_framework/health
+
+  - type: web
+    name: titankron-frontend
+    env: static
+    plan: free
+    region: oregon
+    buildCommand: ""
+    staticPublishPath: ./frontend
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: "https://titankron-backend.onrender.com"
+
+  - type: postgres
+    name: titankron-db
+    plan: free
+    region: oregon
