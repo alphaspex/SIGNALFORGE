@@ -14,33 +14,76 @@ def declare_contract(ctx):
 # <<< declare_contract
 
 # >>> handle
-def handle(inputs):
-    action = inputs.get('action')
-    email = inputs.get('email')
+def handle(inputs, transport=None):
+    if not isinstance(inputs, dict):
+        inputs = {}
+    def _clean_str(v):
+        return v.strip() if isinstance(v, str) else v
+    action_raw = inputs.get('action')
+    email = _clean_str(inputs.get('email'))
+    if isinstance(email, str):
+        email = email.strip().lower() or None
     password = inputs.get('password')
     confirm_password = inputs.get('confirm_password')
-    role = inputs.get('role')
-    google_id = inputs.get('google_id')
-    reset_token = inputs.get('reset_token')
+    role = _clean_str(inputs.get('role'))
+    google_id = _clean_str(inputs.get('google_id'))
+    reset_token = _clean_str(inputs.get('reset_token'))
     if password and confirm_password and confirm_password != password:
         return {'success': False, 'error': 'passwords do not match'}
-    if isinstance(action, str):
-        action = action.strip().lower()
-    else:
-        action = None
+    _ACTION_MAP = {'signup': 'signup', 'login': 'login', 'google': 'google', 'forgot_password': 'forgot', 'forgot-password': 'forgot', 'forgot': 'forgot', 'forgotpassword': 'forgot', 'me': 'me', 'logout': 'logout'}
+    def _normalize_action(v):
+        if not isinstance(v, str):
+            return None
+        s = v.strip().lower()
+        if not s:
+            return None
+        s = s.split('?')[0].strip().strip('/')
+        if '/' in s:
+            parts = [p for p in s.split('/') if p]
+            s = parts[-1] if parts else s
+        s = s.split('.')[0].strip()
+        return _ACTION_MAP.get(s)
+    def _route_candidates_from(obj):
+        cands = []
+        if isinstance(obj, dict):
+            for k in ('action','_action','route','_route','route_id','_route_id','endpoint','_endpoint','path','_path','url','_url','request_path','_request_path','operation','_operation','intent','_intent','action_hint','_action_hint','route_identifier','_route_identifier','_transport_path','transport_path'):
+                if obj.get(k):
+                    cands.append(obj.get(k))
+            for k in ('params','query','headers'):
+                sub = obj.get(k)
+                if isinstance(sub, dict):
+                    for kk in ('action','route','path','endpoint','_route','route_id'):
+                        if sub.get(kk):
+                            cands.append(sub.get(kk))
+        elif obj is not None:
+            for attr in ('path','route','endpoint','url','action'):
+                try:
+                    v = getattr(obj, attr, None)
+                except Exception:
+                    v = None
+                if v:
+                    cands.append(v)
+        return cands
+    action = _normalize_action(action_raw)
     if not action:
-        if inputs.get('token'):
+        for cand in _route_candidates_from(inputs) + _route_candidates_from(transport) + _route_candidates_from(inputs.get('_transport')) + _route_candidates_from(inputs.get('transport')):
+            action = _normalize_action(cand) if isinstance(cand, str) else None
+            if action:
+                break
+    if not action:
+        token_hint = inputs.get('token')
+        if token_hint:
             action = 'me'
         elif google_id:
             action = 'google'
         elif reset_token:
-            action = 'forgot-password'
+            action = 'forgot'
         elif email and password and role:
             action = 'signup'
         elif email and password:
             action = 'login'
         elif email:
-            action = 'forgot-password'
+            action = 'forgot'
     db_path = os.environ.get('AUTH_DB_PATH', 'auth_db.json')
     secret = os.environ.get('AUTH_SECRET', 'dev-secret-change-me')
     def load_db():
@@ -69,18 +112,21 @@ def handle(inputs):
     def make_token(user_id):
         payload = {'sub': str(user_id), 'iat': int(datetime.datetime.utcnow().timestamp())}
         return str(uuid.uuid4()) + ':' + json.dumps(payload)
-    def find_user_by_email(db, email):
+    def find_user_by_email(db, em):
         for u in db['users']:
-            if u.get('email') == email:
+            if isinstance(u.get('email'), str) and u.get('email').strip().lower() == em:
                 return u
         return None
-    def find_user_by_google(db, google_id):
+    def find_user_by_google(db, gid):
         for u in db['users']:
-            if u.get('google_id') == google_id:
+            if u.get('google_id') == gid:
                 return u
         return None
     def public_user(u):
         return {'id': u['id'], 'email': u.get('email'), 'role': u.get('role', 'customer'), 'created_at': u.get('created_at')}
+    def unauthorized():
+        body = json.dumps({'success': False, 'error': 'unauthorized'})
+        return {'success': False, 'error': 'unauthorized', '_response': {'status': 401, 'headers': {'Content-Type': 'application/json'}, 'body_bytes': body.encode('utf-8'), 'content_type': 'application/json'}}
     db = load_db()
     if action == 'signup':
         if not email or not password:
@@ -117,7 +163,7 @@ def handle(inputs):
             db['users'].append(user)
             save_db(db)
         return {'success': True, 'user': public_user(user), 'token': make_token(user['id'])}
-    elif action == 'forgot-password':
+    elif action == 'forgot':
         if not email and not reset_token:
             return {'success': False, 'error': 'email is required'}
         if not email:
@@ -131,24 +177,30 @@ def handle(inputs):
         return {'success': True}
     elif action == 'me':
         token = inputs.get('token')
+        if not token and isinstance(transport, dict):
+            hdrs = transport.get('headers') or {}
+            if isinstance(hdrs, dict):
+                auth = hdrs.get('Authorization') or hdrs.get('authorization') or ''
+                if isinstance(auth, str) and auth.lower().startswith('bearer '):
+                    token = auth[7:].strip()
         if not token:
-            return {'success': False, 'error': 'unauthorized'}
+            return unauthorized()
         parts = str(token).split(':', 1)
         if len(parts) != 2:
-            return {'success': False, 'error': 'unauthorized'}
+            return unauthorized()
         try:
             payload = json.loads(parts[1])
         except (json.JSONDecodeError, IndexError, TypeError):
-            return {'success': False, 'error': 'unauthorized'}
+            return unauthorized()
         if not isinstance(payload, dict) or not payload.get('sub'):
-            return {'success': False, 'error': 'unauthorized'}
+            return unauthorized()
         user = None
         for u in db['users']:
             if str(u.get('id')) == str(payload.get('sub')):
                 user = u
                 break
         if not user:
-            return {'success': False, 'error': 'unauthorized'}
+            return unauthorized()
         return {'success': True, 'user': public_user(user)}
     elif action == 'logout':
         return {'success': True}
