@@ -5,7 +5,7 @@ import uuid
 
 # >>> declare_contract
 def declare_contract(ctx):
-    ctx.inputs({'operation': 'string', 'service_id': 'string?', 'review_id': 'string?', 'customer_id': 'string?', 'rating': 'int?', 'comment': 'string?'})
+    ctx.inputs({'operation': 'string?', 'service_id': 'string?', 'serviceId': 'string?', 'review_id': 'string?', 'reviewId': 'string?', 'customer_id': 'string?', 'customerId': 'string?', 'rating': 'int?', 'comment': 'string?'})
     ctx.outputs({'success': 'boolean', 'data': 'any?', 'error': 'string?'})
     ctx.uses('os')
     ctx.uses('json')
@@ -203,20 +203,54 @@ def _save_db(inputs, key, db):
     return None
 # <<< _save_db
 
+# >>> _normalize_inputs
+def _normalize_inputs(inputs):
+    normalized = dict(inputs)
+    for alias, snake in (('serviceId', 'service_id'), ('customerId', 'customer_id'), ('reviewId', 'review_id')):
+        snake_val = normalized.get(snake)
+        alias_val = normalized.get(alias)
+        if (snake_val is None or snake_val == '') and alias_val is not None and alias_val != '':
+            normalized[snake] = alias_val
+    return normalized
+# <<< _normalize_inputs
+
 # >>> handle
 def handle(inputs):
     try:
         if not isinstance(inputs, dict):
             return {'success': False, 'error': 'inputs must be an object'}
-        operation = inputs.get('operation')
+        normalized = _normalize_inputs(inputs)
+        operation = normalized.get('operation')
+        if operation is None or (isinstance(operation, str) and operation.strip() == ''):
+            service_id = normalized.get('service_id')
+            customer_id = normalized.get('customer_id')
+            review_id = normalized.get('review_id')
+            rating = normalized.get('rating')
+            comment = normalized.get('comment')
+            has_rating = rating is not None
+            has_comment = comment is not None
+            if review_id and (has_rating or has_comment):
+                operation = 'update'
+            elif review_id:
+                operation = 'delete'
+            elif service_id and customer_id and has_rating and has_comment:
+                operation = 'create'
+            elif service_id and not review_id and not customer_id and not has_rating and not has_comment:
+                operation = 'get'
+            else:
+                return {'success': False, 'error': 'Unknown operation'}
+        elif not isinstance(operation, str):
+            return {'success': False, 'error': 'Unknown operation'}
+        else:
+            operation = operation.strip()
         if operation in ('get', 'get_reviews_by_service_id', 'list', 'get_reviews'):
-            return _get_reviews_by_service_id(inputs)
+            return _get_reviews_by_service_id(normalized)
         elif operation in ('create', 'create_review'):
-            return _create_review(inputs)
+            return _create_review(normalized)
         elif operation in ('update', 'update_review'):
-            return _update_review(inputs)
+            return _update_review(normalized)
         elif operation in ('delete', 'delete_review'):
-            return _delete_review(inputs)
+            return _delete_review(normalized)
         else:
             return {'success': False, 'error': 'Unknown operation'}
     except Exception as e:

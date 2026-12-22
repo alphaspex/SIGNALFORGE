@@ -5,8 +5,10 @@ import datetime
 # >>> declare_contract
 def declare_contract(ctx):
     ctx.inputs({
-        'action': 'string',
+        'action': 'string?',
         'provider_id': 'string?',
+        'providerId': 'string?',
+        'route_id': 'string?',
         'updates': 'dict?',
         'service_data': 'dict?'
     })
@@ -195,9 +197,22 @@ def _parse_amount(row):
 # >>> handle
 def handle(inputs):
     inputs = inputs if isinstance(inputs, dict) else {}
-    action_raw = inputs.get('action')
-    action = str(action_raw).strip().lower() if action_raw is not None else ''
+    # --- Normalization (entry, before dispatch) ---
+    # (1) providerId alias -> provider_id only when provider_id missing/empty/None; provider_id takes precedence
     provider_id = inputs.get('provider_id')
+    if provider_id is None or (isinstance(provider_id, str) and not provider_id.strip()):
+        alias = inputs.get('providerId')
+        if alias is not None and not (isinstance(alias, str) and not alias.strip()):
+            provider_id = alias
+    # Remove/ignore providerId after normalization; downstream uses only provider_id
+    inputs.pop('providerId', None)
+    # (2) Action derivation: action optional, derive from route_id when action missing/empty/None; explicit action takes precedence
+    action_raw = inputs.get('action')
+    if action_raw is None or (isinstance(action_raw, str) and not action_raw.strip()):
+        route_id = inputs.get('route_id')
+        if route_id is not None and not (isinstance(route_id, str) and not route_id.strip()):
+            action_raw = route_id
+    action = str(action_raw).strip().lower() if action_raw is not None else ''
     # service_data / updates retained for single-contract compatibility; intentionally unused for supported actions
     _service_data = inputs.get('service_data')
     _updates = inputs.get('updates')

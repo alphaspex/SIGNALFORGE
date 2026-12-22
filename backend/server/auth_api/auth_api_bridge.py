@@ -7,5 +7,5 @@ def declare_bridge(ctx):
     ctx.route('/auth/me', 'GET', 'auth_me')
     ctx.route('/auth/logout', 'POST', 'auth_logout')
     ctx.feeds('auth_api')
-    ctx.validate({'action': 'string?', 'email': 'string?', 'password': 'string?', 'role': 'string?', 'google_id': 'string?', 'reset_token': 'string?'})
+    ctx.validate({'action': 'string?', 'email': 'string?', 'password': 'string?', 'role': 'string?', 'google_id': 'string?', 'reset_token': 'string?', 'confirm_password': 'string?'})
 # <<< declare_bridge

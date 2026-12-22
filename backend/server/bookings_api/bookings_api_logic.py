@@ -4,7 +4,7 @@ import datetime
 
 # >>> declare_contract
 def declare_contract(ctx):
-    ctx.inputs({'operation': 'string', 'user_id': 'string?', 'user_role': 'string?', 'booking_id': 'string?', 'provider_id': 'string?', 'service_id': 'string?', 'appointment_date': 'string?', 'appointment_time': 'string?', 'status': 'string?'})
+    ctx.inputs({'operation': 'string?', 'user_id': 'string?', 'user_role': 'string?', 'booking_id': 'string?', 'provider_id': 'string?', 'service_id': 'string?', 'appointment_date': 'string?', 'appointment_time': 'string?', 'status': 'string?', 'date': 'string?', 'time': 'string?', 'providerId': 'string?', 'serviceId': 'string?', 'bookingId': 'string?', 'id': 'string?', 'notes': 'string?', 'name': 'string?', 'email': 'string?', 'location': 'string?'})
     ctx.outputs({'success': 'boolean', 'data': 'any?', 'error': 'string?'})
     ctx.uses('os')
     ctx.uses('json')
@@ -119,7 +119,7 @@ def _is_owner(booking, user_id, user_role):
 # <<< _is_owner
 
 # >>> _create_booking
-def _create_booking(user_id, provider_id, service_id, appointment_date, appointment_time):
+def _create_booking(user_id, provider_id, service_id, appointment_date, appointment_time, extras=None):
     try:
         bookings = _load_bookings()
         for b in bookings:
@@ -127,6 +127,10 @@ def _create_booking(user_id, provider_id, service_id, appointment_date, appointm
                 return {'success': False, 'error': 'Provider is not available at the selected date and time'}
         now = _now()
         booking = {'id': _generate_booking_id(bookings), 'customer_id': user_id, 'provider_id': provider_id, 'service_id': service_id, 'appointment_date': appointment_date, 'appointment_time': appointment_time, 'status': 'pending', 'created_at': now, 'updated_at': now}
+        if isinstance(extras, dict):
+            for _k in ('notes', 'name', 'email', 'location'):
+                if extras.get(_k) is not None:
+                    booking[_k] = extras[_k]
         bookings.append(booking)
         _save_bookings(bookings)
         return {'success': True, 'data': booking}
@@ -161,7 +165,7 @@ def _get_bookings(user_id, user_role, booking_id, provider_id, status):
 # <<< _get_bookings
 
 # >>> _update_booking
-def _update_booking(user_id, user_role, booking_id, status):
+def _update_booking(user_id, user_role, booking_id, status, extras=None):
     try:
         bookings = _load_bookings()
         booking, idx = _find_booking(bookings, booking_id)
@@ -190,6 +194,10 @@ def _update_booking(user_id, user_role, booking_id, status):
             return {'success': False, 'error': 'Cannot transition booking from ' + str(current) + ' to ' + str(status)}
         booking['status'] = status
         booking['updated_at'] = _now()
+        if isinstance(extras, dict):
+            for _k in ('notes', 'name', 'email', 'location'):
+                if extras.get(_k) is not None:
+                    booking[_k] = extras[_k]
         bookings[idx] = booking
         _save_bookings(bookings)
         return {'success': True, 'data': booking}
@@ -224,17 +232,31 @@ def handle(inputs):
     try:
         if not isinstance(inputs, dict):
             return {'success': False, 'error': 'Invalid inputs'}
-        operation = inputs.get('operation')
+        def _pick(*keys):
+            for _k in keys:
+                _v = inputs.get(_k)
+                if _v is not None and not (isinstance(_v, str) and _v.strip() == ''):
+                    return _v
+            return None
+        operation_raw = inputs.get('operation')
+        if operation_raw is None or (isinstance(operation_raw, str) and operation_raw.strip() == ''):
+            operation = 'create'
+        else:
+            operation = str(operation_raw).strip().lower()
+        synonyms = {'create': 'create', 'create_booking': 'create', 'create_appointment': 'create', 'get': 'get', 'get_bookings': 'get', 'get_customer_history': 'get', 'list': 'get', 'update': 'update', 'update_booking': 'update', 'provider_accept_reject': 'update', 'cancel': 'cancel', 'cancel_booking': 'cancel', 'delete': 'cancel'}
+        operation = synonyms.get(operation, operation)
         user_id = inputs.get('user_id')
         user_role = inputs.get('user_role')
-        booking_id = inputs.get('booking_id')
-        provider_id = inputs.get('provider_id')
-        service_id = inputs.get('service_id')
-        appointment_date = inputs.get('appointment_date')
-        appointment_time = inputs.get('appointment_time')
+        booking_id = _pick('booking_id', 'bookingId', 'id')
+        provider_id = _pick('provider_id', 'providerId')
+        service_id = _pick('service_id', 'serviceId')
+        appointment_date = _pick('appointment_date', 'date')
+        appointment_time = _pick('appointment_time', 'time')
         status = inputs.get('status')
-        aliases = {'create_appointment': 'create', 'get_customer_history': 'get', 'provider_accept_reject': 'update', 'cancel_booking': 'cancel'}
-        operation = aliases.get(operation, operation)
+        extras = {}
+        for _k in ('notes', 'name', 'email', 'location'):
+            if inputs.get(_k) is not None:
+                extras[_k] = inputs.get(_k)
         if operation not in ('create', 'get', 'update', 'cancel'):
             return {'success': False, 'error': 'Invalid operation'}
         if operation == 'create':
@@ -246,7 +268,7 @@ def handle(inputs):
                 return {'success': False, 'error': 'Invalid appointment_date: must be ISO date YYYY-MM-DD'}
             if not _valid_time(appointment_time):
                 return {'success': False, 'error': 'Invalid appointment_time: must be ISO time HH:MM or HH:MM:SS'}
-            return _create_booking(user_id, provider_id, service_id, appointment_date, appointment_time)
+            return _create_booking(user_id, provider_id, service_id, appointment_date, appointment_time, extras)
         if operation == 'get':
             if status and status not in ('pending', 'accepted', 'rejected', 'confirmed', 'cancelled', 'completed'):
                 return {'success': False, 'error': 'Invalid status filter'}
@@ -256,7 +278,7 @@ def handle(inputs):
                 return {'success': False, 'error': 'Missing required fields: booking_id, status'}
             if status not in ('pending', 'accepted', 'rejected', 'confirmed', 'cancelled', 'completed'):
                 return {'success': False, 'error': 'Invalid status'}
-            return _update_booking(user_id, user_role, booking_id, status)
+            return _update_booking(user_id, user_role, booking_id, status, extras)
         if operation == 'cancel':
             if not booking_id:
                 return {'success': False, 'error': 'Missing required field: booking_id'}

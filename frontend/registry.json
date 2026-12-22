@@ -406,6 +406,17 @@
     },
     "signals": {}
   },
+  "nav": {
+    "capabilities": {
+      "getNavRoot": {
+        "comment": "return the nav root element"
+      },
+      "setActiveLink": {
+        "comment": "mark the link for the given page as active"
+      }
+    },
+    "signals": {}
+  },
   "provider_profile": {
     "capabilities": {
       "getBookButton": {

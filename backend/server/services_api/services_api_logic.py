@@ -5,11 +5,14 @@ import datetime
 # >>> declare_contract
 def declare_contract(ctx):
     ctx.inputs({
-        'operation': 'string',
+        'operation': 'string?',
         'filters': 'dict?',
         'service_id': 'string?',
         'provider_id': 'string?',
-        'payload': 'dict?'
+        'payload': 'dict?',
+        'category': 'string?',
+        'location': 'string?',
+        'maxPrice': 'any?'
     })
     ctx.outputs({
         'result': 'any'
@@ -56,39 +59,42 @@ def _validate_service_payload(payload):
 
 # >>> list_services
 def list_services(filters):
-    """List services with optional filters: category?, price?, location?
+    """List services with optional filters: category?, price/maxPrice?, location?
 
     Args:
-        filters: dict with optional keys category, price, location
+        filters: dict with optional keys category, price, maxPrice, location
 
     Returns:
         list of service domain objects
     """
+    filters = filters or {}
     db_schema = _load_db_schema()
     services = db_schema.get('services', [])
     categories = db_schema.get('categories', [])
 
     category_map = {c['id']: c['name'] for c in categories}
 
+    effective_price = filters.get('price')
+    if effective_price is None:
+        effective_price = filters.get('maxPrice')
+    if effective_price is None:
+        effective_price = filters.get('max_price')
+
     result = []
     for svc in services:
-        # Apply category filter
         if filters.get('category') is not None:
             if str(svc.get('category_id')) != str(filters['category']):
                 continue
-        # Apply price filter (max price)
-        if filters.get('price') is not None:
+        if effective_price is not None:
             try:
-                if float(svc.get('price', 0)) > float(filters['price']):
+                if float(svc.get('price', 0)) > float(effective_price):
                     continue
             except (ValueError, TypeError):
                 continue
-        # Apply location filter (case-insensitive contains)
         if filters.get('location') is not None:
             loc = str(svc.get('location', '')).lower()
             if str(filters['location']).lower() not in loc:
                 continue
-
         result.append({
             'id': svc.get('id'),
             'provider_id': svc.get('provider_id'),
@@ -321,10 +327,39 @@ def delete_service(service_id, provider_id):
 # >>> handle
 def handle(inputs):
     operation = inputs.get('operation')
-    filters = inputs.get('filters') or {}
+    filters = dict(inputs.get('filters') or {})
     service_id = inputs.get('service_id')
     provider_id = inputs.get('provider_id')
     payload = inputs.get('payload') or {}
+
+    # Map top-level aliases into filters without overwriting explicit filters
+    category = inputs.get('category')
+    if category is not None and 'category' not in filters:
+        filters['category'] = category
+    location = inputs.get('location')
+    if location is not None and 'location' not in filters:
+        filters['location'] = location
+    max_price = inputs.get('maxPrice')
+    if max_price is not None and 'price' not in filters and 'maxPrice' not in filters:
+        parsed = max_price
+        if isinstance(max_price, str):
+            text = max_price.strip()
+            if text != '':
+                try:
+                    parsed = int(text)
+                except (ValueError, TypeError):
+                    try:
+                        parsed = float(text)
+                    except (ValueError, TypeError):
+                        parsed = max_price
+            else:
+                parsed = max_price
+        filters['price'] = parsed
+        filters['maxPrice'] = parsed
+
+    # Default operation when missing/None/empty
+    if operation is None or (isinstance(operation, str) and operation.strip() == ''):
+        operation = 'get_service' if service_id else 'list_services'
 
     if operation == 'list_services':
         return {'result': list_services(filters)}

@@ -7,6 +7,8 @@ import datetime
 def declare_contract(ctx):
     ctx.inputs({
         'booking_id': 'string?',
+        'bookingId': 'string?',
+        'amount': 'float?',
         'payload': 'string?',
         'signature_header': 'string?'
     })
@@ -69,7 +71,30 @@ def _stripe_config(settings):
 # <<< _stripe_config
 
 # >>> _amount_currency
-def _amount_currency(settings):
+def _amount_currency(settings, amount_override=None):
+    if isinstance(amount_override, (int, float)) and not isinstance(amount_override, bool):
+        try:
+            override_int = int(amount_override)
+        except Exception:
+            override_int = 0
+        if amount_override > 0 and override_int >= 1:
+            currency = None
+            def walk_cur(node):
+                nonlocal currency
+                if currency is not None:
+                    return
+                if isinstance(node, dict):
+                    for k, v in node.items():
+                        if currency is None and str(k).lower() in ('currency', 'default_currency', 'payment_currency') and isinstance(v, str) and v.strip():
+                            currency = v.strip().lower()
+                        walk_cur(v)
+                elif isinstance(node, list):
+                    for item in node:
+                        walk_cur(item)
+            walk_cur(settings if isinstance(settings, dict) else {})
+            if not currency:
+                currency = 'usd'
+            return int(override_int), currency[:3] if len(currency) >= 3 else currency
     amount = None
     currency = None
     def walk(node):
@@ -146,12 +171,12 @@ def _mock_id(prefix, seed):
 # <<< _mock_id
 
 # >>> _create_payment_intent
-def _create_payment_intent(booking_id, settings, secret_key):
+def _create_payment_intent(booking_id, settings, secret_key, amount_override=None):
     booking_id = str(booking_id).strip()
     existing = _PAYMENTS_BY_BOOKING.get(booking_id)
     if existing:
         return _public_record(existing)
-    amount, currency = _amount_currency(settings)
+    amount, currency = _amount_currency(settings, amount_override)
     created_at = _now_iso()
     if secret_key:
         try:
@@ -269,8 +294,15 @@ def handle(inputs):
         settings = _parse_settings(inputs)
         secret_key, webhook_secret = _stripe_config(settings)
         booking_id = inputs.get('booking_id')
+        if not (isinstance(booking_id, str) and booking_id.strip()):
+            alias = inputs.get('bookingId')
+            if isinstance(alias, str) and alias.strip():
+                booking_id = alias
+            elif booking_id is not None and not isinstance(booking_id, str):
+                booking_id = alias if isinstance(alias, str) else None
         payload = inputs.get('payload')
         signature_header = inputs.get('signature_header')
+        amount_override = inputs.get('amount')
         if isinstance(booking_id, str):
             booking_id = booking_id.strip() or None
         if payload is not None and signature_header is not None:
@@ -281,7 +313,7 @@ def handle(inputs):
             existing = _PAYMENTS_BY_BOOKING.get(booking_id)
             if existing:
                 return _public_record(existing)
-            return _create_payment_intent(booking_id, settings, secret_key)
+            return _create_payment_intent(booking_id, settings, secret_key, amount_override)
         return {'error': 'Invalid inputs: provide booking_id, or payload + signature_header'}
     except Exception as e:
         return {'error': str(e)}
