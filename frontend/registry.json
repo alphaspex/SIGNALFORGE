@@ -1,4 +1,8 @@
 {
+  "space_animation": {
+    "capabilities": {},
+    "signals": {}
+  },
   "space_page": {
     "capabilities": {},
     "signals": {}
