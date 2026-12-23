@@ -1,6 +1,10 @@
 {
   "goblins": {
-    "capabilities": {},
+    "capabilities": {
+      "getGoblinElement": {
+        "comment": "Return the goblin DOM element by id"
+      }
+    },
     "signals": {
       "GOBLINS_MOVE": {
         "comment": "goblins moved identically",

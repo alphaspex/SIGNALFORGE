@@ -28,7 +28,7 @@ if _THIS_DIR not in sys.path:
 import core
 import test_driver
 from server_engine import ServerEngine
-_TK_BAKED_ALLOWED_ORIGINS = []
+_TK_BAKED_ALLOWED_ORIGINS = ['https://signalforge-kb5s.onrender.com']
 
 def _tk_allowed_origins():
     origins = set(_TK_BAKED_ALLOWED_ORIGINS)

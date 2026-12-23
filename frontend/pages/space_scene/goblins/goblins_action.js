@@ -1,5 +1,6 @@
 // >>> wireGoblins
 function wireGoblins(ctx) { return (
+function wireGoblins(ctx) { return (
 (ctx) => {
   const goblinIds = ['goblin-1', 'goblin-2'];
   const speed = 1;
@@ -18,6 +19,7 @@ function wireGoblins(ctx) { return (
       }
     });
 
+    ctx.emit('GOBLINS_MOVE', { goblinIds, offset });
     rafId = requestAnimationFrame(animate);
   }
 
@@ -39,12 +41,15 @@ function wireGoblins(ctx) { return (
   rafId = requestAnimationFrame(animate);
 }
 )(ctx); }
+)(ctx); }
 // <<< wireGoblins
 
 // >>> cleanup
 function cleanup(ctx) { return (
+function cleanup(ctx) { return (
 (ctx) => {
   // No persistent resources to clean up; requestAnimationFrame is managed internally.
 }
+)(ctx); }
 )(ctx); }
 // <<< cleanup
