@@ -26,7 +26,7 @@ function draw(ctx) {
   const content = ctx.html('div', 'space-content', {
     style: 'position:relative; z-index:1; text-align:center; padding:2rem;'
   }, `
-    <h1 style="margin:0 0 0.5rem 0; font-size:clamp(2rem, 8vw, 5rem); font-weight:300; letter-spacing:0.5em; text-transform:uppercase;">SPACE</h1>
+    <h1 style="margin:0 0 0.5rem 0; font-size:clamp(2rem, 8vw, 5rem); font-weight:300; letter-spacing:0.5em; text-transform:uppercase;">SIGNALFORGE</h1>
     <p style="margin:0; font-size:clamp(1rem, 3vw, 1.5rem); opacity:0.7; letter-spacing:0.2em; text-transform:uppercase;">A quiet place among the stars</p>
   `);
 
