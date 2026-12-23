@@ -20,7 +20,14 @@
     "signals": {}
   },
   "spaceship": {
-    "capabilities": {},
+    "capabilities": {
+      "getShipArt": {
+        "comment": "return spaceship SVG art element"
+      },
+      "getShipRoot": {
+        "comment": "return inner spaceship root for action animation"
+      }
+    },
     "signals": {}
   }
 }

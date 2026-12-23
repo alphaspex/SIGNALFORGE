@@ -4,13 +4,15 @@ function wireGoblins(ctx) { return (
   ctx.declareSignal('GOBLINS_MOVE', { goblinIds: 'array', offset: 'number' }, 'goblins moved identically');
   const goblinIds = ['goblin-1', 'goblin-2'];
   const DURATION_MS = 14000;
-  const DISTANCE_VH = 0.55;
+  const TRAVEL_VH = 0.55;
+  let start = null;
   let rafId = null;
-  function tick() {
-    const now = performance.now();
-    const progress = ((now % DURATION_MS) / DURATION_MS);
+  function tick(now) {
+    if (start === null) { start = now; }
+    const elapsed = (now - start) % DURATION_MS;
+    const progress = elapsed / DURATION_MS;
     const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
-    const offset = -progress * vh * DISTANCE_VH;
+    const offset = -progress * vh * TRAVEL_VH;
     const wrap = document.getElementById('goblins-wrap');
     if (wrap) {
       wrap.style.transform = `translateX(-50%) translateY(${offset}px)`;
