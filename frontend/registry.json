@@ -1,0 +1,22 @@
+{
+  "goblins": {
+    "capabilities": {},
+    "signals": {
+      "GOBLINS_MOVE": {
+        "comment": "goblins moved identically",
+        "payload": {
+          "goblinIds": "array",
+          "offset": "number"
+        }
+      }
+    }
+  },
+  "space_container": {
+    "capabilities": {},
+    "signals": {}
+  },
+  "spaceship": {
+    "capabilities": {},
+    "signals": {}
+  }
+}

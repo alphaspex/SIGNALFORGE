@@ -1,0 +1,44 @@
+{
+  "goblins": {
+    "box": {
+      "height": "40px",
+      "left": "45%",
+      "top": "90%",
+      "width": "40px"
+    },
+    "kind": "page",
+    "order": 2,
+    "pages": [
+      "space_scene"
+    ],
+    "slot": "followers"
+  },
+  "space_container": {
+    "box": {
+      "height": "100%",
+      "left": "0%",
+      "top": "0%",
+      "width": "100%"
+    },
+    "kind": "page",
+    "order": 0,
+    "pages": [
+      "space_scene"
+    ],
+    "slot": "background"
+  },
+  "spaceship": {
+    "box": {
+      "height": "60px",
+      "left": "48%",
+      "top": "45%",
+      "width": "60px"
+    },
+    "kind": "page",
+    "order": 1,
+    "pages": [
+      "space_scene"
+    ],
+    "slot": "center"
+  }
+}
