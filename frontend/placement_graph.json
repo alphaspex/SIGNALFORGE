@@ -1,44 +1,58 @@
 {
-  "goblins": {
+  "chat_composer": {
     "box": {
-      "height": "110px",
-      "left": "50%",
-      "top": "76%",
-      "width": "220px"
+      "height": "128px",
+      "left": "260px",
+      "top": "calc(100% - 128px)",
+      "width": "calc(100% - 260px)"
     },
     "kind": "page",
-    "order": 2,
+    "order": 3,
     "pages": [
-      "space_scene"
+      "chat"
     ],
-    "slot": "followers"
+    "slot": "composer"
   },
-  "space_container": {
+  "chat_header": {
     "box": {
-      "height": "100%",
-      "left": "0%",
-      "top": "0%",
-      "width": "100%"
-    },
-    "kind": "page",
-    "order": 0,
-    "pages": [
-      "space_scene"
-    ],
-    "slot": "background"
-  },
-  "spaceship": {
-    "box": {
-      "height": "160px",
-      "left": "50%",
-      "top": "58%",
-      "width": "160px"
+      "height": "52px",
+      "left": "260px",
+      "top": "0px",
+      "width": "calc(100% - 260px)"
     },
     "kind": "page",
     "order": 1,
     "pages": [
-      "space_scene"
+      "chat"
     ],
-    "slot": "center"
+    "slot": "header"
+  },
+  "chat_messages": {
+    "box": {
+      "height": "calc(100% - 180px)",
+      "left": "260px",
+      "top": "52px",
+      "width": "calc(100% - 260px)"
+    },
+    "kind": "page",
+    "order": 2,
+    "pages": [
+      "chat"
+    ],
+    "slot": "main"
+  },
+  "chat_sidebar": {
+    "box": {
+      "height": "100%",
+      "left": "0px",
+      "top": "0px",
+      "width": "260px"
+    },
+    "kind": "page",
+    "order": 0,
+    "pages": [
+      "chat"
+    ],
+    "slot": "sidebar"
   }
 }
