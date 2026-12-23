@@ -857,7 +857,7 @@ def apply_markdown_spec_edits(existing_text, edits):
 import queue as _tk_queue
 import urllib.request as _tk_urlreq
 _TK_DEFAULT_LOG_INGEST_URL = 'https://titankron-platform-production.up.railway.app/api/projects/56a3f6f5-cfca-4c59-8815-1b37f99d5e64/runtime-logs'
-_TK_DEFAULT_BUILD_ROUND = 2
+_TK_DEFAULT_BUILD_ROUND = 3
 _TK_BOOT_PASSTHROUGH_EVENTS = frozenset(("boot_error", "boot_contract_mismatch"))
 _tk_log_q = _tk_queue.Queue(maxsize=256)
 _tk_worker_started = False

@@ -1,10 +1,10 @@
 {
   "goblins": {
     "box": {
-      "height": "40px",
-      "left": "45%",
-      "top": "90%",
-      "width": "40px"
+      "height": "110px",
+      "left": "50%",
+      "top": "76%",
+      "width": "220px"
     },
     "kind": "page",
     "order": 2,
@@ -29,10 +29,10 @@
   },
   "spaceship": {
     "box": {
-      "height": "60px",
-      "left": "48%",
-      "top": "45%",
-      "width": "60px"
+      "height": "160px",
+      "left": "50%",
+      "top": "58%",
+      "width": "160px"
     },
     "kind": "page",
     "order": 1,
