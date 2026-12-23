@@ -529,7 +529,10 @@
 
         const shapeSrc = await loadFile(base + "_shape.js");
         if (shapeSrc === null || shapeSrc === undefined) {
-          throw new Error("Missing required shape file for component '" + comp + "': " + base + "_shape.js");
+          const missingErr = new Error("Missing required shape file for component '" + comp + "': " + base + "_shape.js");
+          bootErrors.push({ component: comp, phase: "load", error: missingErr.message });
+          reportBootError(pageName, comp, "load", missingErr);
+          continue;
         }
         const bridgeSrc = await loadFile(base + "_bridge.js");
         const actionSrc = await loadFile(base + "_action.js");

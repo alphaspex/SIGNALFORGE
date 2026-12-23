@@ -453,6 +453,8 @@ class ServerEngine:
         transport_ctx = copy.deepcopy(transport) if isinstance(transport, dict) else {}
         transport_ctx.setdefault("method", upper_method)
         transport_ctx.setdefault("path", norm_path)
+        transport_ctx["route_id"] = route["route_id"]
+        transport_ctx["route_path"] = route["path"]
         transport_ctx.setdefault("headers", {})
         transport_ctx.setdefault("cookies", {})
         transport_ctx.setdefault("query", {})

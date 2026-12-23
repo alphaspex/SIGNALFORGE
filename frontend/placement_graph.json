@@ -1,106 +1,17 @@
 {
-  "admin_dashboard": {
-    "kind": "shared",
-    "order": 5,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "main"
-  },
-  "auth": {
-    "kind": "shared",
-    "order": 0,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "header"
-  },
-  "booking": {
-    "kind": "shared",
-    "order": 3,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "main"
-  },
-  "dashboard": {
-    "kind": "shared",
-    "order": 4,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "main"
-  },
-  "landing": {
-    "kind": "shared",
-    "order": 0,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "main"
-  },
-  "nav": {
-    "kind": "shared",
+  "space_page": {
+    "box": {
+      "height": "100vh",
+      "left": "0",
+      "position": "fixed",
+      "top": "0",
+      "width": "100vw"
+    },
+    "kind": "page",
     "order": 1,
     "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
+      "index"
     ],
-    "slot": "header"
-  },
-  "provider_profile": {
-    "kind": "shared",
-    "order": 2,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "main"
-  },
-  "search": {
-    "kind": "shared",
-    "order": 1,
-    "pages": [
-      "landing",
-      "search",
-      "provider_profile",
-      "booking",
-      "dashboard",
-      "admin_dashboard"
-    ],
-    "slot": "main"
+    "slot": "root"
   }
 }

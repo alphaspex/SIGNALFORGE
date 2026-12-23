@@ -68,7 +68,7 @@
       const pendingLogPosts = [];
 
       const TK_VERIFIER_STORAGE_KEY = "titankron_verifier_session";
-      const TK_BUILD_ROUND = 30;
+      const TK_BUILD_ROUND = 1;
       const TK_ORIG_FETCH = window.fetch ? window.fetch.bind(window) : null;
 
       function normalizeApiBase(raw) {
@@ -237,16 +237,32 @@
         document.body.appendChild(pill);
       }
 
+      function isStaticFrontendPath(p) {
+        if (!p || typeof p !== "string") return false;
+        const clean = p.split("?")[0].split("#")[0];
+        return (
+          clean.startsWith("/_framework/") ||
+          clean.startsWith("/pages/") ||
+          clean.startsWith("/assets/") ||
+          clean === "/placement_graph.json" ||
+          clean === "/registry.json" ||
+          clean === "/assets.json" ||
+          clean === "/config.js" ||
+          clean === "/index.html"
+        );
+      }
+
       // Cast active verifier session ID + UI surface ID + UI origin to backend ServerEngine on fetch().
       if (TK_ORIG_FETCH) {
         window.fetch = function (input, init) {
           const sess = readVerifierSession();
           const apiBase = resolveApiBase(sess);
+          const isStatic = typeof input === "string" && isStaticFrontendPath(input);
           let targetInput = input;
-          if (apiBase && typeof input === "string" && input.startsWith("/") && !input.startsWith("/_framework/")) {
+          if (apiBase && typeof input === "string" && input.startsWith("/") && !isStatic) {
             targetInput = apiBase + input;
           }
-          if (!sess) {
+          if (!sess || isStatic) {
             return TK_ORIG_FETCH(targetInput, init);
           }
           const nextInit = Object.assign({}, init || {});
@@ -281,8 +297,9 @@
       function tkCollectDomState() {
         let layoutAudit = null;
         try {
-          if (window.__TITANKRON_ENGINE__ && typeof window.__TITANKRON_ENGINE__.auditLayout === "function") {
-            layoutAudit = window.__TITANKRON_ENGINE__.auditLayout();
+          const eng = window.__TITANKRON_ENGINE__ || (window.__TITANKRON_RUNTIME && window.__TITANKRON_RUNTIME.engine);
+          if (eng && typeof eng.auditLayout === "function") {
+            layoutAudit = eng.auditLayout();
           }
         } catch (_e) {}
         const bodyText = document.body ? String(document.body.innerText || "").trim() : "";
@@ -520,6 +537,39 @@
         return { resp: fbResp, usedPrefix: fbResp.ok ? "/" : prefix };
       }
 
+      function renderBootFallback(title, details) {
+        try {
+          const root = document.getElementById("app-root");
+          if (!root || root.childNodes.length > 0) {
+            return;
+          }
+          const box = document.createElement("div");
+          box.setAttribute("data-tk-boot-error", "true");
+          box.style.maxWidth = "560px";
+          box.style.margin = "48px auto";
+          box.style.padding = "20px";
+          box.style.borderRadius = "10px";
+          box.style.border = "1px solid #fecaca";
+          box.style.background = "#fef2f2";
+          box.style.color = "#991b1b";
+          box.style.fontFamily = "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+          box.style.fontSize = "14px";
+          box.style.lineHeight = "1.5";
+          const h = document.createElement("div");
+          h.style.fontWeight = "700";
+          h.style.marginBottom = "6px";
+          h.textContent = String(title || "Application failed to start");
+          box.appendChild(h);
+          if (details) {
+            const p = document.createElement("div");
+            p.style.whiteSpace = "pre-wrap";
+            p.textContent = String(details);
+            box.appendChild(p);
+          }
+          root.appendChild(box);
+        } catch (_e) {}
+      }
+
       async function bootShell() {
         let bootPrefix = typeof window.__TITANKRON_BOOT_PREFIX__ === "string" && window.__TITANKRON_BOOT_PREFIX__.trim() !== ""
           ? window.__TITANKRON_BOOT_PREFIX__.trim()
@@ -532,7 +582,11 @@
         bootPrefix = placementFetch.usedPrefix;
         const registryFetch = await fetchWithPrefix("registry.json", bootPrefix);
 
-        const placementGraph = placementFetch.resp.ok ? await placementFetch.resp.json() : {};
+        if (!placementFetch.resp.ok) {
+          throw new Error("Could not load placement_graph.json (HTTP " + placementFetch.resp.status + ")");
+        }
+
+        const placementGraph = await placementFetch.resp.json();
         const registry = registryFetch.resp.ok ? await registryFetch.resp.json() : {};
         const pageName = resolvePageName(placementGraph);
 
@@ -552,6 +606,13 @@
           },
         });
 
+        if (booted.loaded.length === 0 && (booted.bootErrors || []).length > 0) {
+          renderBootFallback(
+            "Unable to load page components (" + booted.page + ")",
+            booted.bootErrors.map(function (e) { return e.component + " [" + e.phase + "]: " + e.error; }).join("\n")
+          );
+        }
+
         let layoutAudit = { ok: true, overlaps: [], viewport_overflows: [] };
         try {
           if (engine && typeof engine.auditLayout === "function") {
@@ -568,6 +629,7 @@
           }
         } catch (_e) {}
 
+        window.__TITANKRON_ENGINE__ = engine;
         window.__TITANKRON_RUNTIME = {
           page: booted.page,
           loaded: booted.loaded,
@@ -584,6 +646,7 @@
         if (typeof console !== "undefined" && typeof console.error === "function") {
           console.error("[TitanKron Shell] boot failed:", err);
         }
+        renderBootFallback("Application boot error", msg);
         sendLogToFramework({
           event: "boot_error",
           phase: "shell",
