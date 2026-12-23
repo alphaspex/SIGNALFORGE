@@ -1,12 +1,5 @@
 {
   "space_animation": {
-    "box": {
-      "height": "100vh",
-      "left": "0",
-      "position": "fixed",
-      "top": "0",
-      "width": "100vw"
-    },
     "kind": "page",
     "order": 2,
     "pages": [
@@ -15,13 +8,6 @@
     "slot": "root"
   },
   "space_page": {
-    "box": {
-      "height": "100vh",
-      "left": "0",
-      "position": "fixed",
-      "top": "0",
-      "width": "100vw"
-    },
     "kind": "page",
     "order": 1,
     "pages": [

@@ -2,7 +2,7 @@
 function draw(ctx) { return (
 function draw(ctx) {
   const container = ctx.html('div', 'space-root', {
-    style: 'position:fixed; inset:0; width:100vw; height:100vh; margin:0; overflow:hidden; background:#000000; background:linear-gradient(180deg,#000000 0%,#0a0a2a 50%,#000000 100%); font-family:system-ui,-apple-system,sans-serif; color:#ffffff; display:flex; align-items:center; justify-content:center;'
+    style: 'position:fixed; inset:0; width:100vw; height:100vh; margin:0; overflow:hidden; background:#000000; background:linear-gradient(180deg,#000000 0%,#0a0a2a 50%,#000000 100%); font-family:system-ui,-apple-system,sans-serif; color:#ffffff; display:flex; align-items:center; justify-content:center; z-index:1;'
   }, '');
 
   const starsLayer = ctx.html('div', 'stars-layer', {
