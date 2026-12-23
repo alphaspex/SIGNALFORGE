@@ -1,18 +1,1 @@
-{
-  "space_animation": {
-    "kind": "page",
-    "order": 2,
-    "pages": [
-      "index"
-    ],
-    "slot": "root"
-  },
-  "space_page": {
-    "kind": "page",
-    "order": 1,
-    "pages": [
-      "index"
-    ],
-    "slot": "root"
-  }
-}
+{}
