@@ -121,7 +121,7 @@ def _call(transport, table, action, payload):
 def _is_member(transport, project_id, user_id, role):
     if role == "admin":
         return True
-    res = _call(transport, "db/memberships", "get_membership", {"project_id": int(project_id), "user_id": int(user_id)})
+    res = _call(transport, "memberships", "get_membership", {"project_id": int(project_id), "user_id": int(user_id)})
     if res.get("found") is True:
         return True
     if res.get("membership"):
@@ -207,10 +207,10 @@ def _flat_task(task, fallback=None):
 
 def _validate_assignee(transport, project_id, assignee_id):
     # assignee_id non-null int already checked
-    ures = _call(transport, "db/users", "get_user_by_id", {"id": int(assignee_id)})
+    ures = _call(transport, "users", "get_user_by_id", {"id": int(assignee_id)})
     if not ures.get("found") and not ures.get("user"):
         return False
-    mres = _call(transport, "db/memberships", "get_membership", {"project_id": int(project_id), "user_id": int(assignee_id)})
+    mres = _call(transport, "memberships", "get_membership", {"project_id": int(project_id), "user_id": int(assignee_id)})
     if not mres.get("found") and not mres.get("membership"):
         return False
     return True
@@ -219,7 +219,7 @@ def _handle_list(inputs, transport, auth):
     project_id = _get_path_id(inputs, "project_id", "id")
     if project_id is None:
         return _err(404, "project not found")
-    pres = _call(transport, "db/projects", "get_project_by_id", {"id": project_id})
+    pres = _call(transport, "projects", "get_project_by_id", {"id": project_id})
     if not pres.get("found") and not pres.get("project"):
         return _err(404, "project not found")
     if not _is_member(transport, project_id, auth["user_id"], auth["role"]):
@@ -268,7 +268,7 @@ def _handle_list(inputs, transport, auth):
         limit = 20
     if limit > 100:
         limit = 100
-    res = _call(transport, "db/tasks", "list_tasks_by_project", {"project_id": project_id})
+    res = _call(transport, "tasks", "list_tasks_by_project", {"project_id": project_id})
     tasks = res.get("tasks") if isinstance(res.get("tasks"), list) else []
     filtered = []
     for t in tasks:
@@ -298,7 +298,7 @@ def _handle_create(inputs, transport, auth):
     project_id = _get_path_id(inputs, "project_id", "id")
     if project_id is None:
         return _err(404, "project not found")
-    pres = _call(transport, "db/projects", "get_project_by_id", {"id": project_id})
+    pres = _call(transport, "projects", "get_project_by_id", {"id": project_id})
     if not pres.get("found") and not pres.get("project"):
         return _err(404, "project not found")
     if not _is_member(transport, project_id, auth["user_id"], auth["role"]):
@@ -331,7 +331,7 @@ def _handle_create(inputs, transport, auth):
         if not _validate_assignee(transport, project_id, assignee_id):
             return _err(400, "invalid assignee")
     payload = {"project_id": project_id, "title": title, "description": description, "status": status, "due_date": due_date, "assignee_id": assignee_id}
-    res = _call(transport, "db/tasks", "create_task", payload)
+    res = _call(transport, "tasks", "create_task", payload)
     if res.get("error"):
         return _err(400, str(res.get("error")))
     task_obj = res.get("task") if isinstance(res.get("task"), dict) else None
@@ -358,7 +358,7 @@ def _handle_update(inputs, transport, auth):
     task_id = _get_path_id(inputs, "id", "task_id")
     if task_id is None:
         return _err(404, "task not found")
-    tres = _call(transport, "db/tasks", "get_task_by_id", {"id": task_id})
+    tres = _call(transport, "tasks", "get_task_by_id", {"id": task_id})
     if not tres.get("found") and not tres.get("task"):
         return _err(404, "task not found")
     task = tres.get("task") if isinstance(tres.get("task"), dict) else {}
@@ -404,7 +404,7 @@ def _handle_update(inputs, transport, auth):
             if not _validate_assignee(transport, project_id, aid):
                 return _err(400, "invalid assignee")
         payload["assignee_id"] = aid
-    res = _call(transport, "db/tasks", "update_task", payload)
+    res = _call(transport, "tasks", "update_task", payload)
     if res.get("found") is False:
         return _err(404, "task not found")
     if res.get("error"):
@@ -433,7 +433,7 @@ def _handle_delete(inputs, transport, auth):
     task_id = _get_path_id(inputs, "id", "task_id")
     if task_id is None:
         return _err(404, "task not found")
-    tres = _call(transport, "db/tasks", "get_task_by_id", {"id": task_id})
+    tres = _call(transport, "tasks", "get_task_by_id", {"id": task_id})
     if not tres.get("found") and not tres.get("task"):
         return _err(404, "task not found")
     task = tres.get("task") if isinstance(tres.get("task"), dict) else {}
@@ -442,8 +442,8 @@ def _handle_delete(inputs, transport, auth):
         return _err(404, "task not found")
     if not _is_member(transport, project_id, auth["user_id"], auth["role"]):
         return _err(403, "forbidden")
-    _call(transport, "db/comments", "delete_comments_by_task", {"task_id": task_id})
-    _call(transport, "db/tasks", "delete_task", {"id": task_id})
+    _call(transport, "comments", "delete_comments_by_task", {"task_id": task_id})
+    _call(transport, "tasks", "delete_task", {"id": task_id})
     return _resp(200, {"id": task_id, "ok": True, "deleted": True})
 
 def handle(inputs, transport):

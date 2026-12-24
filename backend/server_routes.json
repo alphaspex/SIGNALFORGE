@@ -888,9 +888,9 @@
       },
       "data": [],
       "db_calls": [
-        "db/comments",
-        "db/memberships",
-        "db/tasks"
+        "comments",
+        "memberships",
+        "tasks"
       ],
       "inputs": {
         "authorization": "string?",
@@ -1041,10 +1041,10 @@
       },
       "data": [],
       "db_calls": [
-        "db/memberships",
-        "db/projects",
-        "db/tasks",
-        "db/users"
+        "memberships",
+        "projects",
+        "tasks",
+        "users"
       ],
       "inputs": {
         "action": "string?",
@@ -1285,11 +1285,11 @@
       },
       "data": [],
       "db_calls": [
-        "db/comments",
-        "db/memberships",
-        "db/projects",
-        "db/tasks",
-        "db/users"
+        "comments",
+        "memberships",
+        "projects",
+        "tasks",
+        "users"
       ],
       "inputs": {
         "authorization": "string?",

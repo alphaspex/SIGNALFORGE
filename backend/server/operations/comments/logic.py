@@ -121,7 +121,7 @@ def _parse_task_id(inputs):
 
 def _check_membership(transport, task_id, auth):
     try:
-        res = transport['call_db']('db/tasks', 'get_task_by_id', {'id': task_id})
+        res = transport['call_db']('tasks', 'get_task_by_id', {'id': task_id})
     except Exception:
         return None, _err(404, 'task not found')
     if not isinstance(res, dict) or not res.get('found') or not isinstance(res.get('task'), dict):
@@ -135,7 +135,7 @@ def _check_membership(transport, task_id, auth):
     except Exception:
         return None, _err(403, 'forbidden')
     try:
-        mres = transport['call_db']('db/memberships', 'get_membership', {'project_id': project_id, 'user_id': auth['user_id']})
+        mres = transport['call_db']('memberships', 'get_membership', {'project_id': project_id, 'user_id': auth['user_id']})
     except Exception:
         return None, _err(403, 'forbidden')
     if not isinstance(mres, dict) or not mres.get('found'):
@@ -174,7 +174,7 @@ def handle(inputs, transport):
         if err:
             return err
         try:
-            res = transport['call_db']('db/comments', 'list_comments_by_task', {'task_id': task_id})
+            res = transport['call_db']('comments', 'list_comments_by_task', {'task_id': task_id})
         except Exception:
             return _err(500, 'internal error')
         comments = []
@@ -204,7 +204,7 @@ def handle(inputs, transport):
         if not isinstance(body, str) or not body.strip():
             return _err(400, 'body is required')
         try:
-            res = transport['call_db']('db/comments', 'create_comment', {'task_id': task_id, 'user_id': auth['user_id'], 'body': body})
+            res = transport['call_db']('comments', 'create_comment', {'task_id': task_id, 'user_id': auth['user_id'], 'body': body})
         except Exception:
             return _err(500, 'internal error')
         if isinstance(res, dict) and res.get('error'):

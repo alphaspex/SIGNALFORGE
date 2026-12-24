@@ -42,7 +42,7 @@ def _b64url_decode(s):
     return base64.urlsafe_b64decode(s + padding)
 
 def _secret():
-    s = (os.environ.get('TOKEN_SECRET') or '').strip()
+    s = os.environ.get('TOKEN_SECRET', '').strip()
     if s:
         return s
     generated = secrets.token_hex(32)
@@ -53,7 +53,7 @@ def _make_token(user):
     payload = {'sub': int(user.get('id')), 'email': str(user.get('email')), 'role': str(user.get('role')), 'exp': int(time.time()) + 86400}
     payload_b64 = base64.urlsafe_b64encode(json.dumps(payload, separators=(',', ':'), sort_keys=True).encode()).decode().rstrip('=')
     signing_input = payload_b64
-    sig_b64 = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), signing_input.encode(), hashlib.sha256).digest()).decode().rstrip('=')
+    sig_b64 = base64.urlsafe_b64encode(hmac.new(_secret().encode(), signing_input.encode(), hashlib.sha256).digest()).decode().rstrip('=')
     token = payload_b64 + '.' + sig_b64
     return token
 
