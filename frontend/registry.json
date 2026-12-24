@@ -1,60 +1,224 @@
 {
-  "home": {
+  "auth": {
     "assets": [],
     "capabilities": {
-      "bridge": "Resolves window.TodoBridge||window.tkBridge and calls named methods directly: list_todos(), create_todo(titleString), update_todo(id,done), delete_todo(id), health(). Fallback only if named method missing: bridge.request with plain string literals and {params,body} exactly as specified, with {id:String(id)} for update_todo/delete_todo. Never passes ROUTES/endpoint/signal/{route_id} objects as first arg. Uses tk.getState/tk.setState for todos/todos_loading/todos_error/api_base_url; never hardcodes localhost.",
-      "elements": [
-        "app-main",
-        "todo-form",
-        "todo-title-input",
-        "todo-title-hint",
-        "todo-title-error",
-        "todo-title-count",
-        "add-todo-btn",
-        "todos-loading",
-        "todos-error",
-        "todos-empty",
-        "todo-list",
-        "app-toast",
-        "todos-live",
-        "health-status"
-      ],
-      "shared_tags": [
-        "sh-header",
-        "sh-spinner",
-        "sh-error-state",
-        "sh-empty-state",
-        "sh-toast"
-      ],
-      "state_keys": [
-        "todos",
-        "todos_loading",
-        "todos_error",
-        "api_base_url"
-      ]
+      "bridge": "window.AuthBridge||window.tkBridge||window.TkBridge with register/login/get_me/health named methods and bridge.request fallback",
+      "tk_helpers": "tk.getApiBaseUrl, tk.setApiBaseUrl, tk.setAuth, tk.clearAuth, tk.getState, tk.setState, tk.onState"
     },
     "elements": [
       "app-main",
-      "todo-form",
-      "todo-title-input",
-      "todo-title-hint",
-      "todo-title-error",
-      "todo-title-count",
-      "add-todo-btn",
-      "todos-loading",
-      "todos-error",
-      "todos-empty",
-      "todo-list",
+      "api-base-input",
+      "api-base-save",
+      "health-status",
+      "register-form",
+      "register-name",
+      "register-email",
+      "register-password",
+      "register-error",
+      "register-btn",
+      "login-form",
+      "login-email",
+      "login-password",
+      "login-error",
+      "login-btn",
+      "auth-loading",
+      "auth-error-state",
       "app-toast",
-      "todos-live",
-      "health-status"
+      "current-user-panel",
+      "current-user-name",
+      "current-user-email",
+      "current-user-role",
+      "logout-btn",
+      "auth-live"
     ],
     "listens": [
-      "retry",
-      "todos_changed"
+      "auth_changed",
+      "tk:state-changed"
     ],
-    "page": "home",
+    "page": "auth",
     "shared_tags": [
+      "sh-button",
+      "sh-error-state",
+      "sh-header",
+      "sh-spinner",
+      "sh-toast"
+    ],
+    "signals": {},
+    "title": "Auth - Login and Register"
+  },
+  "projects": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "current-user-label",
+      "logout-btn",
+      "app-main",
+      "api-base-label",
+      "create-project-section",
+      "create-project-note",
+      "create-project-form",
+      "project-name",
+      "project-name-error",
+      "create-project-btn",
+      "projects-loading",
+      "projects-error",
+      "projects-empty",
+      "project-list",
+      "membership-panel",
+      "membership-note",
+      "member-user-select",
+      "add-member-btn",
+      "users-loading",
+      "users-error",
+      "users-empty",
+      "member-list",
+      "app-toast"
+    ],
+    "listens": [
+      "DOMContentLoaded",
+      "api_base_url",
+      "click",
+      "current_user",
+      "projects",
+      "retry",
+      "selected_project_id",
+      "submit",
+      "users"
+    ],
+    "page": "projects",
+    "shared_tags": [
+      "sh-button",
+      "sh-empty-state",
+      "sh-error-state",
+      "sh-header",
+      "sh-spinner",
+      "sh-toast"
+    ],
+    "signals": {},
+    "title": "Projects"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {
+      "apiFetch": "tk.apiFetch(path,options) fetch(getApiBaseUrl()+path) JSON headers, Authorization Bearer from state/localStorage, stringifies object bodies, throws Error with .status/.statusCode/.data/.message on !ok, returns parsed JSON or null on 204/empty, dispatches tk:unauthorized on 401",
+      "clearAuth": "tk.clearAuth() clears token/user/projects/tasks/comments/selected ids + localStorage",
+      "defaults": {
+        "api_base_url": "",
+        "auth_error": null,
+        "auth_loading": false,
+        "auth_token": null,
+        "comments": [],
+        "comments_error": null,
+        "comments_loading": false,
+        "current_user": null,
+        "projects": [],
+        "projects_error": null,
+        "projects_loading": false,
+        "selected_project_id": null,
+        "selected_task_id": null,
+        "tasks": [],
+        "tasks_error": null,
+        "tasks_limit": 20,
+        "tasks_loading": false,
+        "tasks_page": 1,
+        "tasks_total": 0,
+        "users": [],
+        "users_error": null,
+        "users_loading": false
+      },
+      "events_dispatched": [
+        "tk:state-changed",
+        "tk:<key>",
+        "tk:unauthorized",
+        "auth_changed",
+        "auth_error",
+        "auth_loading",
+        "projects_changed",
+        "projects_loading",
+        "projects_error",
+        "tasks_changed",
+        "tasks_loading",
+        "tasks_error",
+        "users_changed",
+        "users_loading",
+        "users_error",
+        "comments_changed",
+        "comments_loading",
+        "comments_error"
+      ],
+      "getApiBaseUrl": "tk.getApiBaseUrl() resolves window.TK_API_BASE_URL||window.__API_BASE_URL__||window.API_BASE_URL||localStorage tk_api_base_url||state api_base_url||'' trimmed trailing slash, never hardcoded localhost",
+      "getState": "tk.getState(key?) returns state value or full copy when no key given",
+      "hydration": "auth_token from localStorage tk_auth_token, selected_project_id from tk_selected_project_id, api_base_url from tk_api_base_url, all try/catch",
+      "isAdmin": "tk.isAdmin() current_user.role==='admin'",
+      "logout": "tk.logout() = clearAuth + redirect to ../auth/auth.html if not on auth page",
+      "requireAuth": "tk.requireAuth() true if token+current_user else clearAuth+redirect ../auth/auth.html and false",
+      "setApiBaseUrl": "tk.setApiBaseUrl(url) normalizes trim/strip trailing /, setState + localStorage try/catch",
+      "setAuth": "tk.setAuth(token,user) stores token in state+localStorage and current_user",
+      "setState": "tk.setState(key,value) stores, syncs auth_token/selected_project_id/api_base_url to localStorage try/catch, dispatches tk:state-changed, tk:<key>, and specific events",
+      "unauthorized_listener": "Listens tk:unauthorized on document/window (guarded single-install) -> clearAuth + redirect to ../auth/auth.html except on auth page",
+      "window_tk": "Preserves existing window.tk/runtime tk members, overwrites only owned helpers, exposes window.tk"
+    },
+    "elements": [],
+    "listens": [
+      "tk:unauthorized"
+    ],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {}
+  },
+  "tasks": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "current-user-label",
+      "logout-btn",
+      "app-main",
+      "project-select",
+      "task-search",
+      "status-filter",
+      "assignee-filter",
+      "tasks-retry",
+      "clear-filters-btn",
+      "task-form",
+      "task-id",
+      "task-version",
+      "task-title",
+      "task-description",
+      "task-status",
+      "task-assignee",
+      "task-due-date",
+      "task-form-error",
+      "task-submit-btn",
+      "task-cancel-edit-btn",
+      "tasks-loading",
+      "tasks-error",
+      "tasks-empty",
+      "task-list",
+      "pagination-prev",
+      "pagination-info",
+      "pagination-next",
+      "task-detail-panel",
+      "selected-task-title",
+      "selected-task-meta",
+      "comments-list",
+      "comments-loading",
+      "comments-error",
+      "comments-empty",
+      "comment-form",
+      "comment-body",
+      "comment-error",
+      "comment-submit-btn",
+      "app-toast"
+    ],
+    "listens": [
+      "current_user",
+      "projects",
+      "tasks",
+      "users"
+    ],
+    "page": "tasks",
+    "shared_tags": [
+      "sh-button",
       "sh-empty-state",
       "sh-error-state",
       "sh-header",
@@ -62,85 +226,94 @@
       "sh-toast"
     ],
     "signals": {
-      "create_todo": {
-        "comment": "create_todo POST /api/todos {title:'string'}; primary bridge create_todo(titleString), fallback bridge.request('create_todo',{params:{},body:{title}}).",
+      "create_comment": {
+        "comment": "Create comment",
         "payload": {
-          "method": "POST",
-          "path": "/api/todos",
-          "route_id": "create_todo",
-          "title": "string"
+          "body": {
+            "body": ""
+          },
+          "params": {
+            "id": "taskId"
+          }
         }
       },
-      "delete_todo": {
-        "comment": "delete_todo DELETE /api/todos/:id {id:'string'}; primary bridge delete_todo(id), fallback bridge.request('delete_todo',{params:{id:String(id)},body:null}).",
+      "create_task": {
+        "comment": "Create task",
         "payload": {
-          "id": "string",
-          "method": "DELETE",
-          "path": "/api/todos/:id",
-          "route_id": "delete_todo"
+          "body": {
+            "assignee_id": null,
+            "description": "",
+            "due_date": null,
+            "status": "todo",
+            "title": ""
+          },
+          "params": {
+            "id": "projectId"
+          }
         }
       },
-      "health": {
-        "comment": "health GET /health; primary bridge health(), fallback bridge.request('health',{params:{},body:null}).",
+      "delete_task": {
+        "comment": "Delete task",
         "payload": {
-          "method": "GET",
-          "path": "/health",
-          "route_id": "health"
+          "body": null,
+          "params": {
+            "id": "taskId"
+          }
         }
       },
-      "list_todos": {
-        "comment": "list_todos GET /api/todos; primary bridge list_todos(), fallback bridge.request('list_todos',{params:{},body:null}).",
+      "get_me": {
+        "comment": "Refresh current user via bridge",
+        "payload": {}
+      },
+      "list_comments": {
+        "comment": "List comments for task",
         "payload": {
-          "method": "GET",
-          "path": "/api/todos",
-          "route_id": "list_todos"
+          "body": null,
+          "params": {
+            "id": "taskId"
+          }
         }
       },
-      "update_todo": {
-        "comment": "update_todo PATCH /api/todos/:id {id:'string',done:'boolean'}; primary bridge update_todo(id,done), fallback bridge.request('update_todo',{params:{id:String(id)},body:{done}}).",
+      "list_projects": {
+        "comment": "List projects via bridge",
+        "payload": {}
+      },
+      "list_tasks": {
+        "comment": "List tasks for project",
         "payload": {
-          "done": "boolean",
-          "id": "string",
-          "method": "PATCH",
-          "path": "/api/todos/:id",
-          "route_id": "update_todo"
+          "params": {
+            "id": "projectId"
+          },
+          "query": {
+            "assignee_id": "",
+            "limit": 20,
+            "page": 1,
+            "search": "",
+            "status": ""
+          }
+        }
+      },
+      "list_users": {
+        "comment": "List users via bridge",
+        "payload": {}
+      },
+      "update_task": {
+        "comment": "Update task with version for 409 handling",
+        "payload": {
+          "body": {
+            "assignee_id": null,
+            "description": "",
+            "due_date": null,
+            "status": "todo",
+            "title": "",
+            "version": 0
+          },
+          "params": {
+            "id": "taskId"
+          }
         }
       }
     },
-    "title": "Todo App"
-  },
-  "shared": {
-    "assets": [],
-    "capabilities": {
-      "apiFetch": "tk.apiFetch(path, options) calls fetch(getApiBaseUrl()+path) with JSON headers, stringifies object bodies, throws Error with status/statusCode/data/message on !ok, returns parsed JSON or null on 204/empty",
-      "defaults": {
-        "api_base_url": "",
-        "todos": [],
-        "todos_error": null,
-        "todos_loading": false
-      },
-      "events_dispatched": [
-        "tk:state-changed",
-        "todos_changed",
-        "todos_loading",
-        "todos_error"
-      ],
-      "getApiBaseUrl": "tk.getApiBaseUrl() resolves window.TK_API_BASE_URL||window.__API_BASE_URL__||window.API_BASE_URL||localStorage tk_api_base_url||state api_base_url||'' with trailing slash trimmed",
-      "getState": "tk.getState(key) returns state value or full copy when no key given",
-      "setApiBaseUrl": "tk.setApiBaseUrl(url) normalizes, stores via setState and localStorage in try/catch",
-      "setState": "tk.setState(key, value) stores value and dispatches tk:state-changed plus todos_changed/todos_loading/todos_error for those keys",
-      "state_keys": [
-        "api_base_url",
-        "todos",
-        "todos_loading",
-        "todos_error"
-      ],
-      "window_tk": "Exposes window.tk if absent, preserving any existing window.tk/runtime tk and its existing members"
-    },
-    "elements": [],
-    "listens": [],
-    "page": "shared",
-    "shared_tags": [],
-    "signals": {}
+    "title": "Tasks and Comments"
   }
 }

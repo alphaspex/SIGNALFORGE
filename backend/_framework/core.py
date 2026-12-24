@@ -829,13 +829,16 @@ def is_safe_slug(name):
 # Request events require active verifier_id; boot errors & deploy-ready pass through.
 # ---------------------------------------------------------------------------
 import queue as _tk_queue
+import time as _tk_time
 import urllib.request as _tk_urlreq
 _TK_DEFAULT_LOG_INGEST_URL = 'https://titankron-platform-production.up.railway.app/api/projects/01403a8b-7c3d-472a-90b0-d30d812162d9/runtime-logs'
-_TK_DEFAULT_BUILD_ROUND = 5
+_TK_DEFAULT_BUILD_ROUND = 6
 _TK_BOOT_PASSTHROUGH_EVENTS = frozenset(("boot_error", "boot_contract_mismatch"))
 _tk_log_q = _tk_queue.Queue(maxsize=256)
 _tk_worker_started = False
 _tk_worker_lock = threading.Lock()
+_tk_deploy_ready_started = False
+_tk_deploy_ready_lock = threading.Lock()
 _tk_req_ctx = threading.local()
 
 def _tk_build_round():
@@ -887,9 +890,15 @@ def _tk_post_json(url, token, body_obj, timeout=2.5):
             return {}
 
 def _tk_send_deploy_ready_async(boot_errors=None, driver_capabilities=None, routes_count=0, target_url=""):
+    global _tk_deploy_ready_started
     url, token = _tk_resolve_ingest_target()
     if not token or not url:
+        print("[TitanKron] deploy-ready beacon skipped (TITANKRON_LOG_INGEST_TOKEN or URL not set).", flush=True)
         return
+    with _tk_deploy_ready_lock:
+        if _tk_deploy_ready_started:
+            return
+        _tk_deploy_ready_started = True
     beacon_url = url.rstrip("/") + "/deploy-ready"
     payload = {
         "build_round": _tk_build_round(),
@@ -899,10 +908,18 @@ def _tk_send_deploy_ready_async(boot_errors=None, driver_capabilities=None, rout
         "routes_count": int(routes_count or 0),
     }
     def _send():
-        try:
-            _tk_post_json(beacon_url, token, payload, timeout=5.0)
-        except Exception:
-            pass
+        _tk_time.sleep(5.0)
+        last_err = None
+        for attempt, delay in enumerate((5.0, 10.0, 20.0), start=1):
+            try:
+                _tk_post_json(beacon_url, token, payload, timeout=10.0)
+                print(f"[TitanKron] deploy-ready beacon sent (build_round={payload['build_round']}, attempt={attempt}).", flush=True)
+                return
+            except Exception as exc:
+                last_err = exc
+                if attempt < 3:
+                    _tk_time.sleep(delay)
+        print(f"[TitanKron] deploy-ready beacon failed after 3 attempts: {last_err}", flush=True)
     threading.Thread(target=_send, name="tk-deploy-ready", daemon=True).start()
 
 def _tk_log_worker():

@@ -1,0 +1,119 @@
+<style>
+  .auth-page{font-family:var(--sh-font-family,system-ui,sans-serif);font-size:var(--sh-font-size-base,16px);line-height:var(--sh-line-height,1.5);color:var(--sh-color-text,#0f172a);background:var(--sh-color-bg,#f8fafc);min-height:100vh;box-sizing:border-box}
+  .auth-page *, .auth-page *::before, .auth-page *::after{box-sizing:border-box}
+  .auth-nav{display:flex;gap:var(--sh-space-md,16px);flex-wrap:wrap;align-items:center}
+  .auth-nav a{color:var(--sh-color-primary,#2563eb);text-decoration:none;font-weight:600;font-size:var(--sh-font-size-sm,14px);padding:var(--sh-space-xs,4px) var(--sh-space-sm,8px);border-radius:var(--sh-radius-sm,6px);transition:background var(--sh-transition,150ms ease)}
+  .auth-nav a:hover{background:var(--sh-color-surface-hover,#f1f5f9)}
+  .auth-nav a.is-disabled,.auth-nav a[aria-disabled="true"]{opacity:.55;pointer-events:none;color:var(--sh-color-text-muted,#64748b)}
+  .auth-main{max-width:var(--sh-max-width,1100px);margin:0 auto;padding:var(--sh-space-xl,32px) var(--sh-space-md,16px) var(--sh-space-xl,32px)}
+  .auth-card{background:var(--sh-color-surface,#fff);border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-lg,14px);box-shadow:var(--sh-shadow-md,0 4px 16px rgba(15,23,42,.08));padding:var(--sh-space-lg,24px)}
+  .auth-hero{margin-bottom:var(--sh-space-lg,24px)}
+  .auth-hero h1{font-size:var(--sh-font-size-xl,28px);line-height:1.2;margin:0 0 var(--sh-space-xs,4px)}
+  .auth-hero p{margin:0;color:var(--sh-color-text-muted,#64748b);font-size:var(--sh-font-size-sm,14px)}
+  .api-section{border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-md,10px);padding:var(--sh-space-md,16px);margin-bottom:var(--sh-space-lg,24px);background:var(--sh-color-bg,#f8fafc)}
+  .api-section h2,.forms-grid h2{font-size:var(--sh-font-size-lg,20px);margin:0 0 var(--sh-space-sm,8px)}
+  .api-row{display:flex;gap:var(--sh-space-sm,8px);flex-wrap:wrap;align-items:end}
+  .field{display:flex;flex-direction:column;gap:var(--sh-space-xs,4px);flex:1 1 220px;min-width:0}
+  .field label{font-weight:600;font-size:var(--sh-font-size-sm,14px)}
+  .field input{width:100%;padding:10px 12px;border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-md,10px);background:var(--sh-color-surface,#fff);color:var(--sh-color-text,#0f172a);font:inherit;font-size:var(--sh-font-size-sm,14px)}
+  .field input:focus{outline:3px solid var(--sh-color-focus,#93c5fd);outline-offset:1px;border-color:var(--sh-color-primary,#2563eb)}
+  .hint{color:var(--sh-color-text-muted,#64748b);font-size:var(--sh-font-size-sm,14px);margin:var(--sh-space-sm,8px) 0 0}
+  .health-row{display:flex;align-items:center;gap:var(--sh-space-sm,8px);margin-top:var(--sh-space-sm,8px);font-size:var(--sh-font-size-sm,14px);color:var(--sh-color-text-muted,#64748b)}
+  #health-status{font-weight:600;color:var(--sh-color-text,#0f172a)}
+  .forms-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sh-space-lg,24px)}
+  .auth-form{border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-md,10px);padding:var(--sh-space-md,16px);display:flex;flex-direction:column;gap:var(--sh-space-md,16px);background:var(--sh-color-surface,#fff)}
+  .auth-form p.desc{margin:0;color:var(--sh-color-text-muted,#64748b);font-size:var(--sh-font-size-sm,14px)}
+  .form-error{margin:0;color:var(--sh-color-danger,#dc2626);background:var(--sh-color-danger-bg,#fef2f2);border:1px solid var(--sh-color-danger,#dc2626);border-radius:var(--sh-radius-sm,6px);padding:var(--sh-space-sm,8px) var(--sh-space-md,16px);font-size:var(--sh-font-size-sm,14px);min-height:1.5em}
+  .form-error:empty{display:none}
+  .current-user{margin-top:var(--sh-space-lg,24px);border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-md,10px);padding:var(--sh-space-md,16px);background:var(--sh-color-surface-hover,#f1f5f9)}
+  .current-user h2{margin:0 0 var(--sh-space-sm,8px);font-size:var(--sh-font-size-lg,20px)}
+  .user-meta{display:flex;flex-wrap:wrap;gap:var(--sh-space-sm,8px);align-items:center;margin:0 0 var(--sh-space-md,16px)}
+  .badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:var(--sh-radius-full,9999px);background:var(--sh-color-primary,#2563eb);color:#fff;font-size:var(--sh-font-size-sm,14px);font-weight:600}
+  .user-links{display:flex;gap:var(--sh-space-md,16px);flex-wrap:wrap;margin-top:var(--sh-space-md,16px)}
+  .user-links a{color:var(--sh-color-primary,#2563eb);font-weight:600;text-decoration:none}
+  .user-links a:hover{text-decoration:underline}
+  .status-stack{display:flex;flex-direction:column;gap:var(--sh-space-md,16px);margin-top:var(--sh-space-lg,24px)}
+  .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  @media (max-width:720px){.forms-grid{grid-template-columns:1fr}.auth-main{padding:var(--sh-space-md,16px)}.auth-card{padding:var(--sh-space-md,16px)}.api-row{align-items:stretch}.api-row sh-button{width:100%}}
+</style>
+<div class="auth-page">
+  <sh-header title="Team Task Tracker" subtitle="Login or register">
+    <nav class="auth-nav" aria-label="Primary">
+      <a href="../projects/projects.html" class="nav-link is-disabled" aria-disabled="true">Projects</a>
+      <a href="../tasks/tasks.html" class="nav-link is-disabled" aria-disabled="true">Tasks</a>
+    </nav>
+  </sh-header>
+  <main id="app-main" class="auth-main">
+    <div class="auth-card">
+      <div class="auth-hero">
+        <h1>Welcome back</h1>
+        <p>Log in to continue, or create an account to get started with your team.</p>
+      </div>
+      <section class="api-section" aria-labelledby="api-heading">
+        <h2 id="api-heading">API connection</h2>
+        <div class="api-row">
+          <div class="field">
+            <label for="api-base-input">API base URL</label>
+            <input id="api-base-input" type="url" placeholder="https://api.example.com" autocomplete="url">
+          </div>
+          <sh-button id="api-base-save" type="button">Save API URL</sh-button>
+        </div>
+        <p class="hint">Leave empty to use same origin / window.TK_API_BASE_URL / localStorage</p>
+        <div class="health-row"><span>API health:</span><span id="health-status" role="status">Checking…</span></div>
+      </section>
+      <div class="forms-grid">
+        <form id="register-form" class="auth-form" novalidate>
+          <h2>Register</h2>
+          <p class="desc">Create a new account.</p>
+          <div class="field">
+            <label for="register-name">Name</label>
+            <input id="register-name" type="text" name="name" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="register-email">Email</label>
+            <input id="register-email" type="email" name="email" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label for="register-password">Password</label>
+            <input id="register-password" type="password" name="password" autocomplete="new-password" required>
+          </div>
+          <p id="register-error" class="form-error" aria-live="polite"></p>
+          <sh-button id="register-btn" type="submit">Register</sh-button>
+        </form>
+        <form id="login-form" class="auth-form" novalidate>
+          <h2>Log in</h2>
+          <p class="desc">Use your existing account.</p>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" name="email" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" name="password" autocomplete="current-password" required>
+          </div>
+          <p id="login-error" class="form-error" aria-live="polite"></p>
+          <sh-button id="login-btn" type="submit">Log in</sh-button>
+        </form>
+      </div>
+      <div class="status-stack">
+        <sh-spinner id="auth-loading" label="Please wait..." hidden></sh-spinner>
+        <sh-error-state id="auth-error-state" title="Authentication error" hidden></sh-error-state>
+      </div>
+      <section id="current-user-panel" class="current-user" hidden aria-labelledby="current-user-heading">
+        <h2 id="current-user-heading">Current user</h2>
+        <div class="user-meta">
+          <strong id="current-user-name"></strong>
+          <span id="current-user-email"></span>
+          <span id="current-user-role" class="badge"></span>
+        </div>
+        <sh-button id="logout-btn" type="button">Log out</sh-button>
+        <div class="user-links">
+          <a href="../projects/projects.html">Go to Projects</a>
+          <a href="../tasks/tasks.html">Go to Tasks</a>
+        </div>
+      </section>
+    </div>
+    <div id="auth-live" class="visually-hidden" aria-live="polite"></div>
+  </main>
+  <sh-toast id="app-toast"></sh-toast>
+</div>

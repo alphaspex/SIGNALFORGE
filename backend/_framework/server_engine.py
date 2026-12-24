@@ -104,29 +104,86 @@ def _run_awaitable_sync(coro):
         return pool.submit(asyncio.run, coro).result()
 
 
+def _call_validator_fn(fn, inputs, transport=None):
+    try:
+        sig = inspect.signature(fn)
+        argc = sum(
+            1 for p in sig.parameters.values()
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        )
+    except (TypeError, ValueError):
+        argc = 1
+    res = fn(copy.deepcopy(inputs), copy.deepcopy(transport or {})) if argc >= 2 else fn(copy.deepcopy(inputs))
+    if isinstance(res, tuple) and len(res) == 2:
+        ok, reason = res
+        return bool(ok), (None if ok else str(reason))
+    if isinstance(res, bool):
+        return res, (None if res else "Bridge validation rule returned False.")
+    return False, f"Bridge validation callable returned invalid result: {res!r}."
+
+
+def _coerce_path_param(raw_val, type_spec):
+    """Coerce a string URL path parameter to int/float when declared in route inputs schema (zero regex)."""
+    if not isinstance(raw_val, str) or not isinstance(type_spec, str):
+        return raw_val
+    spec = type_spec.strip()
+    if spec.endswith("?"):
+        spec = spec[:-1].strip()
+    parts = [p.strip().lower() for p in spec.split("|") if p.strip()]
+    if not parts:
+        return raw_val
+    s = raw_val.strip()
+    if "int" in parts:
+        digits = s[1:] if s.startswith(("-", "+")) else s
+        if digits.isdigit():
+            try:
+                return int(s)
+            except ValueError:
+                pass
+    if "float" in parts or "number" in parts:
+        try:
+            fval = float(s)
+            if fval == fval and fval not in (float("inf"), float("-inf")):
+                return fval
+        except ValueError:
+            pass
+    return raw_val
+
+
 def _apply_rule(rule, inputs, transport=None):
     """Apply a bridge validation rule (callable or declarative dict, zero regex)."""
     if callable(rule):
-        try:
-            sig = inspect.signature(rule)
-            argc = sum(
-                1 for p in sig.parameters.values()
-                if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-            )
-        except (TypeError, ValueError):
-            argc = 1
-        res = rule(copy.deepcopy(inputs), copy.deepcopy(transport or {})) if argc >= 2 else rule(copy.deepcopy(inputs))
-        if isinstance(res, tuple) and len(res) == 2:
-            ok, reason = res
-            return bool(ok), (None if ok else str(reason))
-        if isinstance(res, bool):
-            return res, (None if res else "Bridge validation rule returned False.")
-        return False, f"Bridge validation callable returned invalid result: {res!r}."
+        return _call_validator_fn(rule, inputs, transport)
 
     if isinstance(rule, dict):
+        t_dict = transport if isinstance(transport, dict) else {}
+        current_route_id = str(t_dict.get("route_id") or "").strip()
+        current_action = str(t_dict.get("action") or "").strip()
+
+        rule_route_id = rule.get("route_id")
+        if rule_route_id is not None and str(rule_route_id).strip():
+            if str(rule_route_id).strip() != current_route_id:
+                return True, None
+        rule_route_ids = rule.get("route_ids")
+        if isinstance(rule_route_ids, (list, tuple, set)) and rule_route_ids:
+            allowed_rids = {str(r).strip() for r in rule_route_ids if str(r).strip()}
+            if allowed_rids and current_route_id not in allowed_rids:
+                return True, None
+
         rule_action = rule.get("action")
-        if rule_action and isinstance(transport, dict) and transport.get("action") and rule_action != transport.get("action"):
-            return True, None
+        if rule_action is not None and str(rule_action).strip():
+            if str(rule_action).strip() != current_action:
+                return True, None
+        rule_actions = rule.get("actions")
+        if isinstance(rule_actions, (list, tuple, set)) and rule_actions:
+            allowed_acts = {str(a).strip() for a in rule_actions if str(a).strip()}
+            if allowed_acts and current_action not in allowed_acts:
+                return True, None
+
+        bound_fn = rule.get("_fn") if callable(rule.get("_fn")) else (rule.get("fn") if callable(rule.get("fn")) else None)
+        if bound_fn is not None:
+            return _call_validator_fn(bound_fn, inputs, transport)
+
         field = rule.get("field")
         if field is not None and field not in inputs:
             return False, f"Validation rule failed: missing field '{field}'."
@@ -201,8 +258,12 @@ class ServerEngine:
                         f"Service '{svc_key}' references validator function '{fn_name}', "
                         f"which is not defined in bridge.py."
                     )
-                resolved.append(fn)
+                wrapped = dict(rule)
+                wrapped["_fn"] = fn
+                resolved.append(wrapped)
             elif isinstance(rule, dict):
+                resolved.append(dict(rule))
+            elif callable(rule):
                 resolved.append(rule)
         return resolved
 
@@ -547,9 +608,10 @@ class ServerEngine:
 
         client_inputs = {} if payload is None else (dict(payload) if isinstance(payload, dict) else payload)
         if isinstance(client_inputs, dict) and matched_params:
+            rt_in_schema = route["inputs"] if isinstance(route["inputs"], dict) else {}
             for pname, pval in matched_params.items():
-                if (not route["inputs"] or pname in route["inputs"]) and pname not in client_inputs:
-                    client_inputs[pname] = pval
+                if (not rt_in_schema or pname in rt_in_schema) and pname not in client_inputs:
+                    client_inputs[pname] = _coerce_path_param(pval, rt_in_schema.get(pname)) if pname in rt_in_schema else pval
         if isinstance(client_inputs, dict) and route.get("action") and "action" in route["inputs"] and "action" not in client_inputs:
             client_inputs["action"] = route["action"]
 

@@ -5,38 +5,14 @@
     "--sh-color-bg": {
       "value": "#f8fafc"
     },
-    "--sh-color-border": {
-      "value": "#e2e8f0"
-    },
-    "--sh-color-danger": {
-      "value": "#dc2626"
-    },
-    "--sh-color-danger-bg": {
-      "value": "#fef2f2"
-    },
-    "--sh-color-danger-hover": {
-      "value": "#b91c1c"
-    },
-    "--sh-color-focus": {
-      "value": "#93c5fd"
-    },
-    "--sh-color-primary": {
-      "value": "#2563eb"
-    },
-    "--sh-color-primary-active": {
-      "value": "#1e40af"
-    },
-    "--sh-color-primary-hover": {
-      "value": "#1d4ed8"
-    },
-    "--sh-color-success": {
-      "value": "#16a34a"
-    },
     "--sh-color-surface": {
       "value": "#ffffff"
     },
     "--sh-color-surface-hover": {
       "value": "#f1f5f9"
+    },
+    "--sh-color-border": {
+      "value": "#e2e8f0"
     },
     "--sh-color-text": {
       "value": "#0f172a"
@@ -44,8 +20,35 @@
     "--sh-color-text-muted": {
       "value": "#64748b"
     },
+    "--sh-color-primary": {
+      "value": "#2563eb"
+    },
+    "--sh-color-primary-hover": {
+      "value": "#1d4ed8"
+    },
+    "--sh-color-primary-active": {
+      "value": "#1e40af"
+    },
+    "--sh-color-focus": {
+      "value": "#93c5fd"
+    },
+    "--sh-color-success": {
+      "value": "#16a34a"
+    },
+    "--sh-color-danger": {
+      "value": "#dc2626"
+    },
+    "--sh-color-danger-hover": {
+      "value": "#b91c1c"
+    },
+    "--sh-color-danger-bg": {
+      "value": "#fef2f2"
+    },
     "--sh-font-family": {
       "value": "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+    },
+    "--sh-font-size-sm": {
+      "value": "14px"
     },
     "--sh-font-size-base": {
       "value": "16px"
@@ -53,70 +56,75 @@
     "--sh-font-size-lg": {
       "value": "20px"
     },
-    "--sh-font-size-sm": {
-      "value": "14px"
-    },
     "--sh-font-size-xl": {
       "value": "28px"
     },
     "--sh-line-height": {
       "value": "1.5"
     },
-    "--sh-max-width": {
-      "value": "640px"
-    },
-    "--sh-radius-full": {
-      "value": "9999px"
-    },
-    "--sh-radius-lg": {
-      "value": "14px"
-    },
-    "--sh-radius-md": {
-      "value": "10px"
-    },
-    "--sh-radius-sm": {
-      "value": "6px"
-    },
-    "--sh-shadow-lg": {
-      "value": "0 12px 32px rgba(15,23,42,.12)"
-    },
-    "--sh-shadow-md": {
-      "value": "0 4px 16px rgba(15,23,42,.08)"
-    },
-    "--sh-shadow-sm": {
-      "value": "0 1px 2px rgba(15,23,42,.06)"
-    },
-    "--sh-space-lg": {
-      "value": "24px"
-    },
-    "--sh-space-md": {
-      "value": "16px"
+    "--sh-space-xs": {
+      "value": "4px"
     },
     "--sh-space-sm": {
       "value": "8px"
     },
+    "--sh-space-md": {
+      "value": "16px"
+    },
+    "--sh-space-lg": {
+      "value": "24px"
+    },
     "--sh-space-xl": {
       "value": "32px"
     },
-    "--sh-space-xs": {
-      "value": "4px"
+    "--sh-radius-sm": {
+      "value": "6px"
+    },
+    "--sh-radius-md": {
+      "value": "10px"
+    },
+    "--sh-radius-lg": {
+      "value": "14px"
+    },
+    "--sh-radius-full": {
+      "value": "9999px"
+    },
+    "--sh-shadow-sm": {
+      "value": "0 1px 2px rgba(15,23,42,.06)"
+    },
+    "--sh-shadow-md": {
+      "value": "0 4px 16px rgba(15,23,42,.08)"
+    },
+    "--sh-shadow-lg": {
+      "value": "0 12px 32px rgba(15,23,42,.12)"
+    },
+    "--sh-max-width": {
+      "value": "1100px"
     },
     "--sh-transition": {
       "value": "150ms ease"
     }
   },
   "components": {
-    "sh-button": {
+    "sh-header": {
       "file": "pages/shared/shared.js",
       "description": "",
       "attributes": [
-        "disabled",
-        "type",
-        "variant"
+        "subtitle",
+        "title"
       ],
       "slots": [
         "default"
       ],
+      "emits": {}
+    },
+    "sh-spinner": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "label"
+      ],
+      "slots": [],
       "emits": {}
     },
     "sh-empty-state": {
@@ -142,27 +150,6 @@
       "slots": [],
       "emits": {}
     },
-    "sh-header": {
-      "file": "pages/shared/shared.js",
-      "description": "",
-      "attributes": [
-        "subtitle",
-        "title"
-      ],
-      "slots": [
-        "default"
-      ],
-      "emits": {}
-    },
-    "sh-spinner": {
-      "file": "pages/shared/shared.js",
-      "description": "",
-      "attributes": [
-        "label"
-      ],
-      "slots": [],
-      "emits": {}
-    },
     "sh-toast": {
       "file": "pages/shared/shared.js",
       "description": "",
@@ -172,7 +159,20 @@
       ],
       "slots": [],
       "emits": {}
+    },
+    "sh-button": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "disabled",
+        "type",
+        "variant"
+      ],
+      "slots": [
+        "default"
+      ],
+      "emits": {}
     }
   },
-  "updated_at": "2026-12-24T19:44:11.154Z"
+  "updated_at": "2026-12-24T21:01:36.041Z"
 }

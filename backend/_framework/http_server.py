@@ -540,6 +540,15 @@ def create_product_http_server(project_root, host="127.0.0.1", port=0, engine=No
     handler_cls = _build_handler_class(project_root, eng)
     server = http.server.ThreadingHTTPServer((host, int(port)), handler_cls)
     server.engine = eng
+    _pub_url = (os.environ.get("TITANKRON_PUBLIC_URL") or "").strip()
+    if not _pub_url and os.environ.get("RAILWAY_PUBLIC_DOMAIN"):
+        _pub_url = "https://" + os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    core._tk_send_deploy_ready_async(
+        boot_errors=list(eng.boot_errors),
+        driver_capabilities=test_driver.get_driver_capabilities(),
+        routes_count=len(eng.routes),
+        target_url=_pub_url,
+    )
     return server
 
 
@@ -547,15 +556,6 @@ if __name__ == "__main__":
     _host = os.environ.get("HOST", "0.0.0.0")
     _port = int(os.environ.get("PORT", "8000"))
     _srv = create_product_http_server(REPO_ROOT, host=_host, port=_port)
-    _pub_url = (os.environ.get("TITANKRON_PUBLIC_URL") or "").strip()
-    if not _pub_url and os.environ.get("RAILWAY_PUBLIC_DOMAIN"):
-        _pub_url = "https://" + os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
-    core._tk_send_deploy_ready_async(
-        boot_errors=list(_srv.engine.boot_errors),
-        driver_capabilities=test_driver.get_driver_capabilities(),
-        routes_count=len(_srv.engine.routes),
-        target_url=_pub_url,
-    )
     print(f"Serving standalone product from {REPO_ROOT} on http://{_host}:{_port}", flush=True)
     try:
         _srv.serve_forever()

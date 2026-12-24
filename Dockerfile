@@ -4,6 +4,8 @@
 # when present (or TITANKRON_FRONTEND_DIR is set). SQLite is created on
 # startup by the backend code and is intentionally non-persistent:
 # no VOLUME is declared and no database file is copied into the image.
+# Admin is seeded on startup by backend code from ADMIN_EMAIL/ADMIN_PASSWORD/
+# ADMIN_NAME env vars when set; no admin credentials are baked into the image.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \

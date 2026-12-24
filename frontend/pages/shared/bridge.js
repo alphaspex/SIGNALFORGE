@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  /* Testament: String route_id fix - request(routeId, {params, body}) MUST receive a plain string route_id. Previously an endpoint/route object was coerced to '[object Object]' as a map key causing 'Unknown route_id: [object Object]'. Fix: normalizeRouteId() uses strings verbatim, defensively extracts route_id||id||from||to only when that extracted value is a string from a non-null object, never uses the object itself as a key, and throws a clear Error mentioning expected string route_id otherwise. Named helpers call request with STRING LITERALS only, never request(ROUTES.x) or request(endpointObject). Pre-existing window.tkBridge.request is preserved by wrapping/normalizing it the same way. Schema fix: update_todo id:string and delete_todo id:string (required non-empty string, coerced from number if needed, encodeURIComponent in buildUrl). */
+  /* Testament: Rebuilt shared bridge for auth/projects/tasks/comments. request(routeId,{params,body,query}) uses PLAIN STRING route_id literals only in named methods, never objects. normalizeRouteId defensively extracts string route_id only if object passed externally, never coerces object to key. Path params String()+encodeURIComponent. Uses tk.apiFetch/getApiBaseUrl so Bearer + configurable base apply. No hardcoded host. */
   var host = null;
   try { if (typeof tk !== 'undefined' && tk) host = tk; } catch (e) {}
   try { if (!host && typeof window !== 'undefined' && window.tk) host = window.tk; } catch (e) {}
@@ -12,11 +12,21 @@
   try { if (!prevRequest && host && host.bridge && typeof host.bridge.request === 'function') prevRequest = host.bridge.request; } catch (e) {}
 
   var ROUTES = {
-    list_todos: { method: 'GET', url: '/api/todos', route_id: 'list_todos', schema: { todos: 'array' } },
-    create_todo: { method: 'POST', url: '/api/todos', route_id: 'create_todo', schema: { title: 'string' } },
-    update_todo: { method: 'PATCH', url: '/api/todos/:id', route_id: 'update_todo', schema: { done: 'boolean', id: 'string' } },
-    delete_todo: { method: 'DELETE', url: '/api/todos/:id', route_id: 'delete_todo', schema: { id: 'string' } },
-    health: { method: 'GET', url: '/health', route_id: 'health', schema: { status: 'string' } }
+    health: { method: 'GET', url: '/health', route_id: 'health', schema: { status: 'string' } },
+    register: { method: 'POST', url: '/api/auth/register', route_id: 'register', schema: { name: 'string', email: 'string', password: 'string' } },
+    login: { method: 'POST', url: '/api/auth/login', route_id: 'login', schema: { email: 'string', password: 'string' } },
+    get_me: { method: 'GET', url: '/api/me', route_id: 'get_me', schema: {} },
+    list_users: { method: 'GET', url: '/api/users', route_id: 'list_users', schema: { users: 'array' } },
+    list_projects: { method: 'GET', url: '/api/projects', route_id: 'list_projects', schema: { projects: 'array' } },
+    create_project: { method: 'POST', url: '/api/projects', route_id: 'create_project', schema: { name: 'string' } },
+    add_member: { method: 'POST', url: '/api/projects/:id/members', route_id: 'add_member', schema: { user_id: 'int' } },
+    remove_member: { method: 'DELETE', url: '/api/projects/:id/members', route_id: 'remove_member', schema: { user_id: 'int' } },
+    list_tasks: { method: 'GET', url: '/api/projects/:id/tasks', route_id: 'list_tasks', schema: { page: 'int', limit: 'int', status: 'string', assignee_id: 'int', search: 'string' } },
+    create_task: { method: 'POST', url: '/api/projects/:id/tasks', route_id: 'create_task', schema: { title: 'string', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?' } },
+    update_task: { method: 'PATCH', url: '/api/tasks/:id', route_id: 'update_task', schema: { title: 'string?', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?', version: 'int' } },
+    delete_task: { method: 'DELETE', url: '/api/tasks/:id', route_id: 'delete_task', schema: {} },
+    list_comments: { method: 'GET', url: '/api/tasks/:id/comments', route_id: 'list_comments', schema: { comments: 'array' } },
+    create_comment: { method: 'POST', url: '/api/tasks/:id/comments', route_id: 'create_comment', schema: { body: 'string' } }
   };
 
   function normalizeRouteId(routeId) {
@@ -25,7 +35,7 @@
       var cand = routeId.route_id || routeId.id || routeId.from || routeId.to;
       if (typeof cand === 'string' && cand) return cand;
     }
-    throw new Error('request(routeId, options): expected string route_id, received ' + (routeId === null ? 'null' : typeof routeId) + ' - pass a plain string route_id such as list_todos');
+    throw new Error('request(routeId, options): expected string route_id, received ' + (routeId === null ? 'null' : typeof routeId));
   }
 
   function getApiBaseUrl() {
@@ -37,7 +47,7 @@
     return String(base || '').replace(/\/+$/, '');
   }
 
-  function buildUrl(routeIdInput, params) {
+  function buildUrl(routeIdInput, params, query) {
     var routeId = normalizeRouteId(routeIdInput);
     var route = ROUTES[routeId];
     if (!route) throw new Error('Unknown route_id: ' + routeId);
@@ -48,25 +58,48 @@
       if (v === undefined || v === null || v === '') throw new Error('Missing required param: ' + key + ' for route ' + routeId);
       return encodeURIComponent(String(v));
     });
+    if (query && typeof query === 'object') {
+      var parts = [];
+      Object.keys(query).forEach(function (k) {
+        var v = query[k];
+        if (v === undefined || v === null || v === '') return;
+        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(v)));
+      });
+      if (parts.length) url += '?' + parts.join('&');
+    }
     return url;
   }
 
+  function isNonEmptyString(v) { return typeof v === 'string' && v.trim().length > 0; }
+  function isIntLike(v) { return (typeof v === 'number' && isFinite(v) && Math.floor(v) === v) || (typeof v === 'string' && /^\d+$/.test(v.trim())); }
+
   function validate(routeIdInput, params, body) {
     var routeId = normalizeRouteId(routeIdInput);
-    var p = params || {};
     var b = body || {};
-    if (routeId === 'create_todo') {
-      var title = b.title;
-      if (typeof title !== 'string' || title.trim().length < 1 || title.trim().length > 100) return { ok: false, error: 'title trimmed length 1-100 required' };
+    if (routeId === 'register') {
+      if (!isNonEmptyString(b.name) || !isNonEmptyString(b.email) || !isNonEmptyString(b.password)) return { ok: false, error: 'name, email and password required' };
     }
-    if (routeId === 'update_todo') {
-      var uid = p.id; if (typeof uid === 'number') uid = String(uid);
-      if (typeof uid !== 'string' || uid.length < 1) return { ok: false, error: 'id required as non-empty string and done boolean required' };
-      if (typeof b.done !== 'boolean') return { ok: false, error: 'done boolean required and id required as non-empty string' };
+    if (routeId === 'login') {
+      if (!isNonEmptyString(b.email) || !isNonEmptyString(b.password)) return { ok: false, error: 'email and password required' };
     }
-    if (routeId === 'delete_todo') {
-      var did = p.id; if (typeof did === 'number') did = String(did);
-      if (typeof did !== 'string' || did.length < 1) return { ok: false, error: 'id required as non-empty string' };
+    if (routeId === 'create_project') {
+      if (!isNonEmptyString(b.name)) return { ok: false, error: 'name required' };
+    }
+    if (routeId === 'add_member' || routeId === 'remove_member') {
+      var uid = (typeof b.user_id !== 'undefined' && b.user_id !== null) ? b.user_id : b.member_id;
+      if (!isIntLike(uid)) return { ok: false, error: 'user_id int required' };
+    }
+    if (routeId === 'create_task') {
+      if (!isNonEmptyString(b.title)) return { ok: false, error: 'title required' };
+      if (typeof b.status !== 'undefined' && b.status !== null && b.status !== '' && ['todo','doing','done'].indexOf(b.status) === -1) return { ok: false, error: 'status must be todo, doing or done' };
+    }
+    if (routeId === 'update_task') {
+      if (!isIntLike(b.version)) return { ok: false, error: 'version int required' };
+      if (typeof b.title !== 'undefined' && b.title !== null && !isNonEmptyString(b.title)) return { ok: false, error: 'title must be non-empty if provided' };
+      if (typeof b.status !== 'undefined' && b.status !== null && b.status !== '' && ['todo','doing','done'].indexOf(b.status) === -1) return { ok: false, error: 'status must be todo, doing or done' };
+    }
+    if (routeId === 'create_comment') {
+      if (!isNonEmptyString(b.body)) return { ok: false, error: 'body required' };
     }
     return { ok: true };
   }
@@ -78,11 +111,13 @@
     var opts = options || {};
     var params = opts.params || {};
     var body = opts.body;
+    var query = opts.query;
     var check = validate(routeId, params, body);
     if (!check.ok) throw new Error(check.error);
-    var url = buildUrl(routeId, params);
+    var url = buildUrl(routeId, params, query);
+    var hasBody = typeof body !== 'undefined' && body !== null && (route.method === 'POST' || route.method === 'PATCH' || route.method === 'DELETE');
     var fetchOpts = { method: route.method };
-    if (typeof body !== 'undefined' && body !== null && (route.method === 'POST' || route.method === 'PATCH')) fetchOpts.body = body;
+    if (hasBody) fetchOpts.body = body;
     var apiFetchFn = null;
     try { if (host && typeof host.apiFetch === 'function') apiFetchFn = host.apiFetch; } catch (e) {}
     if (apiFetchFn) {
@@ -91,7 +126,7 @@
       if (typeof result === 'string') { if (!result.trim()) return null; try { return JSON.parse(result); } catch (e) { return result; } }
       if (typeof result === 'object' && typeof result.json === 'function' && typeof result.ok !== 'undefined') {
         if (result.status === 204) return null;
-        if (!result.ok) { var em = 'Request failed with status ' + result.status; try { var ed = await result.clone().json(); if (ed && ed.message) em = ed.message; } catch (e) {} var err = new Error(em); err.status = result.status; throw err; }
+        if (!result.ok) { var em = 'Request failed with status ' + result.status; try { var ed = await result.clone().json(); if (ed && ed.message) em = ed.message; else if (ed && ed.error) em = ed.error; } catch (e) {} var err = new Error(em); err.status = result.status; throw err; }
         try { return await result.json(); } catch (e) { return null; }
       }
       return result;
@@ -99,7 +134,7 @@
     if (typeof fetch !== 'function') throw new Error('tk.apiFetch is not available');
     var fullUrl = getApiBaseUrl() + url;
     var fo = { method: route.method, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' } };
-    if (typeof body !== 'undefined' && body !== null && (route.method === 'POST' || route.method === 'PATCH')) fo.body = typeof body === 'string' ? body : JSON.stringify(body);
+    if (hasBody) fo.body = typeof body === 'string' ? body : JSON.stringify(body);
     var res = await fetch(fullUrl, fo);
     if (res.status === 204) return null;
     if (!res.ok) { var msg = 'Request failed with status ' + res.status; try { var data = await res.json(); if (data && data.message) msg = data.message; else if (data && data.error) msg = data.error; } catch (e) {} var err2 = new Error(msg); err2.status = res.status; throw err2; }
@@ -114,6 +149,14 @@
     return request(routeId, options);
   }
 
+  function memberBody(payload) {
+    var p = payload || {};
+    var uid = (typeof p.user_id !== 'undefined' && p.user_id !== null) ? p.user_id : p.member_id;
+    if (typeof uid === 'string' && /^\d+$/.test(uid.trim())) uid = parseInt(uid, 10);
+    return { user_id: uid };
+  }
+  function idOf(v) { return (v !== null && typeof v === 'object') ? v.id : v; }
+
   var tkBridge = {
     ROUTES: ROUTES,
     routes: ROUTES,
@@ -123,27 +166,45 @@
     validate: validate,
     getApiBaseUrl: getApiBaseUrl,
     health: function () { return request('health', {}); },
-    list_todos: function () { return request('list_todos', {}); },
-    create_todo: function (titleOrBody) { var title = typeof titleOrBody === 'string' ? titleOrBody : (titleOrBody && titleOrBody.title); return request('create_todo', { body: { title: title } }); },
-    update_todo: function (idOrParams, doneOrBody) { var id = (idOrParams !== null && typeof idOrParams === 'object') ? idOrParams.id : idOrParams; var done = (doneOrBody !== null && typeof doneOrBody === 'object') ? doneOrBody.done : doneOrBody; if (idOrParams && typeof idOrParams === 'object' && doneOrBody === undefined && typeof idOrParams.done !== 'undefined') done = idOrParams.done; return request('update_todo', { params: { id: id }, body: { done: done } }); },
-    delete_todo: function (idOrParams) { var id = (idOrParams !== null && typeof idOrParams === 'object') ? idOrParams.id : idOrParams; return request('delete_todo', { params: { id: id } }); }
+    register: function (payload) { return request('register', { body: payload || {} }); },
+    login: function (payload) { return request('login', { body: payload || {} }); },
+    get_me: function () { return request('get_me', {}); },
+    list_users: function () { return request('list_users', {}); },
+    list_projects: function () { return request('list_projects', {}); },
+    create_project: function (payload) { return request('create_project', { body: payload || {} }); },
+    add_member: function (projectId, payload) { return request('add_member', { params: { id: String(idOf(projectId)) }, body: memberBody(payload) }); },
+    remove_member: function (projectId, payload) { return request('remove_member', { params: { id: String(idOf(projectId)) }, body: memberBody(payload) }); },
+    list_tasks: function (projectId, query) { return request('list_tasks', { params: { id: String(idOf(projectId)) }, query: query || {} }); },
+    create_task: function (projectId, payload) { return request('create_task', { params: { id: String(idOf(projectId)) }, body: payload || {} }); },
+    update_task: function (taskId, payload) { return request('update_task', { params: { id: String(idOf(taskId)) }, body: payload || {} }); },
+    delete_task: function (taskId) { return request('delete_task', { params: { id: String(idOf(taskId)) } }); },
+    list_comments: function (taskId) { return request('list_comments', { params: { id: String(idOf(taskId)) } }); },
+    create_comment: function (taskId, payload) { return request('create_comment', { params: { id: String(idOf(taskId)) }, body: payload || {} }); }
   };
   if (prevBridge) { try { Object.keys(prevBridge).forEach(function (k) { if (!(k in tkBridge)) tkBridge[k] = prevBridge[k]; }); } catch (e) {} tkBridge.request = wrappedRequest; }
 
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_todos', '/api/todos', { todos: 'array' }, 'list_todos', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_todo', '/api/todos', { title: 'string' }, 'create_todo', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('update_todo', '/api/todos/:id', { done: 'boolean', id: 'string' }, 'update_todo', { method: 'PATCH' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('delete_todo', '/api/todos/:id', { id: 'string' }, 'delete_todo', { method: 'DELETE' }); } } catch (e) {}
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('health', '/health', { status: 'string' }, 'health', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('list_todos', 'list_todos'); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('create_todo', 'create_todo'); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('update_todo', 'update_todo'); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('delete_todo', 'delete_todo'); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('health', 'health'); } } catch (e) {}
-  try { if (host && typeof host.registerRoute === 'function' && host !== (typeof tk !== 'undefined' ? tk : null)) { host.registerRoute('list_todos', 'list_todos'); host.registerRoute('create_todo', 'create_todo'); host.registerRoute('update_todo', 'update_todo'); host.registerRoute('delete_todo', 'delete_todo'); host.registerRoute('health', 'health'); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerValidator === 'function') { tk.registerValidator(function (payload, signal) { var p = payload || {}; var routeId = signal || p.route_id || p.signal; if (routeId === 'create_todo') return validate('create_todo', p.params || p, p.body || p); if (routeId === 'update_todo') return validate('update_todo', p.params || p, p.body || p); if (routeId === 'delete_todo') return validate('delete_todo', p.params || p, p.body || p); return { ok: true }; }); } } catch (e) {}
-  try { if (host && typeof host.registerValidator === 'function' && host !== (typeof tk !== 'undefined' ? tk : null)) { host.registerValidator(function (payload, signal) { var p = payload || {}; var routeId = signal || p.route_id || p.signal; if (routeId === 'create_todo') return validate('create_todo', p.params || p, p.body || p); if (routeId === 'update_todo') return validate('update_todo', p.params || p, p.body || p); if (routeId === 'delete_todo') return validate('delete_todo', p.params || p, p.body || p); return { ok: true }; }); } } catch (e) {}
-  try { if (typeof window !== 'undefined') window.tkBridge = tkBridge; } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('register', '/api/auth/register', { name: 'string', email: 'string', password: 'string' }, 'register', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('login', '/api/auth/login', { email: 'string', password: 'string' }, 'login', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('get_me', '/api/me', {}, 'get_me', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_users', '/api/users', { users: 'array' }, 'list_users', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_projects', '/api/projects', { projects: 'array' }, 'list_projects', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_project', '/api/projects', { name: 'string' }, 'create_project', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('add_member', '/api/projects/:id/members', { user_id: 'int' }, 'add_member', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('remove_member', '/api/projects/:id/members', { user_id: 'int' }, 'remove_member', { method: 'DELETE' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_tasks', '/api/projects/:id/tasks', { page: 'int', limit: 'int', status: 'string', assignee_id: 'int', search: 'string' }, 'list_tasks', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_task', '/api/projects/:id/tasks', { title: 'string', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?' }, 'create_task', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('update_task', '/api/tasks/:id', { title: 'string?', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?', version: 'int' }, 'update_task', { method: 'PATCH' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('delete_task', '/api/tasks/:id', {}, 'delete_task', { method: 'DELETE' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_comments', '/api/tasks/:id/comments', { comments: 'array' }, 'list_comments', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_comment', '/api/tasks/:id/comments', { body: 'string' }, 'create_comment', { method: 'POST' }); } } catch (e) {}
+
+  var routeNames = ['health','register','login','get_me','list_users','list_projects','create_project','add_member','remove_member','list_tasks','create_task','update_task','delete_task','list_comments','create_comment'];
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { routeNames.forEach(function (n) { tk.registerRoute(n, n); }); } } catch (e) {}
+  try { if (host && typeof host.registerRoute === 'function' && host !== (typeof tk !== 'undefined' ? tk : null)) { routeNames.forEach(function (n) { host.registerRoute(n, n); }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerValidator === 'function') { tk.registerValidator(function (payload, signal) { var p = payload || {}; var routeId = signal || p.route_id || p.signal; if (ROUTES[routeId]) return validate(routeId, p.params || p, p.body || p); return { ok: true }; }); } } catch (e) {}
+  try { if (host && typeof host.registerValidator === 'function' && host !== (typeof tk !== 'undefined' ? tk : null)) { host.registerValidator(function (payload, signal) { var p = payload || {}; var routeId = signal || p.route_id || p.signal; if (ROUTES[routeId]) return validate(routeId, p.params || p, p.body || p); return { ok: true }; }); } } catch (e) {}
+  try { if (typeof window !== 'undefined') { window.tkBridge = tkBridge; window.TkBridge = tkBridge; } } catch (e) {}
   try { host.bridge = tkBridge; } catch (e) {}
   try { if (typeof window !== 'undefined' && window.tk) window.tk.bridge = tkBridge; } catch (e) {}
 })();

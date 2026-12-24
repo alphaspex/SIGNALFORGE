@@ -1,0 +1,155 @@
+<style>
+.pg-wrap{font-family:var(--sh-font-family,system-ui,sans-serif);color:var(--sh-color-text,#0f172a);background:var(--sh-color-bg,#f8fafc);line-height:var(--sh-line-height,1.5);padding:var(--sh-space-lg,24px);box-sizing:border-box}
+.pg-wrap *, .pg-wrap *::before, .pg-wrap *::after{box-sizing:border-box}
+.pg-main{max-width:var(--sh-max-width,1100px);margin:0 auto;display:flex;flex-direction:column;gap:var(--sh-space-lg,24px)}
+.pg-nav{display:flex;flex-wrap:wrap;gap:var(--sh-space-md,16px);align-items:center}
+.pg-nav a{color:var(--sh-color-primary,#2563eb);text-decoration:none;font-weight:600;padding:var(--sh-space-xs,4px) var(--sh-space-sm,8px);border-radius:var(--sh-radius-sm,6px)}
+.pg-nav a:hover{background:var(--sh-color-surface-hover,#f1f5f9)}
+.pg-nav a[aria-current="page"]{background:var(--sh-color-primary,#2563eb);color:#fff}
+.pg-user{margin-left:auto;font-size:var(--sh-font-size-sm,14px);color:var(--sh-color-text-muted,#64748b)}
+.pg-card{background:var(--sh-color-surface,#fff);border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-lg,14px);box-shadow:var(--sh-shadow-sm,0 1px 2px rgba(15,23,42,.06));padding:var(--sh-space-lg,24px)}
+.pg-card h2{margin:0 0 var(--sh-space-md,16px);font-size:var(--sh-font-size-lg,20px)}
+.pg-card h3{margin:0 0 var(--sh-space-sm,8px);font-size:var(--sh-font-size-base,16px)}
+.pg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--sh-space-md,16px)}
+.pg-field{display:flex;flex-direction:column;gap:var(--sh-space-xs,4px)}
+.pg-field label{font-size:var(--sh-font-size-sm,14px);font-weight:600}
+.pg-field input,.pg-field select,.pg-field textarea{font:inherit;font-size:var(--sh-font-size-sm,14px);padding:10px 12px;border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-md,10px);background:var(--sh-color-surface,#fff);color:var(--sh-color-text,#0f172a);width:100%}
+.pg-field textarea{min-height:96px;resize:vertical}
+.pg-field input:focus,.pg-field select:focus,.pg-field textarea:focus{outline:2px solid var(--sh-color-focus,#93c5fd);outline-offset:1px;border-color:var(--sh-color-primary,#2563eb)}
+.pg-toolbar{display:flex;flex-wrap:wrap;gap:var(--sh-space-md,16px);align-items:end}
+.pg-toolbar .pg-field{flex:1 1 180px}
+.pg-actions{display:flex;flex-wrap:wrap;gap:var(--sh-space-sm,8px);align-items:center;margin-top:var(--sh-space-md,16px)}
+.pg-btn{font:inherit;font-size:var(--sh-font-size-sm,14px);font-weight:600;padding:9px 16px;border-radius:var(--sh-radius-md,10px);border:1px solid var(--sh-color-border,#e2e8f0);background:var(--sh-color-surface,#fff);color:var(--sh-color-text,#0f172a);cursor:pointer;transition:background var(--sh-transition,150ms ease)}
+.pg-btn:hover{background:var(--sh-color-surface-hover,#f1f5f9)}
+.pg-error{color:var(--sh-color-danger,#dc2626);background:var(--sh-color-danger-bg,#fef2f2);border:1px solid var(--sh-color-danger,#dc2626);border-radius:var(--sh-radius-md,10px);padding:10px 12px;font-size:var(--sh-font-size-sm,14px);margin-top:var(--sh-space-md,16px)}
+.pg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--sh-space-md,16px)}
+.pg-task-card{background:var(--sh-color-surface,#fff);border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-lg,14px);box-shadow:var(--sh-shadow-sm,0 1px 2px rgba(15,23,42,.06));padding:var(--sh-space-md,16px);display:flex;flex-direction:column;gap:var(--sh-space-sm,8px)}
+.pg-task-card h3{margin:0;font-size:var(--sh-font-size-base,16px);overflow-wrap:anywhere}
+.pg-badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:var(--sh-radius-full,9999px);background:var(--sh-color-surface-hover,#f1f5f9);color:var(--sh-color-text,#0f172a);border:1px solid var(--sh-color-border,#e2e8f0);text-transform:capitalize}
+.pg-meta{font-size:var(--sh-font-size-sm,14px);color:var(--sh-color-text-muted,#64748b);overflow-wrap:anywhere}
+.pg-pagination{display:flex;flex-wrap:wrap;gap:var(--sh-space-md,16px);align-items:center;justify-content:center;margin-top:var(--sh-space-md,16px)}
+.pg-pagination span{font-size:var(--sh-font-size-sm,14px);color:var(--sh-color-text-muted,#64748b)}
+.pg-comments{display:flex;flex-direction:column;gap:var(--sh-space-sm,8px);margin:var(--sh-space-md,16px) 0}
+.pg-comment{background:var(--sh-color-surface-hover,#f1f5f9);border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-md,10px);padding:12px}
+.pg-two{display:grid;grid-template-columns:1fr;gap:var(--sh-space-lg,24px)}
+@media(min-width:900px){.pg-two{grid-template-columns:1fr 1fr;align-items:start}}
+@media(max-width:480px){.pg-wrap{padding:var(--sh-space-md,16px)}.pg-user{margin-left:0;width:100%}.pg-card{padding:var(--sh-space-md,16px)}}
+</style>
+<div class="pg-wrap">
+  <sh-header title="Tasks" subtitle="Project tasks and comments">
+    <nav class="pg-nav" aria-label="Primary">
+      <a href="../auth/auth.html">Auth</a>
+      <a href="../projects/projects.html">Projects</a>
+      <a href="tasks.html" aria-current="page">Tasks</a>
+      <span id="current-user-label" class="pg-user"></span>
+      <sh-button id="logout-btn" type="button">Logout</sh-button>
+    </nav>
+  </sh-header>
+  <main id="app-main" class="pg-main">
+    <section class="pg-card" aria-labelledby="project-heading">
+      <h2 id="project-heading">Project</h2>
+      <div class="pg-field">
+        <label for="project-select">Project</label>
+        <select id="project-select"></select>
+      </div>
+    </section>
+    <section class="pg-card" aria-label="Task filters">
+      <div class="pg-toolbar">
+        <div class="pg-field">
+          <label for="task-search">Search tasks</label>
+          <input id="task-search" type="search" placeholder="Search tasks by title">
+        </div>
+        <div class="pg-field">
+          <label for="status-filter">Status</label>
+          <select id="status-filter">
+            <option value="">All</option>
+            <option value="todo">Todo</option>
+            <option value="doing">Doing</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="pg-field">
+          <label for="assignee-filter">Assignee</label>
+          <select id="assignee-filter">
+            <option value="">All</option>
+            <option value="unassigned">Unassigned</option>
+          </select>
+        </div>
+        <sh-button id="tasks-retry" type="button">Retry</sh-button>
+        <sh-button id="clear-filters-btn" type="button">Clear filters</sh-button>
+      </div>
+    </section>
+    <div class="pg-two">
+      <section class="pg-card" aria-labelledby="task-form-heading">
+        <h2 id="task-form-heading">Task</h2>
+        <form id="task-form">
+          <input id="task-id" type="hidden">
+          <input id="task-version" type="hidden">
+          <div class="pg-grid">
+            <div class="pg-field">
+              <label for="task-title">Title</label>
+              <input id="task-title" type="text" required>
+            </div>
+            <div class="pg-field">
+              <label for="task-status">Status</label>
+              <select id="task-status">
+                <option value="todo">Todo</option>
+                <option value="doing">Doing</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+            <div class="pg-field">
+              <label for="task-assignee">Assignee</label>
+              <select id="task-assignee">
+                <option value="">Unassigned</option>
+              </select>
+            </div>
+            <div class="pg-field">
+              <label for="task-due-date">Due date</label>
+              <input id="task-due-date" type="date">
+            </div>
+            <div class="pg-field">
+              <label for="task-description">Description</label>
+              <textarea id="task-description"></textarea>
+            </div>
+          </div>
+          <div id="task-form-error" class="pg-error" hidden></div>
+          <div class="pg-actions">
+            <sh-button id="task-submit-btn" type="submit">Create task</sh-button>
+            <sh-button id="task-cancel-edit-btn" type="button" hidden>Cancel edit</sh-button>
+          </div>
+        </form>
+      </section>
+      <section id="task-detail-panel" class="pg-card" aria-labelledby="selected-task-title" hidden>
+        <h2 id="selected-task-title"></h2>
+        <div id="selected-task-meta" class="pg-meta"></div>
+        <div id="comments-list" class="pg-comments"></div>
+        <sh-spinner id="comments-loading" label="Loading comments" hidden></sh-spinner>
+        <sh-error-state id="comments-error" retry-label="Retry" title="Failed to load comments" hidden></sh-error-state>
+        <sh-empty-state id="comments-empty" title="No comments yet" description="Be the first to comment." hidden></sh-empty-state>
+        <form id="comment-form">
+          <div class="pg-field">
+            <label for="comment-body">Comment</label>
+            <textarea id="comment-body" required></textarea>
+          </div>
+          <div id="comment-error" class="pg-error" hidden></div>
+          <div class="pg-actions">
+            <sh-button id="comment-submit-btn" type="submit">Add comment</sh-button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <section class="pg-card" aria-label="Tasks list">
+      <sh-spinner id="tasks-loading" label="Loading tasks" hidden></sh-spinner>
+      <sh-error-state id="tasks-error" retry-label="Retry" title="Failed to load tasks" hidden></sh-error-state>
+      <sh-empty-state id="tasks-empty" title="No tasks found" description="Create a task or adjust filters." hidden></sh-empty-state>
+      <div id="task-list" class="pg-list"></div>
+      <nav class="pg-pagination" aria-label="Pagination">
+        <button id="pagination-prev" class="pg-btn" type="button">Previous</button>
+        <span id="pagination-info">Page 1 of 1 (0)</span>
+        <button id="pagination-next" class="pg-btn" type="button">Next</button>
+      </nav>
+    </section>
+  </main>
+  <sh-toast id="app-toast"></sh-toast>
+</div>
