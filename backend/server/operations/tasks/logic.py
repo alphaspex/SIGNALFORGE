@@ -67,7 +67,7 @@ def _get_token(inputs, transport):
     if isinstance(inputs, dict):
         sources.append(inputs)
         for k in ("headers", "_headers", "request", "meta"):
-            v = _ci_get(inputs, k) if False else None
+            pass
             # direct + case-insensitive nested containers
             for kk, vv in inputs.items():
                 if isinstance(kk, str) and kk.lower() == k and isinstance(vv, dict):

@@ -3,9 +3,6 @@ import hmac
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-
-_seeded = False
-
 def _now():
     return datetime.now(timezone.utc)
 
@@ -76,7 +73,7 @@ def _auth_header(inputs):
             for k, v in bh.items():
                 if isinstance(k, str) and k.lower() == 'authorization' and v:
                     return v
-    for name in ('Authorization', 'authorization', 'token'):
+    for name in ('Authorization', 'authorization', 'token', 'access_token'):
         v = _field(inputs, name)
         if v:
             return v
@@ -118,15 +115,112 @@ def _public_user(user):
         result['status'] = user.get('status')
     return result
 
+def _unwrap(result):
+    cur = result
+    seen = 0
+    while isinstance(cur, dict) and seen < 20:
+        seen += 1
+        nxt = None
+        for key in ('result', 'data', 'body', 'item', 'row', 'user', 'session'):
+            v = cur.get(key)
+            if isinstance(v, dict):
+                nxt = v
+                break
+        if nxt is None:
+            break
+        cur = nxt
+    return cur
+
+def _find_dict_with_id(obj, depth=0):
+    if depth > 10 or not isinstance(obj, dict):
+        return None
+    if obj.get('id') is not None:
+        return obj
+    for v in obj.values():
+        if isinstance(v, dict):
+            found = _find_dict_with_id(v, depth + 1)
+            if found is not None:
+                return found
+    return None
+
 def _extract_user(result):
     if not isinstance(result, dict):
         return None
-    for key in ('user', 'data', 'item', 'row'):
-        if isinstance(result.get(key), dict):
-            return result[key]
-    if result.get('id') is not None:
-        return result
+    unwrapped = _unwrap(result)
+    if isinstance(unwrapped, dict) and unwrapped.get('id') is not None:
+        return unwrapped
+    found = _find_dict_with_id(result)
+    if found is not None:
+        return found
+    if isinstance(unwrapped, dict) and unwrapped:
+        return unwrapped
     return None
+
+def _extract_session(result):
+    if not isinstance(result, dict):
+        return None
+    unwrapped = _unwrap(result)
+    candidates = []
+    if isinstance(unwrapped, dict):
+        candidates.append(unwrapped)
+    candidates.append(result)
+    for cand in candidates:
+        if isinstance(cand, dict) and (cand.get('token_hash') or cand.get('user_id') is not None):
+            return cand
+    def search(obj, depth=0):
+        if depth > 10 or not isinstance(obj, dict):
+            return None
+        if obj.get('token_hash') or obj.get('user_id') is not None:
+            return obj
+        for v in obj.values():
+            if isinstance(v, dict):
+                f = search(v, depth + 1)
+                if f is not None:
+                    return f
+        return None
+    return search(result)
+
+def _collect_values(obj, key, depth=0, out=None):
+    if out is None:
+        out = []
+    if depth > 10 or not isinstance(obj, dict):
+        return out
+    if key in obj and obj.get(key) is not None:
+        out.append(obj.get(key))
+    for v in obj.values():
+        if isinstance(v, dict):
+            _collect_values(v, key, depth + 1, out)
+    return out
+
+def _is_duplicate(result):
+    for code in _collect_values(result, 'code'):
+        if str(code) == 'duplicate_email':
+            return True
+    for err in _collect_values(result, 'error'):
+        if 'duplicate' in str(err).lower():
+            return True
+    return False
+
+def _is_exists(result):
+    if isinstance(result, bool):
+        return result
+    if not isinstance(result, dict):
+        return False
+    for v in _collect_values(result, 'exists'):
+        if v is True:
+            return True
+    unwrapped = _unwrap(result)
+    if isinstance(unwrapped, dict):
+        if unwrapped.get('exists') is True:
+            return True
+        rv = unwrapped.get('result')
+        if rv is True:
+            return True
+        if isinstance(rv, dict) and rv.get('exists') is True:
+            return True
+    if result.get('result') is True:
+        return True
+    return False
 
 def _seed_admin(transport):
     try:
@@ -143,19 +237,13 @@ def _seed_admin(transport):
             existing = _extract_user(call('db/users', 'get_by_email', {'email': email}))
         except Exception:
             existing = None
-        if existing:
-            if existing.get('role') != 'admin' and existing.get('id') is not None:
+        if existing and existing.get('id') is not None:
+            if existing.get('role') != 'admin':
                 try:
                     call('db/users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
                 except Exception:
                     pass
             return
-        try:
-            chk = call('db/users', 'exists_by_email', {'email': email})
-            if isinstance(chk, dict) and (chk.get('exists') or chk.get('result')):
-                return
-        except Exception:
-            pass
         name = (os.environ.get('ADMIN_NAME') or 'Admin').strip() or 'Admin'
         call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
     except Exception:
@@ -184,39 +272,68 @@ def _register(inputs, transport):
     if len(password) < 6:
         return _error(400, 'Password must be at least 6 characters')
     call = transport['call_db']
+    call = transport['call_db']
     try:
         existing = _extract_user(call('db/users', 'get_by_email', {'email': email}))
-        if existing:
-            return _error(400, 'Email already registered')
+        if existing and existing.get('id') is not None:
+            return _error(400, 'duplicate_email')
     except Exception:
         pass
     try:
         chk = call('db/users', 'exists_by_email', {'email': email})
-        if isinstance(chk, dict) and (chk.get('exists') or chk.get('result')):
-            return _error(400, 'Email already registered')
+        if _is_exists(chk):
+            return _error(400, 'duplicate_email')
     except Exception:
         pass
     try:
         result = call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
     except Exception as exc:
         msg = str(exc)
-        if 'duplicate' in msg.lower():
-            return _error(400, 'Email already registered')
+        if 'duplicate_email' in msg or 'duplicate' in msg.lower():
+            return _error(400, 'duplicate_email')
         return _error(400, 'Could not register user')
-    if isinstance(result, dict) and (result.get('code') == 'duplicate_email' or (result.get('error') and 'duplicate' in str(result.get('error')).lower())):
-        return _error(400, 'Email already registered')
-    if isinstance(result, dict) and result.get('ok') is False:
-        if result.get('error'):
-            return _error(400, str(result.get('error')))
-        return _error(400, 'Could not register user')
+    if _is_duplicate(result):
+        return _error(400, 'duplicate_email')
+    unwrapped = _unwrap(result) if isinstance(result, dict) else result
+    is_ok_false = (isinstance(result, dict) and result.get('ok') is False) or (isinstance(unwrapped, dict) and unwrapped.get('ok') is False)
     user = _extract_user(result)
-    if not user:
-        if isinstance(result, dict) and result.get('error'):
-            return _error(400, str(result.get('error')))
+    top_id = None
+    if isinstance(result, dict) and result.get('id') is not None:
+        top_id = result.get('id')
+    elif isinstance(unwrapped, dict) and unwrapped.get('id') is not None:
+        top_id = unwrapped.get('id')
+    elif user and user.get('id') is not None:
+        top_id = user.get('id')
+    if is_ok_false:
+        err = None
+        code = None
+        for src in (result, unwrapped):
+            if isinstance(src, dict):
+                if not err and src.get('error'):
+                    err = src.get('error')
+                if not code and src.get('code'):
+                    code = src.get('code')
+        if code == 'duplicate_email' or (err and 'duplicate' in str(err).lower()):
+            return _error(400, 'duplicate_email')
+        if err:
+            return _error(400, str(err))
+        if code:
+            return _error(400, str(code))
         return _error(400, 'Could not register user')
-    merged = dict(user)
-    if merged.get('id') is None and isinstance(result, dict):
-        merged['id'] = result.get('id')
+    if top_id is None and not user:
+        err = None
+        for src in (result, unwrapped):
+            if isinstance(src, dict) and src.get('error'):
+                err = src.get('error')
+                break
+        if err:
+            if 'duplicate' in str(err).lower():
+                return _error(400, 'duplicate_email')
+            return _error(400, str(err))
+        return _error(400, 'Could not register user')
+    merged = dict(user) if isinstance(user, dict) else {}
+    if merged.get('id') is None:
+        merged['id'] = top_id
     if not merged.get('name'):
         merged['name'] = name
     if not merged.get('email'):
@@ -281,12 +398,7 @@ def _me(inputs, transport):
         result = call('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
     except Exception:
         return _error(401, 'Unauthorized')
-    session = None
-    if isinstance(result, dict):
-        if isinstance(result.get('session'), dict):
-            session = result['session']
-        elif result.get('token_hash'):
-            session = result
+    session = _extract_session(result)
     if not session:
         return _error(401, 'Unauthorized')
     exp = _parse_iso(session.get('expires_at'))

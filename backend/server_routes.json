@@ -1131,6 +1131,7 @@
         "auth_me": {
           "inputs": {
             "Authorization": "string?",
+            "access_token": "string?",
             "authorization": "string?",
             "headers": "dict?",
             "token": "string?"
@@ -1172,6 +1173,7 @@
       ],
       "inputs": {
         "Authorization": "string?",
+        "access_token": "string?",
         "action": "string?",
         "authorization": "string?",
         "body": "dict?",

@@ -16,7 +16,7 @@ def validate_create_user(inputs, transport):
     if not isinstance(password_hash, str) or not password_hash.strip():
         return (False, 'password_hash must be a non-empty string')
     role = inputs.get('role', 'member')
-    if role is not None and role not in ('admin', 'member'):
+    if role not in (None, '', 'admin', 'member'):
         return (False, 'role must be admin or member')
     return (True, '')
 

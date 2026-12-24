@@ -49,7 +49,7 @@ def _create_user(conn, inputs):
     role = inputs.get('role') or 'member'
     if not name or not isinstance(name, str) or not name.strip():
         return {'ok': False, 'error': 'invalid_name', 'code': 'invalid_name', 'user': None}
-    if not email or not isinstance(email, str) or not email.strip():
+    if not email or not isinstance(email, str) or not email.strip() or '@' not in email.strip():
         return {'ok': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None}
     if not password_hash or not isinstance(password_hash, str) or not password_hash.strip():
         return {'ok': False, 'error': 'invalid_password_hash', 'code': 'invalid_password_hash', 'user': None}
@@ -75,7 +75,7 @@ def _get_by_id(conn, inputs):
     user_id = inputs.get('id')
     if user_id is None:
         user_id = inputs.get('user_id')
-    if user_id is None:
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
         return {'ok': False, 'error': 'invalid_id', 'code': 'invalid_id', 'user': None}
     row = conn.execute("SELECT id, name, email, password_hash, role FROM users WHERE id = ?", (user_id,)).fetchone()
     user = _row_to_dict(row)
@@ -117,7 +117,7 @@ def _set_role(conn, inputs):
     if user_id is None:
         user_id = inputs.get('user_id')
     role = inputs.get('role')
-    if user_id is None:
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
         return {'ok': False, 'error': 'invalid_id', 'code': 'invalid_id', 'user': None}
     if role not in ('admin', 'member'):
         return {'ok': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}

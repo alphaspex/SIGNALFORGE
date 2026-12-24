@@ -42,3 +42,27 @@ RULES = [
     {"rule": "admin_required"},
     {"rule": "no_password_hash_in_response"},
 ]
+
+# CORS: restricted to FRONTEND_ORIGIN env only (no wildcard).
+# Real bearer validation/expiry/admin checks remain in logic.py;
+# preflight/OPTIONS must not be rejected for missing auth here.
+CORS_FRONTEND_ORIGIN_ENV = "FRONTEND_ORIGIN"
+CORS_ALLOW_ANY_ORIGIN = False
+CORS_ALLOWED_HEADERS = ["Authorization", "Content-Type"]
+CORS_ALLOWED_METHODS = ["GET", "OPTIONS"]
+
+
+def cors_allowed_origin(inputs, transport):
+    """Return the FRONTEND_ORIGIN env value only; never '*'."""
+    import os
+    return os.environ.get("FRONTEND_ORIGIN", "")
+
+
+def handle_options(inputs, transport):
+    """Pass-through for OPTIONS preflight without auth rejection."""
+    return (True, "")
+
+
+def cors_preflight(inputs, transport):
+    """Pass-through for CORS preflight without auth rejection."""
+    return (True, "")

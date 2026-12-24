@@ -54,7 +54,6 @@ def _unwrap(result, *keys):
 
 
 def _extract_token(inputs):
-    # Bearer extraction identical to operations/auth auth_me: multi-source, case-insensitive, Bearer-stripped; missing/invalid/expired -> 401 in _authenticate.
     if not isinstance(inputs, dict):
         return None
     for k in ('authorization', 'Authorization', 'token', 'access_token'):

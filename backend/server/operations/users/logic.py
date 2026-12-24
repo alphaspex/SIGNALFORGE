@@ -38,25 +38,20 @@ def _token_from_headers(headers):
 def _extract_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    # 1. Top-level Authorization/authorization/token/access_token
     t = _token_from_direct(inputs)
     if t:
         return t
-    # 2. Top-level headers dict (case-insensitive)
     t = _token_from_headers(inputs.get('headers'))
     if t:
         return t
-    # 3. Nested body dict: body.Authorization/authorization/token/access_token
     body = inputs.get('body')
     if isinstance(body, dict):
         t = _token_from_direct(body)
         if t:
             return t
-        # 4. Nested body.headers (case-insensitive)
         t = _token_from_headers(body.get('headers'))
         if t:
             return t
-    # 5. Raw token keys (top-level and nested body)
     for container in (inputs, body if isinstance(body, dict) else None):
         if isinstance(container, dict):
             for key in ('raw_token', 'rawToken'):
@@ -88,7 +83,6 @@ def _is_expired(expires_at):
     exp_dt = _parse_iso(expires_at)
     if exp_dt is not None:
         return not (exp_dt > now)
-    # Fallback lexicographic comparison with ISO now
     now_iso = now.isoformat().replace('+00:00', 'Z')
     return not (expires_at.strip() > now_iso)
 
@@ -103,7 +97,6 @@ def handle(inputs, transport):
     action = transport.get('action') if isinstance(transport, dict) else None
     if not action:
         action = inputs.get('action')
-    # Only users_list supported; default to users_list when action missing for route dispatch
     if action not in (None, '', 'users_list'):
         return _err(404, 'not found')
     try:
@@ -111,7 +104,6 @@ def handle(inputs, transport):
         if not token:
             return _err(401, 'unauthorized')
         token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
-        # Authenticate session
         try:
             sess_res = transport['call_db']('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
         except Exception:
