@@ -81,6 +81,7 @@ function handleApiError(message) {
 }
 
 async function fetchTodos() {
+async function fetchTodos() {
   await tk.request('list_todos_route', { action: 'list_todos' });
 }
 
