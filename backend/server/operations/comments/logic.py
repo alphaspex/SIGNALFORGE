@@ -1,4 +1,5 @@
 import os
+import secrets
 import hmac
 import hashlib
 import base64
@@ -14,12 +15,13 @@ def _b64url_decode(s):
     return base64.urlsafe_b64decode(s + pad)
 
 
-def _get_secret():
-    for name in ('JWT_SECRET', 'AUTH_SECRET', 'SECRET_KEY', 'JWT_SIGNING_KEY', 'TOKEN_SECRET', 'AUTH_JWT_SECRET'):
-        v = os.environ.get(name)
-        if v:
-            return v
-    return None
+def _secret():
+    v = os.environ.get('TOKEN_SECRET')
+    if isinstance(v, str) and v.strip():
+        return v.strip()
+    generated = secrets.token_hex(32)
+    os.environ['TOKEN_SECRET'] = generated
+    return generated
 
 
 def _extract_token(inputs, transport):
@@ -64,9 +66,7 @@ def _verify_token(inputs, transport):
     token = _extract_token(inputs, transport)
     if not token:
         return None, 'missing token'
-    secret = _get_secret()
-    if not secret:
-        return None, 'missing token'
+    secret = _secret()
     parts = token.split('.')
     if len(parts) != 3:
         return None, 'invalid token'
@@ -78,14 +78,14 @@ def _verify_token(inputs, transport):
         return None, 'invalid token'
     if not isinstance(header, dict) or header.get('alg') not in (None, 'HS256'):
         return None, 'invalid token'
-    signing_input = (parts[0] + '.' + parts[1]).encode()
-    expected = hmac.new(secret.encode(), signing_input, hashlib.sha256).digest()
+    signing_input = parts[0] + '.' + parts[1]
+    expected = hmac.new(_secret().encode(), signing_input.encode(), hashlib.sha256).digest()
     if not hmac.compare_digest(expected, signature):
         return None, 'invalid token'
     exp = payload.get('exp') if isinstance(payload, dict) else None
     if exp is not None:
         try:
-            if int(exp) < int(time.time()):
+            if int(exp) <= int(time.time()):
                 return None, 'token expired'
         except Exception:
             return None, 'invalid token'

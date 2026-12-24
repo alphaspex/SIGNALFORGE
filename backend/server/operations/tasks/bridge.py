@@ -25,7 +25,8 @@ def _get_authorization(inputs):
 
 def _has_bearer_token(inputs):
     auth = _get_authorization(inputs)
-    if not auth or not auth.startswith("Bearer ") or not auth[7:].strip():
+    stripped = auth.strip() if isinstance(auth, str) else ""
+    if not stripped or not stripped.lower().startswith("bearer ") or not stripped[7:].strip():
         return False
     return True
 

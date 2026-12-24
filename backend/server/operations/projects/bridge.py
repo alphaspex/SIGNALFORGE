@@ -4,6 +4,7 @@ import hmac
 import hashlib
 import base64
 import time
+import secrets
 
 FEEDS = 'operations/projects'
 OUTBOUND_BRIDGES = ['db/projects', 'db/memberships', 'db/users', 'db/tasks']
@@ -11,7 +12,13 @@ PORT = int(os.environ.get('PORT', '8000') or '8000')
 _cors = os.environ.get('FRONTEND_ORIGIN') or os.environ.get('CORS_ORIGIN') or 'http://localhost:3000'
 CORS_ORIGIN = 'http://localhost:3000' if _cors == '*' else _cors
 CORS_ORIGINS = [CORS_ORIGIN]
-TOKEN_SECRET = os.environ.get('TOKEN_SECRET') or 'dev-secret-change-me'
+def _secret():
+    s = os.environ.get('TOKEN_SECRET')
+    if isinstance(s, str) and s.strip():
+        return s.strip()
+    s = secrets.token_hex(32)
+    os.environ['TOKEN_SECRET'] = s
+    return s
 
 def _headers(inputs):
     if not isinstance(inputs, dict):
@@ -48,9 +55,7 @@ def _verify_token(token):
         if len(parts) != 3:
             return None, '401: invalid token'
         header_b64, payload_b64, sig_b64 = parts
-        signing_input = (header_b64 + '.' + payload_b64).encode('utf-8')
-        secret = (os.environ.get('TOKEN_SECRET') or 'dev-secret-change-me').encode('utf-8')
-        expected = hmac.new(secret, signing_input, hashlib.sha256).digest()
+        expected = hmac.new(_secret().encode(), (header_b64 + '.' + payload_b64).encode(), hashlib.sha256).digest()
         try:
             actual = _b64url_decode(sig_b64)
         except Exception:

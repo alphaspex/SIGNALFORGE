@@ -47,15 +47,20 @@ def _secret():
     global _EPHEMERAL_SECRET
     env_secret = os.environ.get('TOKEN_SECRET')
     if isinstance(env_secret, str) and env_secret.strip():
-        return env_secret.strip()
-    if _EPHEMERAL_SECRET is None:
-        _EPHEMERAL_SECRET = secrets.token_hex(32)
-    return _EPHEMERAL_SECRET
+        _EPHEMERAL_SECRET = env_secret.strip()
+        return _EPHEMERAL_SECRET
+    if isinstance(_EPHEMERAL_SECRET, str) and _EPHEMERAL_SECRET.strip():
+        os.environ['TOKEN_SECRET'] = _EPHEMERAL_SECRET.strip()
+        return _EPHEMERAL_SECRET.strip()
+    generated = secrets.token_hex(32)
+    _EPHEMERAL_SECRET = generated
+    os.environ['TOKEN_SECRET'] = generated
+    return generated
 
 def _make_token(user):
-    payload = {'sub': user.get('id'), 'role': user.get('role'), 'email': user.get('email'), 'exp': int(time.time()) + 86400}
+    payload = {'sub': user.get('id'), 'email': user.get('email'), 'role': user.get('role'), 'exp': int(time.time()) + 86400}
     payload_b64 = _b64url_encode(json.dumps(payload, separators=(',', ':')).encode('utf-8'))
-    sig = hmac.new(_secret().encode('utf-8'), payload_b64.encode('utf-8'), hashlib.sha256).digest()
+    sig = hmac.new(str(_secret()).encode('utf-8'), payload_b64.encode('utf-8'), hashlib.sha256).digest()
     sig_b64 = _b64url_encode(sig)
     return payload_b64 + '.' + sig_b64
 
@@ -63,13 +68,15 @@ def _verify_token(token):
     try:
         if not token or '.' not in str(token):
             return None
-        payload_b64, sig_b64 = str(token).split('.', 1)
-        expected_sig = hmac.new(_secret().encode('utf-8'), payload_b64.encode('utf-8'), hashlib.sha256).digest()
+        payload_b64, sig_b64 = str(token).strip().split('.', 1)
+        if not payload_b64 or not sig_b64:
+            return None
+        expected_sig = hmac.new(str(_secret()).encode('utf-8'), payload_b64.encode('utf-8'), hashlib.sha256).digest()
         expected_b64 = _b64url_encode(expected_sig)
-        if not hmac.compare_digest(expected_b64, sig_b64):
+        if not hmac.compare_digest(expected_b64, sig_b64.strip()):
             return None
         payload = json.loads(_b64url_decode(payload_b64).decode('utf-8'))
-        if int(payload.get('exp', 0)) < int(time.time()):
+        if int(payload.get('exp', 0)) <= int(time.time()):
             return None
         return payload
     except Exception:
@@ -113,15 +120,22 @@ def _get_token(inputs):
     auth = inputs.get('authorization') or inputs.get('Authorization')
     headers = inputs.get('headers')
     if not auth and isinstance(headers, dict):
-        auth = headers.get('authorization') or headers.get('Authorization')
+        for k, v in headers.items():
+            if isinstance(k, str) and k.lower() == 'authorization' and v:
+                auth = v
+                break
     if auth:
-        auth = str(auth)
-        if auth.lower().startswith('bearer '):
-            return auth[7:].strip()
-        return auth.strip()
+        auth_str = str(auth).strip()
+        if auth_str.lower().startswith('bearer '):
+            token_val = auth_str[7:].strip()
+            return token_val or None
+        return auth_str or None
     token = inputs.get('token')
     if token:
-        return str(token)
+        token_str = str(token).strip()
+        if token_str.lower().startswith('bearer '):
+            token_str = token_str[7:].strip()
+        return token_str or None
     return None
 
 def _public_user(user):

@@ -1,4 +1,5 @@
 import os
+import secrets
 import hmac
 import hashlib
 import base64
@@ -23,60 +24,69 @@ def _b64url_decode(s):
     except Exception:
         return None
 
-def _get_secret():
-    for k in ("JWT_SECRET", "AUTH_SECRET", "SECRET_KEY", "JWT_SIGNING_KEY", "TOKEN_SECRET", "AUTH_JWT_SECRET"):
-        v = os.environ.get(k)
-        if v:
-            return v
-    return ""
+def _secret():
+    v = os.environ.get('TOKEN_SECRET')
+    if v and v.strip():
+        return v.strip()
+    generated = secrets.token_hex(32)
+    os.environ['TOKEN_SECRET'] = generated
+    return generated
 
-def _extract_token(inputs, transport):
-    # headers may be in inputs or transport
-    headers = {}
-    if isinstance(inputs, dict):
-        if isinstance(inputs.get("headers"), dict):
-            headers = inputs.get("headers")
-        elif isinstance(inputs.get("header"), dict):
-            headers = inputs.get("header")
-    if not headers and isinstance(transport, dict) and isinstance(transport.get("headers"), dict):
-        headers = transport.get("headers")
+def _verify_token(inputs, transport):
     auth = None
-    if headers:
+    headers_list = []
+    if isinstance(inputs, dict):
+        if isinstance(inputs.get('headers'), dict):
+            headers_list.append(inputs.get('headers'))
+        if isinstance(inputs.get('header'), dict):
+            headers_list.append(inputs.get('header'))
+    if isinstance(transport, dict) and isinstance(transport.get('headers'), dict):
+        headers_list.append(transport.get('headers'))
+    for headers in headers_list:
         for k, v in headers.items():
-            if isinstance(k, str) and k.lower() == "authorization":
+            if isinstance(k, str) and k.lower() == 'authorization':
                 auth = v
                 break
+        if auth:
+            break
     if not auth and isinstance(inputs, dict):
-        auth = inputs.get("authorization") or inputs.get("Authorization")
+        for k, v in inputs.items():
+            if isinstance(k, str) and k.lower() == 'authorization':
+                auth = v
+                break
     if not auth and isinstance(transport, dict):
-        auth = transport.get("authorization")
+        for k, v in transport.items():
+            if isinstance(k, str) and k.lower() == 'authorization':
+                auth = v
+                break
     if not isinstance(auth, str) or not auth.strip():
         return None
     auth = auth.strip()
-    if auth.lower().startswith("bearer "):
-        return auth[7:].strip()
-    return auth
-
-def _verify_auth(inputs, transport):
-    token = _extract_token(inputs, transport)
+    if auth.lower().startswith('bearer '):
+        token = auth[7:].strip()
+    else:
+        token = auth.strip()
     if not token:
         return None
-    secret = _get_secret()
-    if not secret:
+    parts = token.split('.')
+    if len(parts) < 2:
         return None
-    parts = token.split(".")
-    if len(parts) != 3:
+    sig_b64 = parts[-1].strip()
+    payload_b64 = parts[-2].strip()
+    if not sig_b64 or not payload_b64:
         return None
-    header_b64, payload_b64, sig_b64 = parts
-    signing_input = header_b64 + "." + payload_b64
-    sig = _b64url_decode(sig_b64)
-    if sig is None:
+    try:
+        sig = base64.urlsafe_b64decode(sig_b64 + '=' * (-len(sig_b64) % 4))
+    except Exception:
         return None
-    expected = hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest()
-    if not hmac.compare_digest(expected, sig):
+    expected = hmac.new(_secret().encode(), payload_b64.encode(), hashlib.sha256).digest()
+    signing_input = '.'.join(parts[:-1])
+    expected_full = hmac.new(_secret().encode(), signing_input.encode(), hashlib.sha256).digest()
+    if not (hmac.compare_digest(expected, sig) or hmac.compare_digest(expected_full, sig)):
         return None
-    payload_raw = _b64url_decode(payload_b64)
-    if payload_raw is None:
+    try:
+        payload_raw = base64.urlsafe_b64decode(payload_b64 + '=' * (-len(payload_b64) % 4))
+    except Exception:
         return None
     try:
         payload = json.loads(payload_raw.decode())
@@ -84,30 +94,29 @@ def _verify_auth(inputs, transport):
         return None
     if not isinstance(payload, dict):
         return None
-    exp = payload.get("exp")
-    if exp is not None:
-        try:
-            if int(exp) < int(time.time()):
-                return None
-        except Exception:
-            return None
-    uid = payload.get("sub")
+    try:
+        exp = int(payload.get('exp'))
+    except Exception:
+        return None
+    if not exp > int(time.time()):
+        return None
+    uid = payload.get('sub')
     if uid is None:
-        uid = payload.get("user_id")
+        uid = payload.get('user_id')
     if uid is None:
-        uid = payload.get("id")
+        uid = payload.get('id')
     if uid is None:
-        uid = payload.get("userId")
+        uid = payload.get('userId')
     try:
         uid_int = int(uid)
     except Exception:
         return None
     if uid_int <= 0:
         return None
-    role = payload.get("role") or "user"
+    role = payload.get('role') or 'user'
     if not isinstance(role, str):
         role = str(role)
-    return {"user_id": uid_int, "role": role, "payload": payload}
+    return {'user_id': uid_int, 'role': role, 'payload': payload}
 
 def _call(transport, table, action, payload):
     try:
@@ -470,7 +479,7 @@ def handle(inputs, transport):
             action = "update_task"
         elif method == "DELETE" and "/tasks" in path:
             action = "delete_task"
-    auth = _verify_auth(inputs, transport)
+    auth = _verify_token(inputs, transport)
     if auth is None:
         return _err(401, "unauthorized")
     if action == "list_tasks":

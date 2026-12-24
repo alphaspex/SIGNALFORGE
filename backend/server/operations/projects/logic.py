@@ -1,4 +1,5 @@
 import os
+import secrets
 import json
 import hmac
 import hashlib
@@ -7,7 +8,12 @@ import time
 
 
 def _secret():
-    return os.environ.get('TOKEN_SECRET') or os.environ.get('JWT_SECRET') or 'dev-secret-change-me'
+    v = os.environ.get('TOKEN_SECRET')
+    if isinstance(v, str) and v.strip():
+        return v.strip()
+    v = secrets.token_hex(32)
+    os.environ['TOKEN_SECRET'] = v
+    return v
 
 
 def _cors_origin():
@@ -73,67 +79,31 @@ def _verify_token(inputs):
     auth = _get_header(inputs, 'authorization')
     if not auth:
         return None, 'unauthorized'
-    token = auth.strip()
+    token = str(auth).strip()
     if token.lower().startswith('bearer '):
         token = token[7:].strip()
     if not token:
         return None, 'unauthorized'
-    secret = _secret()
     parts = token.split('.')
-    payload = None
-    verified = False
+    if len(parts) != 3:
+        return None, 'unauthorized'
+    header_b64, payload_b64, sig_b64 = parts
     try:
-        if len(parts) == 3:
-            signing_input = (parts[0] + '.' + parts[1]).encode('utf-8')
-            expected = base64.urlsafe_b64encode(hmac.new(secret.encode('utf-8'), signing_input, hashlib.sha256).digest()).decode('utf-8').rstrip('=')
-            provided = parts[2].strip().rstrip('=')
-            # also try raw digest comparison via decode
-            if hmac.compare_digest(expected, provided):
-                verified = True
-            else:
-                try:
-                    exp_raw = hmac.new(secret.encode('utf-8'), signing_input, hashlib.sha256).digest()
-                    prov_raw = _b64decode(parts[2])
-                    if hmac.compare_digest(exp_raw, prov_raw):
-                        verified = True
-                except Exception:
-                    pass
-            if not verified:
-                return None, 'unauthorized'
-            payload = json.loads(_b64decode(parts[1]).decode('utf-8'))
-        elif len(parts) == 2:
-            signing_input = parts[0].encode('utf-8')
-            expected = base64.urlsafe_b64encode(hmac.new(secret.encode('utf-8'), signing_input, hashlib.sha256).digest()).decode('utf-8').rstrip('=')
-            provided = parts[1].strip().rstrip('=')
-            if hmac.compare_digest(expected, provided):
-                verified = True
-            else:
-                try:
-                    exp_raw = hmac.new(secret.encode('utf-8'), signing_input, hashlib.sha256).digest()
-                    prov_raw = _b64decode(parts[1])
-                    if hmac.compare_digest(exp_raw, prov_raw):
-                        verified = True
-                except Exception:
-                    pass
-            if not verified:
-                return None, 'unauthorized'
-            payload = json.loads(_b64decode(parts[0]).decode('utf-8'))
-        elif len(parts) == 1:
-            # plain signed payload fallback: try decode json and verify signature in separate field not possible -> reject
+        signing_input = (header_b64 + '.' + payload_b64).encode()
+        expected = hmac.new(_secret().encode(), signing_input, hashlib.sha256).digest()
+        actual = base64.urlsafe_b64decode(sig_b64 + '=' * (-len(sig_b64) % 4))
+        if not hmac.compare_digest(expected, actual):
             return None, 'unauthorized'
-        else:
-            return None, 'unauthorized'
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64 + '=' * (-len(payload_b64) % 4)).decode('utf-8'))
     except Exception:
         return None, 'unauthorized'
     if not isinstance(payload, dict):
         return None, 'unauthorized'
-    exp = payload.get('exp')
-    if exp is not None:
-        try:
-            if int(exp) < int(time.time()):
-                return None, 'unauthorized'
-        except Exception:
+    try:
+        if int(payload.get('exp')) < int(time.time()):
             return None, 'unauthorized'
+    except Exception:
+        return None, 'unauthorized'
     return payload, None
 
 
