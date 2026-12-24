@@ -14,21 +14,22 @@ CORS_ORIGIN = FRONTEND_ORIGIN
 def _inputs_dict(inputs):
     if not isinstance(inputs, dict):
         return {}
+    containers = ('_request', 'request', 'params', 'data', 'body', 'payload')
     merged = {}
-    for key in ('_request', 'request', 'params', 'data', 'body'):
+    for key in containers:
         nested = inputs.get(key)
         if isinstance(nested, dict):
             for k, v in nested.items():
-                if k not in ('body', 'data', 'params', 'request', '_request'):
+                if k not in containers and k != 'action':
                     merged[k] = v
-            for subkey in ('_request', 'request', 'params', 'data', 'body'):
+            for subkey in containers:
                 sub = nested.get(subkey)
                 if isinstance(sub, dict):
                     for k, v in sub.items():
-                        if k not in ('body', 'data', 'params', 'request', '_request'):
+                        if k not in containers and k != 'action':
                             merged[k] = v
     for k, v in inputs.items():
-        if k not in ('body', 'data', 'params', 'request', '_request'):
+        if k not in containers and k != 'action':
             merged[k] = v
     return merged
 
@@ -97,29 +98,14 @@ def handle_cors_preflight(inputs, transport):
 
 
 def validate_register(inputs, transport):
-    name = _field(inputs, 'name')
-    email = _field(inputs, 'email')
-    password = _field(inputs, 'password')
-    if not _is_non_empty_string(name):
-        return (False, 'name is required')
-    if not _is_non_empty_string(email):
-        return (False, 'email is required')
-    if not _is_validish_email(email):
-        return (False, 'email is invalid')
-    if not _is_non_empty_string(password):
-        return (False, 'password is required')
-    if len(password) < 6:
-        return (False, 'password must be at least 6 characters')
+    # Tolerant pass-through: unwrap wrapped/container shapes if present, but never pre-logic 400/422; no role required, logic does real validation.
+    _inputs_dict(inputs)
     return (True, '')
 
 
 def validate_login(inputs, transport):
-    email = _field(inputs, 'email')
-    password = _field(inputs, 'password')
-    if not _is_non_empty_string(email):
-        return (False, 'email is required')
-    if not _is_non_empty_string(password):
-        return (False, 'password is required')
+    # Tolerant pass-through: unwrap wrapped/container shapes if present, but never pre-logic 400/422; logic does real validation.
+    _inputs_dict(inputs)
     return (True, '')
 
 
@@ -144,9 +130,6 @@ ROUTES = [
         'auth': 'public',
         'rules': [
             {'fn': 'validate_register'},
-            {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True},
-            {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'},
-            {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True, 'min_length': 6},
         ],
     },
     {
@@ -157,8 +140,6 @@ ROUTES = [
         'auth': 'public',
         'rules': [
             {'fn': 'validate_login'},
-            {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True},
-            {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True},
         ],
     },
     {
@@ -191,8 +172,8 @@ RULES = [
     {'fn': 'get_cors_origin'},
     {'fn': 'cors_headers'},
     {'fn': 'json_error'},
-    {'route_id': 'auth_register', 'rules': [{'fn': 'validate_register'}, {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True, 'min_length': 6}]},
-    {'route_id': 'auth_login', 'rules': [{'fn': 'validate_login'}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True}]},
+    {'route_id': 'auth_register', 'rules': [{'fn': 'validate_register'}]},
+    {'route_id': 'auth_login', 'rules': [{'fn': 'validate_login'}]},
     {'route_id': 'auth_me', 'rules': [{'fn': 'handle_cors_preflight'}, {'fn': 'require_auth'}, {'fn': 'validate_me'}]},
     {'cors': {'allowed_origin_env': 'FRONTEND_ORIGIN', 'wildcard_if_unset': False, 'allow_methods': CORS_ALLOW_METHODS, 'allow_headers': CORS_ALLOW_HEADERS, 'handle_options_preflight': True}},
     {'error_format': {'type': 'object', 'shape': {'error': 'string'}}},

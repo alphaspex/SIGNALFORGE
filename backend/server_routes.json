@@ -452,13 +452,14 @@
     "logic": {
       "actions": {
         "create_session": {
-          "description": "Insert session with SHA-256 token_hash only, never raw token; return created row/id",
+          "description": "Insert session with SHA-256 token_hash only (64 hex chars, reject bool/non-int user_id, never raw token/token fields), return created row/id; validation/IntegrityError returns ok:false success:false error code id/session/row/data None",
           "inputs": {
             "expires_at": "string",
             "token_hash": "string",
             "user_id": "int"
           },
           "outputs": {
+            "code": "string?",
             "data": "dict?",
             "error": "string?",
             "id": "int?",
@@ -476,7 +477,8 @@
           "outputs": {
             "count": "int",
             "deleted": "boolean",
-            "deleted_count": "int"
+            "deleted_count": "int",
+            "error": "string?"
           }
         },
         "delete_by_user": {
@@ -504,14 +506,19 @@
           }
         },
         "get_by_token_hash": {
-          "description": "Return session row by token_hash or None; caller must check expires_at > now",
+          "description": "Return session row by token_hash; found ok:true success:true found:true session/row/data, not-found ok:true success:true found:false None fields no error key, validation failure ok:false with error",
           "inputs": {
             "token_hash": "string"
           },
           "outputs": {
+            "code": "string?",
             "data": "dict?",
+            "error": "string?",
+            "found": "boolean?",
+            "ok": "boolean?",
             "row": "dict?",
-            "session": "dict?"
+            "session": "dict?",
+            "success": "boolean?"
           }
         },
         "init_table": {
@@ -534,11 +541,13 @@
         "user_id": "int?"
       },
       "outputs": {
+        "code": "string?",
         "count": "int?",
         "data": "dict?",
         "deleted": "boolean?",
         "deleted_count": "int?",
         "error": "string?",
+        "found": "boolean?",
         "id": "int?",
         "ok": "boolean?",
         "row": "dict?",
@@ -815,6 +824,14 @@
         {
           "action": "set_role",
           "fn": "validate_set_role"
+        },
+        {
+          "action": "list_users",
+          "fn": "validate_list_users"
+        },
+        {
+          "action": "count_admins",
+          "fn": "validate_count_admins"
         }
       ]
     },
@@ -952,26 +969,6 @@
           "rules": [
             {
               "fn": "validate_register"
-            },
-            {
-              "field": "name",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
-            },
-            {
-              "field": "email",
-              "format": "email",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
-            },
-            {
-              "field": "password",
-              "min_length": 6,
-              "non_empty": true,
-              "required": true,
-              "type": "string"
             }
           ]
         },
@@ -984,18 +981,6 @@
           "rules": [
             {
               "fn": "validate_login"
-            },
-            {
-              "field": "email",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
-            },
-            {
-              "field": "password",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
             }
           ]
         },
@@ -1036,26 +1021,6 @@
           "rules": [
             {
               "fn": "validate_register"
-            },
-            {
-              "field": "name",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
-            },
-            {
-              "field": "email",
-              "format": "email",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
-            },
-            {
-              "field": "password",
-              "min_length": 6,
-              "non_empty": true,
-              "required": true,
-              "type": "string"
             }
           ]
         },
@@ -1064,18 +1029,6 @@
           "rules": [
             {
               "fn": "validate_login"
-            },
-            {
-              "field": "email",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
-            },
-            {
-              "field": "password",
-              "non_empty": true,
-              "required": true,
-              "type": "string"
             }
           ]
         },
