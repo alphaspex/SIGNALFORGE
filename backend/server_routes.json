@@ -963,11 +963,6 @@
               "non_empty": true,
               "required": true,
               "type": "string"
-            },
-            {
-              "field": "role",
-              "forced": "member",
-              "ignore_client_value": true
             }
           ]
         },
@@ -1013,14 +1008,6 @@
             },
             {
               "fn": "validate_me"
-            },
-            {
-              "field": "Authorization",
-              "header": "Authorization",
-              "on_missing_status": 401,
-              "required": true,
-              "scheme": "Bearer",
-              "type": "string"
             }
           ]
         }
@@ -1063,11 +1050,6 @@
               "non_empty": true,
               "required": true,
               "type": "string"
-            },
-            {
-              "field": "role",
-              "forced": "member",
-              "ignore_client_value": true
             }
           ]
         },
@@ -1099,14 +1081,6 @@
             },
             {
               "fn": "validate_me"
-            },
-            {
-              "field": "Authorization",
-              "header": "Authorization",
-              "on_missing_status": 401,
-              "required": true,
-              "scheme": "Bearer",
-              "type": "string"
             }
           ]
         },
@@ -1155,7 +1129,10 @@
         },
         "auth_me": {
           "inputs": {
-            "Authorization": "string"
+            "Authorization": "string?",
+            "authorization": "string?",
+            "headers": "dict?",
+            "token": "string?"
           },
           "outputs": {
             "email": "string",
@@ -1195,11 +1172,13 @@
       "inputs": {
         "Authorization": "string?",
         "action": "string?",
+        "authorization": "string?",
         "body": "dict?",
-        "email": "string?",
+        "email": "string",
         "headers": "dict?",
-        "name": "string?",
-        "password": "string?"
+        "name": "string",
+        "password": "string",
+        "token": "string?"
       },
       "outputs": {
         "_response": "dict?",

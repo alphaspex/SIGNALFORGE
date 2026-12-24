@@ -150,7 +150,6 @@ ROUTES = [
             {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True},
             {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'},
             {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True, 'min_length': 6},
-            {'field': 'role', 'forced': 'member', 'ignore_client_value': True},
         ],
     },
     {
@@ -176,7 +175,6 @@ ROUTES = [
             {'fn': 'handle_cors_preflight'},
             {'fn': 'require_auth'},
             {'fn': 'validate_me'},
-            {'field': 'Authorization', 'required': True, 'type': 'string', 'header': 'Authorization', 'scheme': 'Bearer', 'on_missing_status': 401},
         ],
     },
 ]
@@ -196,9 +194,9 @@ RULES = [
     {'fn': 'get_cors_origin'},
     {'fn': 'cors_headers'},
     {'fn': 'json_error'},
-    {'route_id': 'auth_register', 'rules': [{'fn': 'validate_register'}, {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True, 'min_length': 6}, {'field': 'role', 'forced': 'member', 'ignore_client_value': True}]},
+    {'route_id': 'auth_register', 'rules': [{'fn': 'validate_register'}, {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True, 'min_length': 6}]},
     {'route_id': 'auth_login', 'rules': [{'fn': 'validate_login'}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True}]},
-    {'route_id': 'auth_me', 'rules': [{'fn': 'require_auth'}, {'fn': 'validate_me'}, {'field': 'Authorization', 'required': True, 'type': 'string', 'header': 'Authorization', 'scheme': 'Bearer', 'on_missing_status': 401}]},
+    {'route_id': 'auth_me', 'rules': [{'fn': 'require_auth'}, {'fn': 'validate_me'}]},
     {'cors': {'allowed_origin_env': 'FRONTEND_ORIGIN', 'wildcard_if_unset': False, 'allow_methods': CORS_ALLOW_METHODS, 'allow_headers': CORS_ALLOW_HEADERS, 'handle_options_preflight': True}},
     {'error_format': {'type': 'object', 'shape': {'error': 'string'}}},
 ]

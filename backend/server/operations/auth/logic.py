@@ -63,13 +63,22 @@ def _headers(inputs):
     return {}
 
 def _auth_header(inputs):
-    if isinstance(inputs, dict):
-        for k in ('Authorization', 'authorization'):
-            if inputs.get(k):
-                return inputs[k]
+    if not isinstance(inputs, dict):
+        return None
     h = _headers(inputs)
     for k, v in h.items():
-        if isinstance(k, str) and k.lower() == 'authorization':
+        if isinstance(k, str) and k.lower() == 'authorization' and v:
+            return v
+    body = inputs.get('body')
+    if isinstance(body, dict):
+        bh = body.get('headers')
+        if isinstance(bh, dict):
+            for k, v in bh.items():
+                if isinstance(k, str) and k.lower() == 'authorization' and v:
+                    return v
+    for name in ('Authorization', 'authorization', 'token'):
+        v = _field(inputs, name)
+        if v:
             return v
     return None
 
@@ -104,7 +113,10 @@ def _valid_email(email):
 def _public_user(user):
     if not isinstance(user, dict):
         return {}
-    return {'id': user.get('id'), 'name': user.get('name'), 'email': user.get('email'), 'role': user.get('role')}
+    result = {'id': user.get('id'), 'name': user.get('name'), 'email': user.get('email'), 'role': user.get('role')}
+    if 'status' in user and user.get('status') is not None:
+        result['status'] = user.get('status')
+    return result
 
 def _extract_user(result):
     if not isinstance(result, dict):
@@ -236,12 +248,20 @@ def _login(inputs, transport):
 
 def _me(inputs, transport):
     auth = _auth_header(inputs)
-    if not auth or not isinstance(auth, str):
+    if not auth or not isinstance(auth, str) or not auth.strip():
         return _error(401, 'Unauthorized')
-    parts = auth.strip().split()
-    if len(parts) != 2 or parts[0].lower() != 'bearer' or not parts[1]:
+    token = auth.strip()
+    parts = token.split()
+    if len(parts) == 2 and parts[0].lower() == 'bearer':
+        token = parts[1].strip()
+    elif len(parts) == 1:
+        token = parts[0].strip()
+    elif token.lower().startswith('bearer '):
+        token = token[7:].strip()
+    else:
         return _error(401, 'Unauthorized')
-    token = parts[1]
+    if not token:
+        return _error(401, 'Unauthorized')
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     call = transport['call_db']
     try:
