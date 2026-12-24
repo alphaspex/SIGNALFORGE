@@ -1,7 +1,6 @@
 import os
 import json
 
-
 def handle(inputs, transport):
     action = transport.get('action') or inputs.get('action')
 

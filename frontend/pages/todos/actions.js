@@ -81,7 +81,7 @@ function handleApiError(message) {
 }
 
 async function fetchTodos() {
-  await tk.request('list_todos_route', {});
+  await tk.request('list_todos_route', { action: 'list_todos' });
 }
 
 async function addTodo(title) {
