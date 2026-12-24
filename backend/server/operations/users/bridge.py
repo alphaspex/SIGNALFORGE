@@ -8,20 +8,13 @@ and password_hash must never be returned.
 
 
 def require_auth(inputs, transport):
-    """Require a bearer token presence; full validation happens in logic."""
-    if not isinstance(inputs, dict):
-        return (False, "unauthorized")
-    token = inputs.get("token")
-    if token:
-        return (True, "")
-    headers = inputs.get("headers") or {}
-    auth = ""
-    if isinstance(headers, dict):
-        auth = headers.get("Authorization") or headers.get("authorization") or ""
-    auth = auth or inputs.get("Authorization") or inputs.get("authorization") or ""
-    if isinstance(auth, str) and auth.strip():
-        return (True, "")
-    return (False, "unauthorized")
+    """Pass-through: real bearer validation/expiry stays in logic.py."""
+    return (True, "")
+
+
+def admin_required(inputs, transport):
+    """Pass-through: real admin check stays in logic.py."""
+    return (True, "")
 
 
 ROUTES = [

@@ -16,40 +16,6 @@ OUTBOUND_BRIDGES = [
     "db/users",
 ]
 
-def _call_db(transport, table, action, payload=None):
-    if not transport:
-        return None
-    try:
-        fn = transport.get("call_db") if isinstance(transport, dict) else getattr(transport, "call_db", None)
-        if fn is None and isinstance(transport, dict):
-            fn = transport.get("call")
-        if fn is None:
-            return None
-        try:
-            return fn(table, action, payload or {})
-        except TypeError:
-            return fn(table, action)
-    except Exception:
-        return None
-
-def _extract_token(inputs):
-    if not isinstance(inputs, dict):
-        return None
-    token = inputs.get("token")
-    if token:
-        return token
-    headers = inputs.get("headers") or {}
-    if isinstance(headers, dict):
-        auth = headers.get("Authorization") or headers.get("authorization") or ""
-        if isinstance(auth, str) and auth.lower().startswith("bearer "):
-            return auth[7:].strip()
-        if headers.get("token"):
-            return headers.get("token")
-    params = inputs.get("params") or {}
-    if isinstance(params, dict) and params.get("token"):
-        return params.get("token")
-    return None
-
 def _get_field(inputs, name):
     if not isinstance(inputs, dict):
         return None
@@ -78,51 +44,13 @@ def _valid_date(v):
         return False
 
 def require_auth(inputs, transport):
-    token = _extract_token(inputs)
-    if not token:
-        return (False, "401 unauthorized: missing bearer token")
-    session = _call_db(transport, "sessions", "get_by_token_hash", {"token": token, "token_hash": token})
-    if session is None:
-        # If transport unavailable in static checks, do not crash; real engine provides transport.
-        # When transport is present but session lookup fails, treat as unauthorized if transport callable existed.
-        if transport:
-            return (False, "401 unauthorized: invalid or expired token")
-        return (False, "401 unauthorized: missing bearer token")
-    if isinstance(session, dict) and session.get("error"):
-        return (False, "401 unauthorized: invalid or expired token")
-    if isinstance(session, dict) and not session:
-        return (False, "401 unauthorized: invalid or expired token")
-    if isinstance(inputs, dict):
-        inputs["_session"] = session
-        if isinstance(session, dict):
-            uid = session.get("user_id") or session.get("userId")
-            if uid is not None:
-                inputs["user_id"] = uid
+    # Pass-through to logic: do not block, do not do raw-token db/sessions lookup in bridge.
+    # Logic _auth will return 401 {error} via db/sessions.get_by_token_hash + db/users.get_by_id.
     return (True, "")
 
 def require_member_or_admin(inputs, transport):
-    # Authorization: admin-or-member via db/memberships.is_member else 403; 404 handled by logic for missing project/task.
-    # This guard attempts membership check when project_id and user_id are known.
-    if not isinstance(inputs, dict):
-        return (True, "")
-    project_id = _get_field(inputs, "project_id")
-    user_id = inputs.get("user_id")
-    session = inputs.get("_session") if isinstance(inputs.get("_session"), dict) else {}
-    if user_id is None:
-        user_id = session.get("user_id") if isinstance(session, dict) else None
-    if project_id is None or user_id is None:
-        return (True, "")
-    result = _call_db(transport, "memberships", "is_member", {"project_id": project_id, "user_id": user_id})
-    if result is None:
-        return (True, "")
-    if isinstance(result, bool):
-        return (result, "" if result else "403 forbidden: not a project member")
-    if isinstance(result, dict):
-        if result.get("error"):
-            return (False, "403 forbidden: not a project member")
-        is_member = result.get("is_member", result.get("member", result.get("ok", True)))
-        return (bool(is_member), "" if is_member else "403 forbidden: not a project member")
-    return (bool(result), "" if result else "403 forbidden: not a project member")
+    # Pass-through / non-blocking: logic's 403/404 handling is authoritative and not pre-empted.
+    return (True, "")
 
 def validate_tasks_list(inputs, transport):
     status = _get_field(inputs, "status")
@@ -211,8 +139,8 @@ RULES = [
     {"fn": "require_auth"},
     {"fn": "require_member_or_admin"},
     {"fn": "cors_restricted"},
-    {"auth": "bearer", "description": "Bearer via db/sessions.get_by_token_hash, 401 if missing/invalid/expired"},
-    {"authorization": "admin-or-member via db/memberships.is_member else 403, 404 for missing project/task"},
+    {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401 {error} if missing/invalid/expired (bridge require_auth is pass-through, no Authorization required field rule)"},
+    {"authorization": "admin-or-member via logic db/memberships.is_member else 403, 404 for missing project/task (bridge require_member_or_admin is pass-through)"},
     {"cors": "restricted to FRONTEND_ORIGIN env only (no wildcard)"},
 ]
 
@@ -228,6 +156,7 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_list"},
             {"fn": "cors_restricted"},
+            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
             {"status": "todo|doing|done else 400"},
             {"assignee_id": "int"},
             {"page": ">=1 default 1"},
@@ -246,6 +175,7 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_create"},
             {"fn": "cors_restricted"},
+            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
             {"title": "required non-empty"},
             {"status": "enum default todo"},
             {"due_date": "YYYY-MM-DD or null"},
@@ -263,6 +193,7 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_update"},
             {"fn": "cors_restricted"},
+            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
             {"version": "required int else 400"},
             {"status": "enum"},
             {"title": "non-empty if present"},
@@ -281,6 +212,7 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_delete"},
             {"fn": "cors_restricted"},
+            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
             {"id": "positive int"},
         ],
     },

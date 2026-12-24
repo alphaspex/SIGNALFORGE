@@ -121,27 +121,22 @@ def _public_user(user):
 def _extract_user(result):
     if not isinstance(result, dict):
         return None
-    if isinstance(result.get('user'), dict):
-        return result['user']
-    if isinstance(result.get('item'), dict):
-        return result['item']
-    if isinstance(result.get('row'), dict):
-        return result['row']
-    if result.get('id') is not None and result.get('email') is not None:
+    for key in ('user', 'data', 'item', 'row'):
+        if isinstance(result.get(key), dict):
+            return result[key]
+    if result.get('id') is not None:
         return result
     return None
 
 def _seed_admin(transport):
-    global _seeded
-    if _seeded:
-        return
-    email_raw = os.environ.get('ADMIN_EMAIL')
-    password = os.environ.get('ADMIN_PASSWORD')
-    if not email_raw or not password:
-        return
-    _seeded = True
     try:
+        email_raw = os.environ.get('ADMIN_EMAIL')
+        password = os.environ.get('ADMIN_PASSWORD')
+        if not email_raw or not password:
+            return
         email = email_raw.strip().lower()
+        if not email:
+            return
         call = transport['call_db']
         existing = None
         try:
@@ -149,6 +144,11 @@ def _seed_admin(transport):
         except Exception:
             existing = None
         if existing:
+            if existing.get('role') != 'admin' and existing.get('id') is not None:
+                try:
+                    call('db/users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
+                except Exception:
+                    pass
             return
         try:
             chk = call('db/users', 'exists_by_email', {'email': email})
@@ -156,7 +156,7 @@ def _seed_admin(transport):
                 return
         except Exception:
             pass
-        name = os.environ.get('ADMIN_NAME') or 'Admin'
+        name = (os.environ.get('ADMIN_NAME') or 'Admin').strip() or 'Admin'
         call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
     except Exception:
         pass
@@ -205,12 +205,25 @@ def _register(inputs, transport):
         return _error(400, 'Could not register user')
     if isinstance(result, dict) and (result.get('code') == 'duplicate_email' or (result.get('error') and 'duplicate' in str(result.get('error')).lower())):
         return _error(400, 'Email already registered')
+    if isinstance(result, dict) and result.get('ok') is False:
+        if result.get('error'):
+            return _error(400, str(result.get('error')))
+        return _error(400, 'Could not register user')
     user = _extract_user(result)
     if not user:
         if isinstance(result, dict) and result.get('error'):
             return _error(400, str(result.get('error')))
         return _error(400, 'Could not register user')
-    return _respond(201, _public_user(user))
+    merged = dict(user)
+    if merged.get('id') is None and isinstance(result, dict):
+        merged['id'] = result.get('id')
+    if not merged.get('name'):
+        merged['name'] = name
+    if not merged.get('email'):
+        merged['email'] = email
+    if not merged.get('role'):
+        merged['role'] = 'member'
+    return _respond(201, _public_user(merged))
 
 def _login(inputs, transport):
     email_raw = _field(inputs, 'email')
@@ -311,8 +324,6 @@ def handle(inputs, transport):
     if action == 'auth_me':
         return _me(inputs, transport)
     if action == 'seed_admin':
-        global _seeded
-        _seeded = False
         _seed_admin(transport)
         return _respond(200, {'ok': True})
     return _error(400, 'Unknown action')

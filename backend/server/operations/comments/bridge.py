@@ -15,14 +15,31 @@ CORS_ALLOWED_METHODS = ["GET", "POST", "OPTIONS"]
 def _extract_authorization(inputs):
     if not isinstance(inputs, dict):
         return None
-    auth = inputs.get("authorization") or inputs.get("Authorization")
+    def _ci_get(d, names):
+        if not isinstance(d, dict):
+            return None
+        lower = {str(k).lower(): v for k, v in d.items()}
+        for n in names:
+            v = lower.get(n.lower())
+            if v:
+                return v
+        return None
+    auth = _ci_get(inputs, ("authorization", "token", "access_token"))
     if auth:
         return auth
-    headers = inputs.get("headers") or {}
-    if isinstance(headers, dict):
-        for key in ("authorization", "Authorization"):
-            if headers.get(key):
-                return headers.get(key)
+    for container_key in ("headers", "header", "request_headers"):
+        auth = _ci_get(inputs.get(container_key), ("authorization", "token", "access_token"))
+        if auth:
+            return auth
+    for container_key in ("params", "query", "inputs", "request", "context"):
+        container = inputs.get(container_key)
+        if isinstance(container, dict):
+            auth = _ci_get(container, ("authorization", "token", "access_token"))
+            if auth:
+                return auth
+            auth = _ci_get(container.get("headers"), ("authorization", "token", "access_token"))
+            if auth:
+                return auth
     return None
 
 
@@ -57,12 +74,10 @@ def _is_positive_int(value):
 
 
 def require_auth(inputs, transport):
-    auth = _extract_authorization(inputs)
-    if not auth or not isinstance(auth, str) or not auth.strip():
-        return (False, "401: Bearer authorization required")
-    parts = auth.strip().split(None, 1)
-    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
-        return (False, "401: Bearer authorization required")
+    # Pass-through: do NOT block here (no 422/401 from bridge).
+    # logic.py _authenticate returns 401 {error} for missing/invalid/expired
+    # via db/sessions.get_by_token_hash + db/users.get_by_id.
+    _extract_authorization(inputs)
     return (True, "")
 
 
@@ -107,19 +122,9 @@ def validate_comments_create(inputs, transport):
 
 
 def require_task_and_membership(inputs, transport):
-    # Existence (404) and admin-or-project-member (403) are enforced by
-    # logic.py via db/tasks.get_by_id and db/memberships.is_member after
-    # authentication via db/sessions.get_by_token_hash. This guard only
-    # ensures the prerequisite identifiers/auth are present so logic can
-    # perform those checks; it does not execute SQL or call DB directly.
-    ok, err = require_auth(inputs, transport)
-    if not ok:
-        return (False, err)
-    task_id = _extract_param(inputs, "id")
-    if task_id is None:
-        task_id = _extract_param(inputs, "task_id")
-    if task_id is None or not _is_positive_int(task_id):
-        return (False, "400: :id must be a positive integer")
+    # Pass-through: logic.py enforces 401 via db/sessions.get_by_token_hash
+    # + db/users.get_by_id, then 404 via db/tasks.get_by_id, then 403 via
+    # db/memberships.is_member. Bridge validators handle 400 only.
     return (True, "")
 
 

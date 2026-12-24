@@ -1,4 +1,4 @@
-ALLOWED_CALLERS = ['operations/auth', 'operations/users', 'operations/projects', 'operations/tasks', 'operations/comments']
+ALLOWED_CALLERS = ['operations/auth', 'operations/comments', 'operations/projects', 'operations/tasks', 'operations/users']
 
 ROUTES = []
 

@@ -46,38 +46,60 @@ def _to_int(v):
     except Exception:
         return None
 
+def _strip_bearer(s):
+    s = str(s).strip()
+    if s.lower().startswith("bearer "):
+        return s[7:].strip()
+    if s.lower() == "bearer":
+        return ""
+    return s
+
+def _ci_get(d, wanted):
+    if not isinstance(d, dict):
+        return None
+    for k, v in d.items():
+        if isinstance(k, str) and k.lower() == wanted and v:
+            return v
+    return None
+
 def _get_token(inputs, transport):
-    # headers may be in inputs, transport, or nested
     sources = []
     if isinstance(inputs, dict):
         sources.append(inputs)
         for k in ("headers", "_headers", "request", "meta"):
-            if isinstance(inputs.get(k), dict):
-                sources.append(inputs[k])
+            v = _ci_get(inputs, k) if False else None
+            # direct + case-insensitive nested containers
+            for kk, vv in inputs.items():
+                if isinstance(kk, str) and kk.lower() == k and isinstance(vv, dict):
+                    sources.append(vv)
     if isinstance(transport, dict):
         sources.append(transport)
-        for k in ("headers", "request", "meta"):
-            if isinstance(transport.get(k), dict):
-                sources.append(transport[k])
+        for k in ("headers", "_headers", "request", "meta"):
+            for kk, vv in transport.items():
+                if isinstance(kk, str) and kk.lower() == k and isinstance(vv, dict):
+                    sources.append(vv)
+    # 1) Authorization case-insensitive in any source, plus nested headers dicts
+    expanded = []
     for src in sources:
-        for key in ("Authorization", "authorization"):
-            val = src.get(key)
+        expanded.append(src)
+        if isinstance(src, dict):
+            for kk, vv in src.items():
+                if isinstance(kk, str) and kk.lower() in ("headers", "_headers") and isinstance(vv, dict):
+                    expanded.append(vv)
+    for src in expanded:
+        val = _ci_get(src, "authorization")
+        if val:
+            tok = _strip_bearer(val)
+            if tok:
+                return tok
+    # 2) token/access_token/auth_token fallbacks case-insensitive (strip Bearer if present)
+    for src in expanded:
+        for key in ("token", "access_token", "auth_token"):
+            val = _ci_get(src, key)
             if val:
-                s = str(val).strip()
-                if s.lower().startswith("bearer "):
-                    return s[7:].strip()
-                return s
-        # nested headers dict inside src
-        h = src.get("headers")
-        if isinstance(h, dict):
-            for key in ("Authorization", "authorization"):
-                if h.get(key):
-                    s = str(h[key]).strip()
-                    return s[7:].strip() if s.lower().startswith("bearer ") else s
-    if isinstance(inputs, dict):
-        for k in ("token", "access_token", "auth_token"):
-            if inputs.get(k):
-                return str(inputs[k]).strip()
+                tok = _strip_bearer(val)
+                if tok:
+                    return tok
     return None
 
 def _unwrap(result, *keys):

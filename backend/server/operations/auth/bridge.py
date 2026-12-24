@@ -72,8 +72,6 @@ def cors_headers(inputs, transport):
 
 
 def handle_cors_preflight(inputs, transport):
-    # OPTIONS preflight for auth routes: allow only FRONTEND_ORIGIN (no wildcard if unset),
-    # allow Authorization/Content-Type headers. Non-OPTIONS requests pass through.
     method = None
     if isinstance(inputs, dict):
         method = inputs.get('method') or inputs.get('_method')
@@ -89,7 +87,6 @@ def handle_cors_preflight(inputs, transport):
 
 
 def validate_register(inputs, transport):
-    # role is forced to member in logic; any client-supplied role is ignored/stripped there.
     name = _field(inputs, 'name')
     email = _field(inputs, 'email')
     password = _field(inputs, 'password')
@@ -117,19 +114,10 @@ def validate_login(inputs, transport):
 
 
 def validate_me(inputs, transport):
-    return require_auth(inputs, transport)
+    return (True, '')
 
 
 def require_auth(inputs, transport):
-    auth = _field(inputs, 'Authorization')
-    if not auth and isinstance(inputs, dict):
-        headers = inputs.get('headers') if isinstance(inputs.get('headers'), dict) else {}
-        auth = headers.get('Authorization') or headers.get('authorization')
-    if not _is_non_empty_string(auth):
-        return (False, 'Authorization Bearer token required')
-    parts = auth.strip().split(None, 1)
-    if len(parts) != 2 or parts[0].lower() != 'bearer' or not parts[1].strip():
-        return (False, 'Authorization Bearer token required')
     return (True, '')
 
 
@@ -145,7 +133,6 @@ ROUTES = [
         'action': 'auth_register',
         'auth': 'public',
         'rules': [
-            {'fn': 'handle_cors_preflight'},
             {'fn': 'validate_register'},
             {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True},
             {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'},
@@ -159,7 +146,6 @@ ROUTES = [
         'action': 'auth_login',
         'auth': 'public',
         'rules': [
-            {'fn': 'handle_cors_preflight'},
             {'fn': 'validate_login'},
             {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True},
             {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True},
@@ -184,6 +170,7 @@ OUTBOUND_BRIDGES = [
     'db/users.get_by_email',
     'db/users.get_by_id',
     'db/users.exists_by_email',
+    'db/users.set_role',
     'db/sessions.create_session',
     'db/sessions.get_by_token_hash',
     'db/sessions.delete_expired',
@@ -196,7 +183,7 @@ RULES = [
     {'fn': 'json_error'},
     {'route_id': 'auth_register', 'rules': [{'fn': 'validate_register'}, {'field': 'name', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True, 'format': 'email'}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True, 'min_length': 6}]},
     {'route_id': 'auth_login', 'rules': [{'fn': 'validate_login'}, {'field': 'email', 'required': True, 'type': 'string', 'non_empty': True}, {'field': 'password', 'required': True, 'type': 'string', 'non_empty': True}]},
-    {'route_id': 'auth_me', 'rules': [{'fn': 'require_auth'}, {'fn': 'validate_me'}]},
+    {'route_id': 'auth_me', 'rules': [{'fn': 'handle_cors_preflight'}, {'fn': 'require_auth'}, {'fn': 'validate_me'}]},
     {'cors': {'allowed_origin_env': 'FRONTEND_ORIGIN', 'wildcard_if_unset': False, 'allow_methods': CORS_ALLOW_METHODS, 'allow_headers': CORS_ALLOW_HEADERS, 'handle_options_preflight': True}},
     {'error_format': {'type': 'object', 'shape': {'error': 'string'}}},
 ]

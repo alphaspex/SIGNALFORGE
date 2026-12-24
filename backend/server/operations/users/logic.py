@@ -3,28 +3,66 @@ import os
 from datetime import datetime, timezone
 
 
+def _clean_token(val):
+    if not isinstance(val, str):
+        return None
+    v = val.strip()
+    if not v:
+        return None
+    if v.lower().startswith('bearer '):
+        v = v[7:].strip()
+    return v or None
+
+
+def _token_from_direct(d):
+    if not isinstance(d, dict):
+        return None
+    for key in ('Authorization', 'authorization', 'token', 'access_token'):
+        t = _clean_token(d.get(key))
+        if t:
+            return t
+    return None
+
+
+def _token_from_headers(headers):
+    if not isinstance(headers, dict):
+        return None
+    for k, v in headers.items():
+        if isinstance(k, str) and k.lower() == 'authorization':
+            t = _clean_token(v)
+            if t:
+                return t
+    return None
+
+
 def _extract_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    # Direct fields
-    for key in ('Authorization', 'authorization', 'token', 'access_token'):
-        val = inputs.get(key)
-        if isinstance(val, str) and val.strip():
-            v = val.strip()
-            if v.lower().startswith('bearer '):
-                return v[7:].strip() or None
-            if key in ('token', 'access_token'):
-                return v
-            return v
-    # Headers dict (case-insensitive)
-    headers = inputs.get('headers')
-    if isinstance(headers, dict):
-        for k, v in headers.items():
-            if isinstance(k, str) and k.lower() == 'authorization' and isinstance(v, str) and v.strip():
-                val = v.strip()
-                if val.lower().startswith('bearer '):
-                    return val[7:].strip() or None
-                return val
+    # 1. Top-level Authorization/authorization/token/access_token
+    t = _token_from_direct(inputs)
+    if t:
+        return t
+    # 2. Top-level headers dict (case-insensitive)
+    t = _token_from_headers(inputs.get('headers'))
+    if t:
+        return t
+    # 3. Nested body dict: body.Authorization/authorization/token/access_token
+    body = inputs.get('body')
+    if isinstance(body, dict):
+        t = _token_from_direct(body)
+        if t:
+            return t
+        # 4. Nested body.headers (case-insensitive)
+        t = _token_from_headers(body.get('headers'))
+        if t:
+            return t
+    # 5. Raw token keys (top-level and nested body)
+    for container in (inputs, body if isinstance(body, dict) else None):
+        if isinstance(container, dict):
+            for key in ('raw_token', 'rawToken'):
+                t = _clean_token(container.get(key))
+                if t:
+                    return t
     return None
 
 

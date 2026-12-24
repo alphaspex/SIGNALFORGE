@@ -824,7 +824,7 @@
           }
         },
         "create_user": {
-          "description": "Insert user with pre-hashed password_hash; returns full row internally; duplicate email returns error/code duplicate_email distinct from other errors",
+          "description": "Insert user with pre-hashed password_hash; returns sanitized {id,name,email,role} as user/row/data plus top-level id; duplicate email returns error/code duplicate_email distinct from other errors",
           "inputs": {
             "email": "string",
             "name": "string",
@@ -833,8 +833,11 @@
           },
           "outputs": {
             "code": "string?",
+            "data": "dict?",
             "error": "string?",
+            "id": "int?",
             "ok": "boolean",
+            "row": "dict?",
             "user": "dict?"
           }
         },
@@ -916,6 +919,7 @@
         "data": "any?",
         "error": "string?",
         "exists": "boolean?",
+        "id": "int?",
         "ok": "boolean",
         "result": "any?",
         "row": "dict?",
@@ -938,9 +942,6 @@
           "path": "/api/auth/register",
           "route_id": "auth_register",
           "rules": [
-            {
-              "fn": "handle_cors_preflight"
-            },
             {
               "fn": "validate_register"
             },
@@ -973,9 +974,6 @@
           "path": "/api/auth/login",
           "route_id": "auth_login",
           "rules": [
-            {
-              "fn": "handle_cors_preflight"
-            },
             {
               "fn": "validate_login"
             },
@@ -1076,6 +1074,9 @@
         {
           "route_id": "auth_me",
           "rules": [
+            {
+              "fn": "handle_cors_preflight"
+            },
             {
               "fn": "require_auth"
             },
@@ -1289,10 +1290,14 @@
       "actions": {
         "comments_create": {
           "inputs": {
+            "Authorization": "string?",
+            "access_token": "string?",
             "authorization": "string?",
             "body": "string",
+            "headers": "dict?",
             "id": "int?",
-            "task_id": "int?"
+            "task_id": "int?",
+            "token": "string?"
           },
           "outputs": {
             "body": "string?",
@@ -1304,11 +1309,16 @@
         },
         "comments_list": {
           "inputs": {
+            "Authorization": "string?",
+            "access_token": "string?",
             "authorization": "string?",
+            "headers": "dict?",
             "id": "int?",
             "limit": "int?",
             "page": "int?",
-            "task_id": "int?"
+            "query": "dict?",
+            "task_id": "int?",
+            "token": "string?"
           },
           "outputs": {
             "items": "list",
@@ -1329,6 +1339,8 @@
         "db/users.get_by_id"
       ],
       "inputs": {
+        "Authorization": "string?",
+        "access_token": "string?",
         "action": "string?",
         "authorization": "string?",
         "body": "string?",
@@ -1337,7 +1349,8 @@
         "limit": "int?",
         "page": "int?",
         "query": "dict?",
-        "task_id": "int?"
+        "task_id": "int?",
+        "token": "string?"
       },
       "outputs": {
         "body": "string?",
@@ -1476,8 +1489,12 @@
       "actions": {
         "projects_add_member": {
           "inputs": {
+            "Authorization": "string?",
+            "authorization": "string?",
             "email": "string?",
+            "headers": "dict?",
             "id": "int",
+            "token": "string?",
             "user_id": "int?"
           },
           "outputs": {
@@ -1488,7 +1505,11 @@
         },
         "projects_create": {
           "inputs": {
-            "name": "string"
+            "Authorization": "string?",
+            "authorization": "string?",
+            "headers": "dict?",
+            "name": "string",
+            "token": "string?"
           },
           "outputs": {
             "created_at": "string?",
@@ -1498,7 +1519,12 @@
           }
         },
         "projects_list": {
-          "inputs": {},
+          "inputs": {
+            "Authorization": "string?",
+            "authorization": "string?",
+            "headers": "dict?",
+            "token": "string?"
+          },
           "outputs": {
             "items": "list",
             "status": "int"
@@ -1506,7 +1532,11 @@
         },
         "projects_remove_member": {
           "inputs": {
+            "Authorization": "string?",
+            "authorization": "string?",
+            "headers": "dict?",
             "id": "int",
+            "token": "string?",
             "user_id": "int"
           },
           "outputs": {
@@ -1531,7 +1561,9 @@
         "db/users.get_by_id"
       ],
       "inputs": {
+        "Authorization": "string?",
         "action": "string?",
+        "authorization": "string?",
         "body": "dict?",
         "email": "string?",
         "headers": "dict?",
@@ -1581,6 +1613,10 @@
               "fn": "cors_restricted"
             },
             {
+              "auth": "bearer",
+              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+            },
+            {
               "status": "todo|doing|done else 400"
             },
             {
@@ -1617,6 +1653,10 @@
               "fn": "cors_restricted"
             },
             {
+              "auth": "bearer",
+              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+            },
+            {
               "title": "required non-empty"
             },
             {
@@ -1648,6 +1688,10 @@
             },
             {
               "fn": "cors_restricted"
+            },
+            {
+              "auth": "bearer",
+              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
             },
             {
               "version": "required int else 400"
@@ -1686,6 +1730,10 @@
               "fn": "cors_restricted"
             },
             {
+              "auth": "bearer",
+              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+            },
+            {
               "id": "positive int"
             }
           ]
@@ -1703,10 +1751,10 @@
         },
         {
           "auth": "bearer",
-          "description": "Bearer via db/sessions.get_by_token_hash, 401 if missing/invalid/expired"
+          "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401 {error} if missing/invalid/expired (bridge require_auth is pass-through, no Authorization required field rule)"
         },
         {
-          "authorization": "admin-or-member via db/memberships.is_member else 403, 404 for missing project/task"
+          "authorization": "admin-or-member via logic db/memberships.is_member else 403, 404 for missing project/task (bridge require_member_or_admin is pass-through)"
         },
         {
           "cors": "restricted to FRONTEND_ORIGIN env only (no wildcard)"
@@ -1719,12 +1767,20 @@
       "actions": {
         "tasks_create": {
           "inputs": {
+            "Authorization": "string?",
             "assignee_id": "int?",
+            "authorization": "string?",
+            "body": "dict?",
             "description": "string?",
             "due_date": "string?",
+            "headers": "dict?",
+            "id": "int?",
+            "params": "dict?",
             "project_id": "int",
             "status": "string?",
-            "title": "string"
+            "task_id": "int?",
+            "title": "string",
+            "token": "string?"
           },
           "outputs": {
             "id": "int",
@@ -1734,7 +1790,15 @@
         },
         "tasks_delete": {
           "inputs": {
-            "id": "int"
+            "Authorization": "string?",
+            "authorization": "string?",
+            "body": "dict?",
+            "headers": "dict?",
+            "id": "int",
+            "params": "dict?",
+            "project_id": "int?",
+            "task_id": "int?",
+            "token": "string?"
           },
           "outputs": {
             "deleted": "boolean",
@@ -1743,12 +1807,23 @@
         },
         "tasks_list": {
           "inputs": {
+            "Authorization": "string?",
             "assignee_id": "int?",
+            "authorization": "string?",
+            "body": "dict?",
+            "headers": "dict?",
+            "id": "int?",
             "limit": "int?",
+            "offset": "int?",
             "page": "int?",
+            "params": "dict?",
             "project_id": "int",
+            "q": "string?",
             "search": "string?",
-            "status": "string?"
+            "status": "string?",
+            "task_id": "int?",
+            "title": "string?",
+            "token": "string?"
           },
           "outputs": {
             "items": "list",
@@ -1759,12 +1834,21 @@
         },
         "tasks_update": {
           "inputs": {
+            "Authorization": "string?",
             "assignee_id": "int?",
+            "authorization": "string?",
+            "body": "dict?",
             "description": "string?",
             "due_date": "string?",
+            "expected_version": "int?",
+            "headers": "dict?",
             "id": "int",
+            "params": "dict?",
+            "project_id": "int?",
             "status": "string?",
+            "task_id": "int?",
             "title": "string?",
+            "token": "string?",
             "version": "int"
           },
           "outputs": {
@@ -1784,8 +1868,10 @@
         "db/users"
       ],
       "inputs": {
+        "Authorization": "string?",
         "action": "string?",
         "assignee_id": "int?",
+        "authorization": "string?",
         "body": "dict?",
         "description": "string?",
         "due_date": "string?",
@@ -1863,8 +1949,10 @@
         "users_list": {
           "inputs": {
             "Authorization": "string?",
+            "access_token": "string?",
             "action": "string?",
             "authorization": "string?",
+            "body": "dict?",
             "headers": "dict?",
             "token": "string?"
           },
@@ -1882,8 +1970,10 @@
       ],
       "inputs": {
         "Authorization": "string?",
+        "access_token": "string?",
         "action": "string?",
         "authorization": "string?",
+        "body": "dict?",
         "headers": "dict?",
         "token": "string?"
       },

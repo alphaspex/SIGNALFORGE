@@ -54,9 +54,9 @@ def _unwrap(result, *keys):
 
 
 def _extract_token(inputs):
+    # Bearer extraction identical to operations/auth auth_me: multi-source, case-insensitive, Bearer-stripped; missing/invalid/expired -> 401 in _authenticate.
     if not isinstance(inputs, dict):
         return None
-    # direct fields
     for k in ('authorization', 'Authorization', 'token', 'access_token'):
         v = inputs.get(k)
         if isinstance(v, str) and v.strip():
@@ -66,7 +66,6 @@ def _extract_token(inputs):
         for k, v in headers.items():
             if str(k).lower() == 'authorization' and isinstance(v, str) and v.strip():
                 return v.strip()
-    # nested request-like
     for container_key in ('request', '_request', 'meta'):
         c = inputs.get(container_key)
         if isinstance(c, dict):
@@ -102,7 +101,6 @@ def _extract_task_id(inputs):
                         return int(v)
                     except Exception:
                         pass
-    # path string like /api/tasks/123/comments
     path = inputs.get('path') or inputs.get('url') or inputs.get('route') or ''
     if isinstance(path, str):
         parts = [p for p in path.split('/') if p]
@@ -122,7 +120,6 @@ def _extract_query(inputs):
             v = inputs.get(k)
             if isinstance(v, dict):
                 q.update(v)
-        # top-level page/limit if present
         for k in ('page', 'limit'):
             if k in inputs:
                 q[k] = inputs[k]
@@ -141,13 +138,7 @@ def _parse_int(value, default):
 def _clean_comment(item):
     if not isinstance(item, dict):
         return None
-    return {
-        'id': item.get('id'),
-        'task_id': item.get('task_id'),
-        'user_id': item.get('user_id'),
-        'body': item.get('body'),
-        'created_at': item.get('created_at'),
-    }
+    return {'id': item.get('id'), 'task_id': item.get('task_id'), 'user_id': item.get('user_id'), 'body': item.get('body'), 'created_at': item.get('created_at')}
 
 
 def _authenticate(inputs, transport):
@@ -166,7 +157,6 @@ def _authenticate(inputs, transport):
     exp_dt = _parse_dt(expires_at)
     now = _now()
     if exp_dt is None:
-        # If unparseable, compare string-wise as fallback; treat missing as expired
         if expires_at is None or str(expires_at) <= now.isoformat():
             return None, None, _err(401, 'unauthorized')
     else:
@@ -182,7 +172,6 @@ def _authenticate(inputs, transport):
     user = _unwrap(user_result, 'user', 'item', 'row')
     if not user or not isinstance(user, dict):
         return None, None, _err(401, 'unauthorized')
-    # Prefer user.id from row, fallback session user_id
     uid = user.get('id', user_id)
     try:
         uid = int(uid)
@@ -308,7 +297,6 @@ def _comments_create(inputs, transport):
             new_id = item.get('id')
     elif isinstance(result, int):
         new_id = result
-    # Fetch full row if needed to populate created_at / fields
     if not isinstance(item, dict) or item.get('created_at') is None:
         fetch_id = new_id
         if isinstance(item, dict) and item.get('id') is not None:
@@ -323,7 +311,6 @@ def _comments_create(inputs, transport):
                 pass
     if isinstance(item, dict):
         cleaned = _clean_comment(item)
-        # Fill defaults if db omitted some fields
         if cleaned.get('task_id') is None:
             cleaned['task_id'] = task_id
         if cleaned.get('user_id') is None:
@@ -333,7 +320,6 @@ def _comments_create(inputs, transport):
         if cleaned.get('id') is None and new_id is not None:
             cleaned['id'] = new_id
         return _ok(201, cleaned)
-    # Fallback construct from id
     cleaned = {'id': new_id, 'task_id': task_id, 'user_id': user.get('id'), 'body': stripped, 'created_at': None}
     return _ok(201, cleaned)
 
@@ -344,18 +330,15 @@ def handle(inputs, transport):
     if not isinstance(transport, dict):
         transport = {}
     action = transport.get('action') or inputs.get('action')
-    # Normalize action aliases
     if action in ('comments_list', 'list', 'list_comments', 'GET'):
         return _comments_list(inputs, transport)
     if action in ('comments_create', 'create', 'create_comment', 'POST'):
         return _comments_create(inputs, transport)
-    # Infer from method if action missing
     method = str(inputs.get('method') or transport.get('method') or '').upper()
     if method == 'GET':
         return _comments_list(inputs, transport)
     if method == 'POST':
         return _comments_create(inputs, transport)
     if action is None:
-        # Default to list for bare calls? Return 400 for unknown
         return _err(400, 'unknown action')
     return _err(400, 'unknown action')

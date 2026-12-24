@@ -66,9 +66,9 @@ def _create_user(conn, inputs):
         if 'CHECK' in message:
             return {'ok': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
         return {'ok': False, 'error': 'integrity_error', 'code': 'integrity_error', 'user': None}
-    row = conn.execute("SELECT id, name, email, password_hash, role FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = conn.execute("SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)).fetchone()
     user = _row_to_dict(row)
-    return {'ok': True, 'user': user, 'row': user, 'data': user}
+    return {'ok': True, 'id': int(user_id), 'user': user, 'row': user, 'data': user}
 
 
 def _get_by_id(conn, inputs):

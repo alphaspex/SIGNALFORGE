@@ -38,31 +38,48 @@ def _body(inputs):
 def _extract_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    candidates = []
+    def _ci_get(d, wanted):
+        if not isinstance(d, dict):
+            return None
+        wl = wanted.lower()
+        for k, v in d.items():
+            if isinstance(k, str) and k.lower() == wl and v:
+                return v
+        return None
+    def _clean(v):
+        if isinstance(v, str) and v.strip():
+            s = v.strip()
+            if s.lower().startswith('bearer '):
+                return s[7:].strip() or None
+            return s
+        return None
+    # headers (case-insensitive) at top level
     headers = inputs.get('headers') if isinstance(inputs.get('headers'), dict) else {}
     for src in (headers, inputs):
-        if isinstance(src, dict):
-            for k in ('authorization', 'Authorization', 'AUTHORIZATION'):
-                if src.get(k):
-                    candidates.append(src.get(k))
-    # also nested headers inside body-like containers
-    for k in ('body', 'data'):
+        v = _ci_get(src, 'authorization')
+        c = _clean(v)
+        if c:
+            return c
+    # nested body/data/payload headers and direct fields
+    for k in ('body', 'data', 'payload', 'params', 'query'):
         sub = inputs.get(k)
-        if isinstance(sub, dict) and isinstance(sub.get('headers'), dict):
-            for hk in ('authorization', 'Authorization'):
-                if sub['headers'].get(hk):
-                    candidates.append(sub['headers'].get(hk))
-    for c in candidates:
-        if isinstance(c, str) and c.strip():
-            s = c.strip()
-            if s.lower().startswith('bearer '):
-                return s[7:].strip()
-            return s
-    # fallback direct token fields
-    for k in ('token', 'access_token'):
-        v = inputs.get(k)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
+        if isinstance(sub, dict):
+            if isinstance(sub.get('headers'), dict):
+                c = _clean(_ci_get(sub['headers'], 'authorization'))
+                if c:
+                    return c
+            c = _clean(_ci_get(sub, 'authorization'))
+            if c:
+                return c
+            for tk in ('token', 'access_token'):
+                c = _clean(sub.get(tk))
+                if c:
+                    return c
+    # raw token/access_token top-level (case-insensitive keys)
+    for tk in ('token', 'access_token', 'Authorization', 'authorization'):
+        c = _clean(_ci_get(inputs, tk))
+        if c:
+            return c
     return None
 
 
