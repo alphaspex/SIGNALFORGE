@@ -1,4 +1,4 @@
-/* Testament: pages/home/bridge.js — Todo App home page bridge. Verified surgical edit: wires actions.js signals health/list_todos/create_todo/update_todo/delete_todo to verified operations/todos routes (route_ids verbatim from server_graph.json): GET /health (health), GET /api/todos (list_todos), POST /api/todos (create_todo), PATCH /api/todos/:id (update_todo), DELETE /api/todos/:id (delete_todo). Registers every endpoint via tk.registerEndpoint, every route via tk.registerRoute, and validators via tk.registerValidator when tk bus is available. Uses pre-existing window.tkBridge.request if present (preserving unrelated shared methods), otherwise same-origin fetch with base from tk.getApiBaseUrl()/window.TK_API_BASE_URL/window.__API_BASE_URL__/window.__TITANKRON_API_BASE__ (default ''), trailing slash trimmed, never hardcodes localhost. Normalizes list/create/update/delete responses, validates title (trimmed, 1-100 chars), done (boolean) and id, and throws Errors preserving HTTP status with server error message. Never touches pages/shared/*, never defines custom elements, never accesses .shadowRoot. */
+/* Testament: pages/home/bridge.js — Todo App home page bridge (light-DOM h1, no shadow). String-route_id fix: TodoBridge/tkBridge named methods list_todos()/create_todo()/update_todo()/delete_todo()/health() MUST call internal request with a PLAIN STRING LITERAL first argument — request('list_todos',{params:{},body:null}), request('health',{params:{},body:null}), request('create_todo',{params:{},body:{title}}), request('update_todo',{params:{id},body:{done}}), request('delete_todo',{params:{id},body:null}) — never an endpoint/ROUTES/object (fixes 'Unknown route_id: [object Object]'). Internal request(routeId,opts) maps string route_id via verbatim endpoint table to method/path (encodeURIComponent id), delegates to preExistingRequest/tk.request with string literal first arg, falls back to fetch on Unknown-route_id/[object Object] errors. api.request(routeId,opts) accepts only string route_id, never coerces objects. Endpoints verbatim from server_graph operations/todos: GET /health (health), GET /api/todos (list_todos), POST /api/todos (create_todo {title:string}), PATCH /api/todos/:id (update_todo {done:boolean,id}), DELETE /api/todos/:id (delete_todo {id}); id accepts string/int. Registers tk.registerEndpoint/registerRoute/registerValidator. API base via tk.getApiBaseUrl()/TK_API_BASE_URL/__API_BASE_URL__/__TITANKRON_API_BASE__/localStorage default '' trimmed, no hardcoded localhost. Fetch fallback JSON headers, !ok throws status+message, normalization array/todos/data/rows + todo unwrap. Preserves window.TodoBridge/window.tkBridge merging without overwriting fixed shared request with object-keyed one. Never touches pages/shared/*, never defines sh-* elements, never accesses .shadowRoot, never redefines --sh-* tokens. */
 (function () {
   'use strict';
 
@@ -22,6 +22,7 @@
     try {
       if (typeof window !== 'undefined') {
         var b = window.TK_API_BASE_URL || window.__API_BASE_URL__ || window.__TITANKRON_API_BASE__ || '';
+        if (!b) { try { b = window.localStorage ? (window.localStorage.getItem('tk_api_base_url') || window.localStorage.getItem('TK_API_BASE_URL') || '') : ''; } catch (e2) { b = ''; } }
         return typeof b === 'string' ? b.replace(/\/$/, '') : '';
       }
     } catch (e) { /* ignore */ }
@@ -80,28 +81,49 @@
     return data;
   }
 
-  async function request(routeId, method, path, body) {
+  var ENDPOINT_TABLE = {
+    health: { method: 'GET', path: '/health' },
+    list_todos: { method: 'GET', path: '/api/todos' },
+    create_todo: { method: 'POST', path: '/api/todos' },
+    update_todo: { method: 'PATCH', path: '/api/todos/:id' },
+    delete_todo: { method: 'DELETE', path: '/api/todos/:id' }
+  };
+
+  async function request(routeId, opts) {
+    if (typeof routeId !== 'string' || !routeId) throw makeError('route_id must be a plain string literal.', 400, null);
+    var o = opts || {};
+    var params = o.params || {};
+    var body = o.body !== undefined ? o.body : null;
+    var ep = ENDPOINT_TABLE[routeId];
+    if (!ep) throw makeError('Unknown route_id: ' + routeId, 400, null);
+    var path = ep.path;
+    if (path.indexOf(':id') !== -1) {
+      if (params.id === undefined || params.id === null || params.id === '') throw makeError('Todo id is required.', 400, null);
+      path = path.replace(':id', encodeURIComponent(String(params.id)));
+    }
     if (preExistingRequest) {
-      var result;
       try {
-        result = await preExistingRequest({ route_id: routeId, method: method, path: path, body: body || null });
+        var result = await preExistingRequest(routeId, { params: params, body: body });
+        return unwrap(result);
       } catch (e) {
-        if (e && (e.status !== undefined || e.status !== null)) throw e;
+        if (e && e.status !== undefined && e.status !== null) throw e;
+        var msg = e && e.message ? String(e.message) : '';
+        if (msg.indexOf('Unknown route_id') === -1 && msg.indexOf('[object Object]') === -1) throw e;
+      }
+    } else {
+      var t = getTk();
+      if (t && typeof t.request === 'function') {
         try {
-          result = await preExistingRequest(method, path, body || null);
+          var r2 = await t.request(routeId, { params: params, body: body });
+          return unwrap(r2);
         } catch (e2) {
-          if (e2 && (e2.status !== undefined || e2.status !== null)) throw e2;
-          throw e;
+          if (e2 && e2.status !== undefined && e2.status !== null) throw e2;
+          var msg2 = e2 && e2.message ? String(e2.message) : '';
+          if (msg2.indexOf('Unknown route_id') === -1 && msg2.indexOf('[object Object]') === -1) throw e2;
         }
       }
-      return unwrap(result);
     }
-    var t = getTk();
-    if (t && typeof t.request === 'function') {
-      var r2 = await t.request({ route_id: routeId, method: method, path: path, body: body || null });
-      return unwrap(r2);
-    }
-    return fetchRequest(routeId, method, path, body);
+    return fetchRequest(routeId, ep.method, path, body);
   }
 
   function normalizeId(id) {
@@ -122,12 +144,12 @@
   }
 
   async function health() {
-    var data = await request('health', 'GET', '/health', null);
+    var data = await request('health', { params: {}, body: null });
     return data;
   }
 
   async function list_todos() {
-    var data = await request('list_todos', 'GET', '/api/todos', null);
+    var data = await request('list_todos', { params: {}, body: null });
     if (Array.isArray(data)) return data;
     if (data && Array.isArray(data.todos)) return data.todos;
     if (data && Array.isArray(data.data)) return data.data;
@@ -136,34 +158,38 @@
     return [];
   }
 
-  async function create_todo(body) {
+  async function create_todo(titleOrObj) {
     var titleRaw = '';
-    if (typeof body === 'string') titleRaw = body;
-    else if (body && typeof body.title === 'string') titleRaw = body.title;
+    if (typeof titleOrObj === 'string') titleRaw = titleOrObj;
+    else if (titleOrObj && typeof titleOrObj.title === 'string') titleRaw = titleOrObj.title;
     var title = titleRaw.trim();
     if (!title) throw makeError('Title is required.', 400, null);
     if (title.length > 100) throw makeError('Title must be 100 characters or fewer.', 400, null);
-    var data = await request('create_todo', 'POST', '/api/todos', { title: title });
+    var data = await request('create_todo', { params: {}, body: { title: title } });
     if (data && typeof data === 'object' && 'todo' in data && data.todo) return data.todo;
     return data;
   }
 
-  async function update_todo(id, body) {
-    var ex = extractIdAndBody(id, body);
-    var nid = normalizeId(ex.id);
-    var b = ex.body || {};
-    if (typeof b.done !== 'boolean') throw makeError('done must be a boolean.', 400, null);
-    var path = '/api/todos/' + encodeURIComponent(String(nid));
-    var data = await request('update_todo', 'PATCH', path, { done: b.done });
+  async function update_todo(idOrObj, done) {
+    var id = idOrObj;
+    var doneVal = done;
+    if (idOrObj && typeof idOrObj === 'object' && !Array.isArray(idOrObj)) {
+      id = idOrObj.id;
+      if (doneVal === undefined && typeof idOrObj.done === 'boolean') doneVal = idOrObj.done;
+    }
+    if (doneVal && typeof doneVal === 'object' && !Array.isArray(doneVal)) doneVal = doneVal.done;
+    var nid = normalizeId(id);
+    if (typeof doneVal !== 'boolean') throw makeError('done must be a boolean.', 400, null);
+    var data = await request('update_todo', { params: { id: nid }, body: { done: doneVal } });
     if (data && typeof data === 'object' && 'todo' in data && data.todo) return data.todo;
     return data;
   }
 
-  async function delete_todo(id, body) {
-    var ex = extractIdAndBody(id, body);
-    var nid = normalizeId(ex.id);
-    var path = '/api/todos/' + encodeURIComponent(String(nid));
-    var data = await request('delete_todo', 'DELETE', path, null);
+  async function delete_todo(idOrObj) {
+    var id = idOrObj;
+    if (idOrObj && typeof idOrObj === 'object' && !Array.isArray(idOrObj)) id = idOrObj.id;
+    var nid = normalizeId(id);
+    var data = await request('delete_todo', { params: { id: nid }, body: null });
     return data;
   }
 
@@ -188,9 +214,9 @@
     deleteTodo: delete_todo,
     removeTodo: delete_todo,
     delete: delete_todo,
-    request: function (a, b, c) {
-      if (a && typeof a === 'object') return request(a.route_id || '', a.method || 'GET', a.path || a.url || '/', a.body || null);
-      return request('', String(a || 'GET'), String(b || '/'), c || null);
+    request: function (routeId, opts) {
+      if (typeof routeId !== 'string' || !routeId) throw makeError('route_id must be a plain string literal.', 400, null);
+      return request(routeId, opts || { params: {}, body: null });
     },
     getApiBaseUrl: getApiBaseUrl
   };

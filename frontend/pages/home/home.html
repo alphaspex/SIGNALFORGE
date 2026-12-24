@@ -1,9 +1,10 @@
-<!-- Testament: Todo App home page. Surgical edit restoring intended <sh-*> usage now declared in design_system.json: sh-header, sh-spinner, sh-error-state, sh-empty-state, sh-toast are used alongside native fallback text/controls for robustness. Native submit button #add-todo-btn retained (no sh-button). Semantic main/card form, status regions, todo list, toast and live region. Element IDs exposed for actions.js/bridge.js: app-main, todo-form, todo-title-input, todo-title-hint, todo-title-error, todo-title-count, add-todo-btn, todos-loading, todos-error, todos-empty, todo-list, app-toast, todos-live, health-status. No --sh-* redefinitions, no on*= handlers, no script tags. -->
+<!-- Testament: Todo App home page. Surgical edit restoring intended <sh-*> usage now declared in design_system.json: sh-header, sh-spinner, sh-error-state, sh-empty-state, sh-toast are used alongside native fallback text/controls for robustness. Native submit button #add-todo-btn retained (no sh-button). Semantic main/card form, status regions, todo list, toast and live region. Element IDs exposed for actions.js/bridge.js: app-main, todo-form, todo-title-input, todo-title-hint, todo-title-error, todo-title-count, add-todo-btn, todos-loading, todos-error, todos-empty, todo-list, app-toast, todos-live, health-status. No --sh-* redefinitions, no on*= handlers, no script tags. Fix: added visible native light-DOM <h1>Todo App</h1> as direct child of .page-shell alongside (sibling of) sh-header so heading text is in light DOM, not only sh-header title attribute/shadow DOM, with minimal h1 CSS using existing --sh-* tokens with fallbacks only. Fix: string-route_id fix noted — route_id handling remains string-based in bridge/actions (no numeric coercion in this page); this HTML preserves string IDs verbatim. -->
 <link rel="stylesheet" href="../shared/theme.css">
 <style>
   *{box-sizing:border-box}
   body{margin:0}
   .page-shell{max-width:var(--sh-max-width,640px);margin:0 auto;padding:var(--sh-space-xl,32px) var(--sh-space-md,16px) var(--sh-space-xl,32px);color:var(--sh-color-text,#0f172a);font-family:var(--sh-font-family,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif);font-size:var(--sh-font-size-base,16px);line-height:var(--sh-line-height,1.5)}
+  .page-shell h1{margin:0 0 var(--sh-space-sm,8px);font-size:var(--sh-font-size-xl,28px);line-height:1.2;color:var(--sh-color-text,#0f172a)}
   .card{background:var(--sh-color-surface,#ffffff);border:1px solid var(--sh-color-border,#e2e8f0);border-radius:var(--sh-radius-lg,14px);padding:var(--sh-space-lg,24px);box-shadow:var(--sh-shadow-md,0 4px 16px rgba(15,23,42,.08))}
   .todo-form{display:flex;flex-direction:column;gap:var(--sh-space-sm,8px)}
   .form-row{display:flex;gap:var(--sh-space-sm,8px);flex-wrap:wrap;align-items:flex-end}
@@ -43,6 +44,7 @@
 </style>
 <div class="page-shell">
   <sh-header title="Todo App" subtitle="Stay organized, one task at a time"></sh-header>
+  <h1>Todo App</h1>
   <main id="app-main">
     <section class="card" aria-label="Todos">
       <form id="todo-form" class="todo-form" novalidate>

@@ -1,4 +1,5 @@
 import os
+import re
 
 
 def _response(status, body):
@@ -6,9 +7,6 @@ def _response(status, body):
     if isinstance(body, dict):
         for k, v in body.items():
             result[k] = v
-    elif isinstance(body, list):
-        result["todos"] = body
-        result["data"] = body
     return result
 
 
@@ -17,7 +15,6 @@ def _error(status, message):
 
 
 def _source(inputs):
-    # Merge possible containers: body/payload/data/params/path_params
     merged = {}
     if isinstance(inputs, dict):
         for key in ("payload", "body", "data", "params", "path_params"):
@@ -25,7 +22,6 @@ def _source(inputs):
             if isinstance(val, dict):
                 merged.update(val)
         merged.update(inputs)
-        # body may be JSON string
         body = inputs.get("body")
         if isinstance(body, str):
             try:
@@ -45,26 +41,33 @@ def _parse_id(value):
         if not value.is_integer():
             return None
         value = int(value)
-    try:
-        id_int = int(value.strip() if isinstance(value, str) else value)
-    except (TypeError, ValueError):
-        return None
-    if id_int <= 0:
-        return None
-    return id_int
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if isinstance(value, str):
+        s = value.strip()
+        if not re.match(r"^-?\d+$", s):
+            return None
+        try:
+            id_int = int(s)
+        except (TypeError, ValueError):
+            return None
+        return id_int if id_int > 0 else None
+    return None
 
 
 def _normalize_todo(todo):
     if not isinstance(todo, dict):
-        return todo
-    out = dict(todo)
-    if "id" in out:
+        return {}
+    out = {}
+    if "id" in todo:
         try:
-            out["id"] = int(out["id"])
+            out["id"] = int(todo["id"])
         except Exception:
-            pass
-    if "done" in out:
-        d = out["done"]
+            out["id"] = todo["id"]
+    if "title" in todo:
+        out["title"] = todo["title"] if isinstance(todo["title"], str) else str(todo["title"])
+    if "done" in todo:
+        d = todo["done"]
         if isinstance(d, bool):
             out["done"] = d
         elif isinstance(d, int):
@@ -73,10 +76,8 @@ def _normalize_todo(todo):
             out["done"] = d.strip().lower() in ("true", "1", "yes")
         else:
             out["done"] = bool(d)
-    if "title" in out and isinstance(out["title"], str):
-        out["title"] = out["title"]
-    if "created_at" in out and out["created_at"] is not None:
-        out["created_at"] = str(out["created_at"])
+    if "created_at" in todo:
+        out["created_at"] = "" if todo["created_at"] is None else str(todo["created_at"])
     return out
 
 
@@ -87,7 +88,6 @@ def _call_db(transport, action, payload):
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
         inputs = {}
-    # PORT read only if needed, never hardcoded (via os.environ)
     _port = os.environ.get("PORT")
     action = None
     if isinstance(transport, dict):
@@ -101,12 +101,9 @@ def handle(inputs, transport):
     if isinstance(action, str):
         action = action.strip()
     src = _source(inputs)
-    # Also check path_params id precedence for path id
-    # Dispatch
     try:
         if action == "health":
             return _response(200, {"status": "ok"})
-
         if action == "list_todos":
             try:
                 result = _call_db(transport, "list_todos", {})
@@ -116,18 +113,16 @@ def handle(inputs, transport):
                 return _error(500, result.get("error"))
             todos = []
             if isinstance(result, dict):
-                todos = result.get("todos") or result.get("rows") or result.get("data") or []
+                todos = result.get("todos") or []
             elif isinstance(result, list):
                 todos = result
             if not isinstance(todos, list):
                 todos = []
             normalized = [_normalize_todo(t) for t in todos]
-            return _response(200, normalized)
-
+            return _response(200, {"todos": normalized})
         if action == "create_todo":
             if src.get("_invalid_json"):
                 return _error(400, "invalid JSON")
-            # title required from src (body/payload/direct)
             title_raw = src.get("title")
             if not isinstance(title_raw, str):
                 return _error(400, "title is required")
@@ -145,29 +140,28 @@ def handle(inputs, transport):
                 if isinstance(result.get("todo"), dict):
                     todo = _normalize_todo(result["todo"])
                     if "id" not in todo and result.get("id") is not None:
-                        todo["id"] = result["id"]
+                        try:
+                            todo["id"] = int(result["id"])
+                        except Exception:
+                            todo["id"] = result["id"]
                 elif result.get("id") is not None:
-                    todo = _normalize_todo({"id": result["id"], "title": title, "done": False, "created_at": result.get("created_at", "")})
-                    # preserve any extra fields from result
-                    for k, v in result.items():
-                        if k not in ("todo", "id") and k not in todo:
-                            todo[k] = v
+                    todo = _normalize_todo({"id": result["id"], "title": result.get("title", title), "done": result.get("done", False), "created_at": result.get("created_at", "")})
                 else:
                     todo = _normalize_todo(result)
-            if todo is None:
+            if not todo:
                 return _error(500, "internal error")
-            # Ensure defaults if DB omitted
             if "title" not in todo:
                 todo["title"] = title
             if "done" not in todo:
                 todo["done"] = False
             if "created_at" not in todo:
                 todo["created_at"] = ""
-            return _response(201, todo)
-
+            if "id" not in todo:
+                return _error(500, "internal error")
+            flat = {"id": todo["id"], "title": todo["title"], "done": todo["done"], "created_at": todo["created_at"]}
+            return _response(201, flat)
         if action == "update_todo":
             raw_id = src.get("id")
-            # path_params may hold id as string; src already merged but direct inputs id takes precedence - check path_params explicitly if id missing/invalid?
             if isinstance(inputs.get("path_params"), dict) and "id" in inputs["path_params"]:
                 raw_id = inputs["path_params"]["id"]
             todo_id = _parse_id(raw_id)
@@ -178,7 +172,6 @@ def handle(inputs, transport):
             done_val = src.get("done")
             if type(done_val) is not bool:
                 return _error(400, "done must be a boolean")
-            # Existence check via get_todo (best effort, also rely on update found)
             try:
                 get_result = _call_db(transport, "get_todo", {"id": todo_id})
             except Exception as e:
@@ -203,14 +196,17 @@ def handle(inputs, transport):
                 todo["done"] = done_val
                 todo["id"] = todo_id
             else:
-                todo = {"id": todo_id, "done": done_val}
-                if isinstance(result, dict):
-                    for k, v in result.items():
-                        if k not in ("found", "todo"):
-                            todo[k] = v
-                todo = _normalize_todo(todo)
-            return _response(200, todo)
-
+                todo = _normalize_todo({"id": todo_id, "done": done_val, "title": (result.get("title") if isinstance(result, dict) else ""), "created_at": (result.get("created_at") if isinstance(result, dict) else "")})
+            if "id" not in todo:
+                todo["id"] = todo_id
+            if "done" not in todo:
+                todo["done"] = done_val
+            if "title" not in todo:
+                todo["title"] = ""
+            if "created_at" not in todo:
+                todo["created_at"] = ""
+            flat = {"id": todo["id"], "title": todo["title"], "done": todo["done"], "created_at": todo["created_at"]}
+            return _response(200, flat)
         if action == "delete_todo":
             raw_id = src.get("id")
             if isinstance(inputs.get("path_params"), dict) and "id" in inputs["path_params"]:
@@ -225,13 +221,9 @@ def handle(inputs, transport):
             if isinstance(result, dict) and result.get("error"):
                 return _error(500, result.get("error"))
             if isinstance(result, dict):
-                found = result.get("found")
-                deleted = result.get("deleted")
-                if found is False or deleted is False:
+                if result.get("found") is False or result.get("deleted") is False:
                     return _error(404, "todo not found")
-            return _response(200, {"ok": True, "id": todo_id})
-
-        # Unknown / missing action
+            return _response(200, {"id": todo_id, "ok": True})
         if not action:
             return _error(400, "action is required")
         return _error(400, "unknown action")

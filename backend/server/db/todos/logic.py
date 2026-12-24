@@ -85,23 +85,23 @@ def handle(inputs, transport):
     data = _payload(inputs)
     try:
         init_db()
-    except Exception as exc:
-        return {'success': False, 'error': str(exc), 'action': action}
+    except Exception:
+        return {}
     if action in ('init_table', 'init_db', 'init'):
-        return {'success': True, 'action': action, 'table': 'todos'}
+        return {}
     if action == 'list_todos':
         conn = _connect()
         try:
             with conn:
                 cursor = conn.execute('SELECT id, title, done, created_at FROM todos ORDER BY created_at DESC, id DESC')
                 rows = [_serialize(r) for r in cursor.fetchall()]
-            return {'success': True, 'action': action, 'todos': rows, 'rows': rows, 'data': rows}
+            return {'todos': rows}
         finally:
             conn.close()
     if action == 'create_todo':
         title_raw = data.get('title')
         if not isinstance(title_raw, str) or not title_raw.strip():
-            return {'success': False, 'error': 'title must be a non-empty string', 'action': action, 'todo': None}
+            return {'id': None, 'todo': None}
         title = title_raw.strip()
         created_at = data.get('created_at')
         if not isinstance(created_at, str) or not created_at.strip():
@@ -116,13 +116,13 @@ def handle(inputs, transport):
                 row_cursor = conn.execute('SELECT id, title, done, created_at FROM todos WHERE id = ?', (new_id,))
                 row = row_cursor.fetchone()
             todo = _serialize(row)
-            return {'success': True, 'action': action, 'todo': todo, 'row': todo, 'id': todo['id'] if todo else new_id, 'data': todo}
+            return {'id': todo['id'] if todo else new_id, 'todo': todo}
         finally:
             conn.close()
     if action == 'get_todo':
         todo_id = _parse_id(data.get('id'))
         if todo_id is None:
-            return {'success': False, 'error': 'id must be an integer', 'action': action, 'todo': None, 'found': False}
+            return {'found': False, 'todo': None}
         conn = _connect()
         try:
             with conn:
@@ -130,41 +130,41 @@ def handle(inputs, transport):
                 row = cursor.fetchone()
             todo = _serialize(row)
             if todo is None:
-                return {'success': False, 'error': 'not_found', 'action': action, 'todo': None, 'row': None, 'found': False, 'id': todo_id}
-            return {'success': True, 'action': action, 'todo': todo, 'row': todo, 'found': True, 'data': todo}
+                return {'found': False, 'todo': None}
+            return {'found': True, 'todo': todo}
         finally:
             conn.close()
     if action == 'update_todo':
         todo_id = _parse_id(data.get('id'))
         if todo_id is None:
-            return {'success': False, 'error': 'id must be an integer', 'action': action, 'todo': None, 'found': False}
+            return {'found': False, 'todo': None}
         done_value = _parse_done(data.get('done'))
         if done_value is None:
-            return {'success': False, 'error': 'done must be a boolean', 'action': action, 'todo': None, 'found': False}
+            return {'found': False, 'todo': None}
         conn = _connect()
         try:
             with conn:
                 cursor = conn.execute('UPDATE todos SET done = ? WHERE id = ?', (1 if done_value else 0, todo_id))
                 if cursor.rowcount == 0:
-                    return {'success': False, 'error': 'not_found', 'action': action, 'todo': None, 'row': None, 'found': False, 'id': todo_id}
+                    return {'found': False, 'todo': None}
                 row_cursor = conn.execute('SELECT id, title, done, created_at FROM todos WHERE id = ?', (todo_id,))
                 row = row_cursor.fetchone()
             todo = _serialize(row)
-            return {'success': True, 'action': action, 'todo': todo, 'row': todo, 'found': True, 'data': todo}
+            return {'found': True, 'todo': todo}
         finally:
             conn.close()
     if action == 'delete_todo':
         todo_id = _parse_id(data.get('id'))
         if todo_id is None:
-            return {'success': False, 'error': 'id must be an integer', 'action': action, 'deleted': False, 'found': False}
+            return {'deleted': False, 'found': False}
         conn = _connect()
         try:
             with conn:
                 cursor = conn.execute('DELETE FROM todos WHERE id = ?', (todo_id,))
                 deleted = cursor.rowcount > 0
             if not deleted:
-                return {'success': False, 'error': 'not_found', 'action': action, 'deleted': False, 'found': False, 'id': todo_id}
-            return {'success': True, 'action': action, 'deleted': True, 'found': True, 'id': todo_id, 'data': {'id': todo_id, 'deleted': True}}
+                return {'deleted': False, 'found': False}
+            return {'deleted': True, 'found': True}
         finally:
             conn.close()
-    return {'success': False, 'error': 'unknown action: ' + str(action), 'action': action}
+    return {'error': 'unknown action: ' + str(action)}

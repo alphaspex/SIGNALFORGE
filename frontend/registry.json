@@ -2,7 +2,7 @@
   "home": {
     "assets": [],
     "capabilities": {
-      "bridge": "Resolves window.TodoBridge/window.tkBridge named methods health/list_todos/create_todo/update_todo/delete_todo (with aliases and request fallback) exposed by pages/home/bridge.js; uses tk.getState/tk.setState for todos/todos_loading/todos_error/api_base_url and tk.getApiBaseUrl() if available; never hardcodes localhost.",
+      "bridge": "Resolves window.TodoBridge||window.tkBridge and calls named methods directly: list_todos(), create_todo(titleString), update_todo(id,done), delete_todo(id), health(). Fallback only if named method missing: bridge.request with plain string literals and {params,body} exactly as specified. Never passes ROUTES/endpoint/signal/{route_id} objects as first arg. Uses tk.getState/tk.setState for todos/todos_loading/todos_error/api_base_url; never hardcodes localhost.",
       "elements": [
         "app-main",
         "todo-form",
@@ -63,7 +63,7 @@
     ],
     "signals": {
       "create_todo": {
-        "comment": "Fallback signal emitted only if no bridge global provides create_todo(); primary path is bridge create_todo method.",
+        "comment": "Documentation only (string route_id); primary path is bridge create_todo(titleString), fallback bridge.request('create_todo',{params:{},body:{title}}). Not passed as object to request().",
         "payload": {
           "method": "POST",
           "path": "/api/todos",
@@ -72,7 +72,7 @@
         }
       },
       "delete_todo": {
-        "comment": "Fallback signal emitted only if no bridge global provides delete_todo(); primary path is bridge delete_todo method.",
+        "comment": "Documentation only (string route_id); primary path is bridge delete_todo(id), fallback bridge.request('delete_todo',{params:{id},body:null}). Not passed as object to request().",
         "payload": {
           "id": "string",
           "method": "DELETE",
@@ -81,7 +81,7 @@
         }
       },
       "health": {
-        "comment": "Fallback signal emitted only if no bridge global provides health(); primary path is bridge health method.",
+        "comment": "Documentation only (string route_id); primary path is bridge health() named method, fallback bridge.request('health',{params:{},body:null}). Not passed as object to request().",
         "payload": {
           "method": "GET",
           "path": "/health",
@@ -89,7 +89,7 @@
         }
       },
       "list_todos": {
-        "comment": "Fallback signal emitted only if no bridge global provides list_todos(); primary path is bridge list_todos method.",
+        "comment": "Documentation only (string route_id); primary path is bridge list_todos() named method, fallback bridge.request('list_todos',{params:{},body:null}). Not passed as object to request().",
         "payload": {
           "method": "GET",
           "path": "/api/todos",
@@ -97,7 +97,7 @@
         }
       },
       "update_todo": {
-        "comment": "Fallback signal emitted only if no bridge global provides update_todo(); primary path is bridge update_todo method.",
+        "comment": "Documentation only (string route_id); primary path is bridge update_todo(id,done), fallback bridge.request('update_todo',{params:{id},body:{done}}). Not passed as object to request().",
         "payload": {
           "done": "boolean",
           "id": "string",

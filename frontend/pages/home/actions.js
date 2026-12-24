@@ -1,4 +1,4 @@
-/* Testament: pages/home/actions.js — Todo App home page actions. Created from scratch per PageAgent brief. Wires health check, todo loading/rendering (XSS-safe via textContent/createElement), validated create form with counter, optimistic toggle, delete, retry, toast and live announcements. Uses shared tk state keys todos/todos_loading/todos_error/api_base_url when available and the global bridge API exposed by pages/home/bridge.js (TodoBridge/tkBridge methods named health/list_todos/create_todo/update_todo/delete_todo); falls back to tk.emit signals only if no bridge global is present. Never touches pages/shared/*, never defines sh-* elements, never redefines --sh-* tokens. */
+/* Testament: pages/home/actions.js — Todo App home page actions. Created from scratch per PageAgent brief. Wires health check, todo loading/rendering (XSS-safe via textContent/createElement), validated create form with counter, optimistic toggle, delete, retry, toast and live announcements. Uses shared tk state keys todos/todos_loading/todos_error/api_base_url when available. String-route_id fix: resolves bridge via window.TodoBridge||window.tkBridge and calls named methods directly list_todos(), create_todo(titleString), update_todo(id,done), delete_todo(id), health(); fallback only if named method missing calls bridge.request with plain string literals 'list_todos'/'create_todo'/'update_todo'/'delete_todo'/'health' and {params,body} exactly — never passes endpoint/ROUTES/signal/{route_id} objects as first arg. Light-DOM h1: page HTML provides visible native light-DOM <h1>Todo App</h1> sibling of sh-header; this file never accesses shadow DOM. Never touches pages/shared/*, never defines sh-* elements, never redefines --sh-* tokens. */
 (function () {
   'use strict';
 
@@ -24,59 +24,25 @@
 
   function getBridge() {
     try {
-      return window.TodoBridge || window.tkBridge || window.TodoBridgeApi || window.todoBridge || window.bridge || null;
+      return window.TodoBridge || window.tkBridge || null;
     } catch (e) { return null; }
   }
 
-  var ROUTES = {
-    health: { method: 'GET', path: '/health' },
-    list_todos: { method: 'GET', path: '/api/todos' },
-    create_todo: { method: 'POST', path: '/api/todos' },
-    update_todo: { method: 'PATCH', path: '/api/todos/:id' },
-    delete_todo: { method: 'DELETE', path: '/api/todos/:id' }
-  };
-  var ALIASES = {
-    health: ['health', 'checkHealth', 'getHealth'],
-    list_todos: ['list_todos', 'listTodos', 'getTodos', 'fetchTodos', 'list'],
-    create_todo: ['create_todo', 'createTodo', 'addTodo', 'create'],
-    update_todo: ['update_todo', 'updateTodo', 'toggleTodo', 'update'],
-    delete_todo: ['delete_todo', 'deleteTodo', 'removeTodo', 'delete']
-  };
-
   async function callBridge(name, id, body) {
     var bridge = getBridge();
-    var route = ROUTES[name] || {};
-    var path = route.path || '';
-    if (id !== undefined && id !== null) path = path.replace(':id', encodeURIComponent(String(id)));
     if (bridge) {
-      var names = ALIASES[name] || [name];
-      for (var i = 0; i < names.length; i++) {
-        var fn = bridge[names[i]];
-        if (typeof fn === 'function') {
-          if (name === 'health' || name === 'list_todos') {
-            if (fn.length >= 1) return await fn({ route_id: name, method: route.method, path: path, api_base_url: getApiBaseUrl() });
-            return await fn();
-          }
-          if (name === 'create_todo') return await fn(body);
-          if (name === 'update_todo' || name === 'delete_todo') {
-            if (fn.length >= 2) return await fn(id, body);
-            if (fn.length === 1) {
-              var arg = Object.assign({}, body || {}, { id: id });
-              return await fn(arg);
-            }
-            return await fn(id, body);
-          }
-          return await fn(body);
-        }
-      }
+      if (name === 'health' && typeof bridge.health === 'function') return await bridge.health();
+      if (name === 'list_todos' && typeof bridge.list_todos === 'function') return await bridge.list_todos();
+      if (name === 'create_todo' && typeof bridge.create_todo === 'function') return await bridge.create_todo(body && body.title);
+      if (name === 'update_todo' && typeof bridge.update_todo === 'function') return await bridge.update_todo(id, body && body.done);
+      if (name === 'delete_todo' && typeof bridge.delete_todo === 'function') return await bridge.delete_todo(id);
       if (typeof bridge.request === 'function') {
-        return await bridge.request(name, { route_id: name, method: route.method, path: path, body: body || null, id: id || null, params: id ? { id: id } : {}, api_base_url: getApiBaseUrl() });
+        if (name === 'list_todos') return await bridge.request('list_todos', { params: {}, body: null });
+        if (name === 'health') return await bridge.request('health', { params: {}, body: null });
+        if (name === 'create_todo') return await bridge.request('create_todo', { params: {}, body: { title: body && body.title } });
+        if (name === 'update_todo') return await bridge.request('update_todo', { params: { id: id }, body: { done: body && body.done } });
+        if (name === 'delete_todo') return await bridge.request('delete_todo', { params: { id: id }, body: null });
       }
-    }
-    if (typeof tk !== 'undefined' && tk && typeof tk.emit === 'function') {
-      var payload = Object.assign({ route_id: name, method: route.method, path: path, api_base_url: getApiBaseUrl() }, body || {});
-      if (id !== undefined && id !== null) payload.id = id;
-      return await tk.emit(name, payload);
     }
     throw new Error('Todo bridge is unavailable.');
   }
@@ -363,9 +329,6 @@
         shErr.addEventListener('retry', function () { loadTodos(); });
       }
     }
-    document.addEventListener('sh-retry', function (e) {
-      if (errBox && (e.target === errBox || errBox.contains(e.target))) loadTodos();
-    });
 
     try {
       if (typeof tk !== 'undefined' && tk && typeof tk.on === 'function') {

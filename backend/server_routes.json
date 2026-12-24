@@ -96,15 +96,10 @@
         "title": "string?"
       },
       "outputs": {
-        "action": "string",
-        "data": "any?",
         "deleted": "boolean?",
         "error": "string?",
         "found": "boolean?",
         "id": "int?",
-        "row": "dict?",
-        "rows": "list?",
-        "success": "boolean",
         "todo": "dict?",
         "todos": "list?"
       }
@@ -214,15 +209,17 @@
           "outputs": {
             "created_at": "string",
             "done": "boolean",
+            "error": "string?",
             "id": "int",
             "title": "string"
           }
         },
         "delete_todo": {
           "inputs": {
-            "id": "int"
+            "id": "string"
           },
           "outputs": {
+            "error": "string?",
             "id": "int",
             "ok": "boolean"
           }
@@ -230,23 +227,26 @@
         "health": {
           "inputs": {},
           "outputs": {
+            "error": "string?",
             "status": "string"
           }
         },
         "list_todos": {
           "inputs": {},
           "outputs": {
+            "error": "string?",
             "todos": "list"
           }
         },
         "update_todo": {
           "inputs": {
             "done": "boolean",
-            "id": "int"
+            "id": "string"
           },
           "outputs": {
             "created_at": "string",
             "done": "boolean",
+            "error": "string?",
             "id": "int",
             "title": "string"
           }
@@ -260,7 +260,7 @@
         "action": "string?",
         "body": "dict?",
         "done": "boolean?",
-        "id": "int?",
+        "id": "string?",
         "payload": "dict?",
         "title": "string?"
       },
@@ -272,7 +272,6 @@
         "ok": "boolean?",
         "status": "string?",
         "title": "string?",
-        "todo": "dict?",
         "todos": "list?"
       }
     },
