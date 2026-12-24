@@ -1,0 +1,200 @@
+{
+  "home": {
+    "endpoints": {
+      "create_todo": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_todo",
+        "schema": {
+          "title": "string"
+        },
+        "url": "/api/todos"
+      },
+      "delete_todo": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "delete_todo",
+        "schema": {
+          "id": "int"
+        },
+        "url": "/api/todos/:id"
+      },
+      "health": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "health",
+        "schema": {
+          "status": "string"
+        },
+        "url": "/health"
+      },
+      "list_todos": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "list_todos",
+        "schema": {
+          "todos": "array"
+        },
+        "url": "/api/todos"
+      },
+      "update_todo": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "update_todo",
+        "schema": {
+          "done": "boolean",
+          "id": "int"
+        },
+        "url": "/api/todos/:id"
+      }
+    },
+    "routes": [
+      {
+        "from": "health",
+        "to": "health"
+      },
+      {
+        "from": "list_todos",
+        "to": "list_todos"
+      },
+      {
+        "from": "create_todo",
+        "to": "create_todo"
+      },
+      {
+        "from": "update_todo",
+        "to": "update_todo"
+      },
+      {
+        "from": "delete_todo",
+        "to": "delete_todo"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "title trimmed length 1-100 required",
+        "signal": "create_todo"
+      },
+      {
+        "rule": "done boolean required and id required",
+        "signal": "update_todo"
+      },
+      {
+        "rule": "id required",
+        "signal": "delete_todo"
+      },
+      {
+        "rule": "no body",
+        "signal": "list_todos"
+      },
+      {
+        "rule": "no body",
+        "signal": "health"
+      }
+    ]
+  },
+  "shared": {
+    "endpoints": {
+      "create_todo": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_todo",
+        "schema": {
+          "title": "string"
+        },
+        "url": "/api/todos"
+      },
+      "delete_todo": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "delete_todo",
+        "schema": {
+          "id": "int"
+        },
+        "url": "/api/todos/:id"
+      },
+      "health": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "health",
+        "schema": {
+          "status": "string"
+        },
+        "url": "/health"
+      },
+      "list_todos": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "list_todos",
+        "schema": {
+          "todos": "array"
+        },
+        "url": "/api/todos"
+      },
+      "update_todo": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "update_todo",
+        "schema": {
+          "done": "boolean",
+          "id": "int"
+        },
+        "url": "/api/todos/:id"
+      }
+    },
+    "routes": [
+      {
+        "from": "list_todos",
+        "to": "list_todos"
+      },
+      {
+        "from": "create_todo",
+        "to": "create_todo"
+      },
+      {
+        "from": "update_todo",
+        "to": "update_todo"
+      },
+      {
+        "from": "delete_todo",
+        "to": "delete_todo"
+      },
+      {
+        "from": "health",
+        "to": "health"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "title trimmed length 1-100 required",
+        "signal": "create_todo"
+      },
+      {
+        "rule": "done boolean required and id required",
+        "signal": "update_todo"
+      },
+      {
+        "rule": "id required",
+        "signal": "delete_todo"
+      },
+      {
+        "rule": "no body",
+        "signal": "list_todos"
+      },
+      {
+        "rule": "no body",
+        "signal": "health"
+      }
+    ]
+  }
+}

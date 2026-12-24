@@ -1,0 +1,146 @@
+{
+  "home": {
+    "assets": [],
+    "capabilities": {
+      "bridge": "Resolves window.TodoBridge/window.tkBridge named methods health/list_todos/create_todo/update_todo/delete_todo (with aliases and request fallback) exposed by pages/home/bridge.js; uses tk.getState/tk.setState for todos/todos_loading/todos_error/api_base_url and tk.getApiBaseUrl() if available; never hardcodes localhost.",
+      "elements": [
+        "app-main",
+        "todo-form",
+        "todo-title-input",
+        "todo-title-hint",
+        "todo-title-error",
+        "todo-title-count",
+        "add-todo-btn",
+        "todos-loading",
+        "todos-error",
+        "todos-empty",
+        "todo-list",
+        "app-toast",
+        "todos-live",
+        "health-status"
+      ],
+      "shared_tags": [
+        "sh-header",
+        "sh-spinner",
+        "sh-error-state",
+        "sh-empty-state",
+        "sh-toast"
+      ],
+      "state_keys": [
+        "todos",
+        "todos_loading",
+        "todos_error",
+        "api_base_url"
+      ]
+    },
+    "elements": [
+      "app-main",
+      "todo-form",
+      "todo-title-input",
+      "todo-title-hint",
+      "todo-title-error",
+      "todo-title-count",
+      "add-todo-btn",
+      "todos-loading",
+      "todos-error",
+      "todos-empty",
+      "todo-list",
+      "app-toast",
+      "todos-live",
+      "health-status"
+    ],
+    "listens": [
+      "retry",
+      "todos_changed"
+    ],
+    "page": "home",
+    "shared_tags": [
+      "sh-empty-state",
+      "sh-error-state",
+      "sh-header",
+      "sh-spinner",
+      "sh-toast"
+    ],
+    "signals": {
+      "create_todo": {
+        "comment": "Fallback signal emitted only if no bridge global provides create_todo(); primary path is bridge create_todo method.",
+        "payload": {
+          "method": "POST",
+          "path": "/api/todos",
+          "route_id": "create_todo",
+          "title": "string"
+        }
+      },
+      "delete_todo": {
+        "comment": "Fallback signal emitted only if no bridge global provides delete_todo(); primary path is bridge delete_todo method.",
+        "payload": {
+          "id": "string",
+          "method": "DELETE",
+          "path": "/api/todos/:id",
+          "route_id": "delete_todo"
+        }
+      },
+      "health": {
+        "comment": "Fallback signal emitted only if no bridge global provides health(); primary path is bridge health method.",
+        "payload": {
+          "method": "GET",
+          "path": "/health",
+          "route_id": "health"
+        }
+      },
+      "list_todos": {
+        "comment": "Fallback signal emitted only if no bridge global provides list_todos(); primary path is bridge list_todos method.",
+        "payload": {
+          "method": "GET",
+          "path": "/api/todos",
+          "route_id": "list_todos"
+        }
+      },
+      "update_todo": {
+        "comment": "Fallback signal emitted only if no bridge global provides update_todo(); primary path is bridge update_todo method.",
+        "payload": {
+          "done": "boolean",
+          "id": "string",
+          "method": "PATCH",
+          "path": "/api/todos/:id",
+          "route_id": "update_todo"
+        }
+      }
+    },
+    "title": "Todo App"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {
+      "apiFetch": "tk.apiFetch(path, options) calls fetch(getApiBaseUrl()+path) with JSON headers, stringifies object bodies, throws Error with status/statusCode/data/message on !ok, returns parsed JSON or null on 204/empty",
+      "defaults": {
+        "api_base_url": "",
+        "todos": [],
+        "todos_error": null,
+        "todos_loading": false
+      },
+      "events_dispatched": [
+        "tk:state-changed",
+        "todos_changed",
+        "todos_loading",
+        "todos_error"
+      ],
+      "getApiBaseUrl": "tk.getApiBaseUrl() resolves window.TK_API_BASE_URL||window.__API_BASE_URL__||window.API_BASE_URL||localStorage tk_api_base_url||state api_base_url||'' with trailing slash trimmed",
+      "getState": "tk.getState(key) returns state value or full copy when no key given",
+      "setApiBaseUrl": "tk.setApiBaseUrl(url) normalizes, stores via setState and localStorage in try/catch",
+      "setState": "tk.setState(key, value) stores value and dispatches tk:state-changed plus todos_changed/todos_loading/todos_error for those keys",
+      "state_keys": [
+        "api_base_url",
+        "todos",
+        "todos_loading",
+        "todos_error"
+      ],
+      "window_tk": "Exposes window.tk if absent, preserving any existing window.tk/runtime tk and its existing members"
+    },
+    "elements": [],
+    "listens": [],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {}
+  }
+}

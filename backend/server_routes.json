@@ -1,0 +1,326 @@
+{
+  "db/todos": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/todos"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_todos",
+          "auth": "public",
+          "method": "POST",
+          "path": "/list_todos",
+          "route_id": "list_todos",
+          "rules": []
+        },
+        {
+          "action": "create_todo",
+          "auth": "public",
+          "method": "POST",
+          "path": "/create_todo",
+          "route_id": "create_todo",
+          "rules": []
+        },
+        {
+          "action": "get_todo",
+          "auth": "public",
+          "method": "POST",
+          "path": "/get_todo",
+          "route_id": "get_todo",
+          "rules": []
+        },
+        {
+          "action": "update_todo",
+          "auth": "public",
+          "method": "POST",
+          "path": "/update_todo",
+          "route_id": "update_todo",
+          "rules": []
+        },
+        {
+          "action": "delete_todo",
+          "auth": "public",
+          "method": "POST",
+          "path": "/delete_todo",
+          "route_id": "delete_todo",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "list_todos",
+          "fn": "validate_list_todos"
+        },
+        {
+          "action": "create_todo",
+          "fn": "validate_create_todo"
+        },
+        {
+          "action": "get_todo",
+          "fn": "validate_get_todo"
+        },
+        {
+          "action": "update_todo",
+          "fn": "validate_update_todo"
+        },
+        {
+          "action": "delete_todo",
+          "fn": "validate_delete_todo"
+        }
+      ]
+    },
+    "dir": "server/db/todos",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_todo": {
+          "description": "Create todo with title, done=0, created_at UTC ISO8601 if not supplied",
+          "inputs": {
+            "title": "string"
+          },
+          "outputs": {
+            "id": "int",
+            "todo": "dict"
+          }
+        },
+        "delete_todo": {
+          "description": "Delete by id, check rowcount",
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "deleted": "boolean",
+            "found": "boolean"
+          }
+        },
+        "get_todo": {
+          "description": "Get todo by id or not-found",
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "found": "boolean",
+            "todo": "dict?"
+          }
+        },
+        "init_table": {
+          "description": "Create table and index idempotently"
+        },
+        "list_todos": {
+          "description": "List todos ordered by created_at DESC, id DESC",
+          "inputs": {},
+          "outputs": {
+            "todos": "list"
+          }
+        },
+        "update_todo": {
+          "description": "Update done only by id",
+          "inputs": {
+            "done": "boolean",
+            "id": "int"
+          },
+          "outputs": {
+            "found": "boolean",
+            "todo": "dict?"
+          }
+        }
+      },
+      "data": [
+        "todos"
+      ],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "created_at": "string?",
+        "done": "boolean?",
+        "id": "int?",
+        "payload": "dict?",
+        "title": "string?"
+      },
+      "outputs": {
+        "action": "string",
+        "data": "any?",
+        "deleted": "boolean?",
+        "error": "string?",
+        "found": "boolean?",
+        "id": "int?",
+        "row": "dict?",
+        "rows": "list?",
+        "success": "boolean",
+        "todo": "dict?",
+        "todos": "list?"
+      }
+    },
+    "name": "todos"
+  },
+  "operations/todos": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_todos",
+          "auth": "none",
+          "method": "GET",
+          "path": "/api/todos",
+          "route_id": "list_todos",
+          "rules": [
+            {
+              "fn": "validate_list_todos"
+            }
+          ]
+        },
+        {
+          "action": "create_todo",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/todos",
+          "route_id": "create_todo",
+          "rules": [
+            {
+              "fn": "validate_create_todo"
+            }
+          ]
+        },
+        {
+          "action": "update_todo",
+          "auth": "none",
+          "method": "PATCH",
+          "path": "/api/todos/:id",
+          "route_id": "update_todo",
+          "rules": [
+            {
+              "fn": "validate_update_todo"
+            }
+          ]
+        },
+        {
+          "action": "delete_todo",
+          "auth": "none",
+          "method": "DELETE",
+          "path": "/api/todos/:id",
+          "route_id": "delete_todo",
+          "rules": [
+            {
+              "fn": "validate_delete_todo"
+            }
+          ]
+        },
+        {
+          "action": "health",
+          "auth": "none",
+          "method": "GET",
+          "path": "/health",
+          "route_id": "health",
+          "rules": [
+            {
+              "fn": "validate_health"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "action": "list_todos",
+          "fn": "validate_list_todos"
+        },
+        {
+          "action": "create_todo",
+          "fn": "validate_create_todo"
+        },
+        {
+          "action": "update_todo",
+          "fn": "validate_update_todo"
+        },
+        {
+          "action": "delete_todo",
+          "fn": "validate_delete_todo"
+        },
+        {
+          "action": "health",
+          "fn": "validate_health"
+        },
+        {
+          "fn": "handle_cors_preflight"
+        }
+      ]
+    },
+    "dir": "server/operations/todos",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_todo": {
+          "inputs": {
+            "title": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "done": "boolean",
+            "id": "int",
+            "title": "string"
+          }
+        },
+        "delete_todo": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "id": "int",
+            "ok": "boolean"
+          }
+        },
+        "health": {
+          "inputs": {},
+          "outputs": {
+            "status": "string"
+          }
+        },
+        "list_todos": {
+          "inputs": {},
+          "outputs": {
+            "todos": "list"
+          }
+        },
+        "update_todo": {
+          "inputs": {
+            "done": "boolean",
+            "id": "int"
+          },
+          "outputs": {
+            "created_at": "string",
+            "done": "boolean",
+            "id": "int",
+            "title": "string"
+          }
+        }
+      },
+      "data": [
+        "todos"
+      ],
+      "db_calls": [
+        "todos"
+      ],
+      "inputs": {
+        "action": "string?",
+        "body": "dict?",
+        "done": "boolean?",
+        "id": "int?",
+        "payload": "dict?",
+        "title": "string?"
+      },
+      "outputs": {
+        "created_at": "string?",
+        "done": "boolean?",
+        "error": "string?",
+        "id": "int?",
+        "ok": "boolean?",
+        "status": "string?",
+        "title": "string?",
+        "todo": "dict?",
+        "todos": "list?"
+      }
+    },
+    "name": "todos"
+  }
+}

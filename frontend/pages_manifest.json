@@ -1,0 +1,11 @@
+{
+  "default_page": "home",
+  "pages": {
+    "home": {
+      "actions": "pages/home/actions.js",
+      "bridge": "pages/home/bridge.js",
+      "html": "pages/home/home.html",
+      "title": "Todo App"
+    }
+  }
+}
