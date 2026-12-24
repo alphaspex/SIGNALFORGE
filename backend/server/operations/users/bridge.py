@@ -48,6 +48,7 @@ RULES = [
 # preflight/OPTIONS must not be rejected for missing auth here.
 CORS_FRONTEND_ORIGIN_ENV = "FRONTEND_ORIGIN"
 CORS_ALLOW_ANY_ORIGIN = False
+CORS_WILDCARD_IF_UNSET = False
 CORS_ALLOWED_HEADERS = ["Authorization", "Content-Type"]
 CORS_ALLOWED_METHODS = ["GET", "OPTIONS"]
 

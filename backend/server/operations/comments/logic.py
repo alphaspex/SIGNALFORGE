@@ -26,13 +26,19 @@ def _parse_dt(value):
 
 
 def _err(status, message):
-    return {"_response": {"status": status, "body": {"error": message}}, "error": message, "status": status}
+    return (status, message)
+
+
+def _err_list(status, message):
+    return {'items': [], 'limit': None, 'page': None, 'total': 0, 'error': message, 'status': status}
+
+
+def _err_create(status, message):
+    return {'body': None, 'created_at': None, 'id': None, 'task_id': None, 'user_id': None, 'error': message, 'status': status}
 
 
 def _ok(status, payload):
-    result = dict(payload)
-    result["_response"] = {"status": status, "body": payload}
-    return result
+    return dict(payload)
 
 
 def _call_db(transport, table, action, payload):
@@ -42,16 +48,20 @@ def _call_db(transport, table, action, payload):
     canonical = str(table).strip().lstrip('/')
     while canonical.startswith('db/'):
         canonical = canonical[3:].lstrip('/')
-    try:
-        return fn(canonical, action, payload)
-    except (TypeError, RuntimeError) as e:
-        msg = str(e)
-        if isinstance(e, TypeError) or 'is not loaded' in msg:
-            try:
-                return fn('db/' + canonical, action, payload)
-            except Exception:
-                raise e
-        raise
+    variants = [
+        (canonical, action, payload),
+        ('db/' + canonical, action, payload),
+        ({'table': canonical, 'action': action, 'payload': payload},),
+        ({'table': 'db/' + canonical, 'action': action, 'payload': payload},),
+    ]
+    last_exc = None
+    for args in variants:
+        try:
+            return fn(*args)
+        except Exception as e:
+            last_exc = e
+            continue
+    raise last_exc
 
 
 def _call(transport, table, action, payload):
@@ -72,26 +82,30 @@ def _unwrap(result, *keys):
 def _extract_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    for k in ('authorization', 'Authorization', 'token', 'access_token'):
-        v = inputs.get(k)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
-    headers = inputs.get('headers') or inputs.get('header') or {}
-    if isinstance(headers, dict):
-        for k, v in headers.items():
-            if str(k).lower() == 'authorization' and isinstance(v, str) and v.strip():
+    seen = []
+    def _search(container, depth=0):
+        if depth > 4 or not isinstance(container, dict):
+            return None
+        if id(container) in seen:
+            return None
+        seen.append(id(container))
+        for k, v in container.items():
+            if str(k).lower() in ('authorization', 'token', 'access_token') and isinstance(v, str) and v.strip():
                 return v.strip()
-    for container_key in ('request', '_request', 'meta'):
-        c = inputs.get(container_key)
-        if isinstance(c, dict):
-            h = c.get('headers') or {}
+        for hk in ('headers', 'header', 'request_headers'):
+            h = container.get(hk)
             if isinstance(h, dict):
                 for k, v in h.items():
-                    if str(k).lower() == 'authorization' and isinstance(v, str):
+                    if str(k).lower() == 'authorization' and isinstance(v, str) and v.strip():
                         return v.strip()
-            if isinstance(c.get('authorization'), str):
-                return c.get('authorization').strip()
-    return None
+        for ck in ('body', 'data', 'params', 'request', 'payload', '_request', 'meta', 'headers', 'header', 'request_headers'):
+            nested = container.get(ck)
+            if isinstance(nested, dict):
+                found = _search(nested, depth + 1)
+                if found:
+                    return found
+        return None
+    return _search(inputs)
 
 
 def _bearer_token(inputs):
@@ -290,10 +304,10 @@ def _comments_list(inputs, transport):
     effective_task_id = _effective_task_id(inputs)
     user, session, err = _authenticate(inputs, transport)
     if err:
-        return err
+        return _err_list(err[0], err[1])
     task, task_id, err = _authorize_task(inputs, transport, user, effective_task_id)
     if err:
-        return err
+        return _err_list(err[0], err[1])
     query = _extract_query(inputs)
     page = _parse_int(query.get('page'), 1)
     if page < 1:
@@ -307,7 +321,7 @@ def _comments_list(inputs, transport):
     try:
         result = _call(transport, 'comments', 'list_by_task', {'task_id': task_id, 'limit': limit, 'offset': offset})
     except Exception as e:
-        return _err(500, str(e) or 'internal error')
+        return _err_list(500, str(e) or 'internal error')
     items_raw = []
     total = 0
     if isinstance(result, dict):
@@ -334,10 +348,10 @@ def _comments_create(inputs, transport):
     effective_task_id = _effective_task_id(inputs)
     user, session, err = _authenticate(inputs, transport)
     if err:
-        return err
+        return _err_create(err[0], err[1])
     task, task_id, err = _authorize_task(inputs, transport, user, effective_task_id)
     if err:
-        return err
+        return _err_create(err[0], err[1])
     body_raw = None
     if isinstance(inputs, dict):
         b = inputs.get('body')
@@ -350,12 +364,12 @@ def _comments_create(inputs, transport):
         if body_raw is None:
             body_raw = inputs.get('comment') or inputs.get('text')
     if not isinstance(body_raw, str) or body_raw.strip() == '':
-        return _err(400, 'body is required')
+        return _err_create(400, 'body is required')
     stripped = body_raw.strip()
     try:
         result = _call(transport, 'comments', 'create_comment', {'task_id': task_id, 'user_id': user.get('id'), 'body': stripped})
     except Exception as e:
-        return _err(500, str(e) or 'internal error')
+        return _err_create(500, str(e) or 'internal error')
     item = None
     new_id = None
     if isinstance(result, dict):
@@ -411,5 +425,5 @@ def handle(inputs, transport):
     if method == 'POST':
         return _comments_create(inputs, transport)
     if action is None:
-        return _err(400, 'unknown action')
-    return _err(400, 'unknown action')
+        return _err_create(400, 'unknown action') if method == 'POST' else _err_list(400, 'unknown action')
+    return _err_create(400, 'unknown action') if method == 'POST' or action in ('comments_create', 'create', 'create_comment', 'POST') else _err_list(400, 'unknown action')

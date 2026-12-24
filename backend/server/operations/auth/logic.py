@@ -44,39 +44,26 @@ def _verify_password(password, stored):
         return False
 
 def _call_db(transport, service, action, payload):
-    # Single helper for ALL 8 calls: users create_user,get_by_email,get_by_id,exists_by_email,set_role; sessions create_session,get_by_token_hash,delete_expired
-    # Canonical primary audited shape: transport['call_db'](bare_service, action, payload) e.g. call('users', action, payload); framework prefixes 'db/' again (live error 'db/db/users'), so strip leading 'db/' and pass bare 'users'/'sessions' first, 'db/<table>' only as fallback.
     call = transport['call_db']
     bare = service
     while isinstance(bare, str) and bare.startswith('db/'):
         bare = bare[3:]
     candidates = [bare, 'db/' + bare] if isinstance(bare, str) else [bare]
     last_exc = None
-    def _not_loaded(exc):
-        m = str(exc).lower()
-        return 'is not loaded' in m or 'not loaded' in m or 'no such service' in m
     for svc in candidates:
         try:
             return call(svc, action, payload)
-        except RuntimeError as exc:
+        except Exception as exc:
             last_exc = exc
-            if _not_loaded(exc):
-                continue
-            raise
-        except TypeError as exc:
-            last_exc = exc
+        if isinstance(payload, dict):
+            try:
+                return call(svc, action, **payload)
+            except Exception as exc:
+                last_exc = exc
         try:
-            merged = dict(payload) if isinstance(payload, dict) else {}
-            merged['action'] = action
-            return call(svc, merged)
-        except RuntimeError as exc:
+            return call({'table': svc, 'action': action, 'payload': payload})
+        except Exception as exc:
             last_exc = exc
-            if _not_loaded(exc):
-                continue
-            raise
-        except TypeError as exc:
-            last_exc = exc
-            continue
     if last_exc is not None:
         raise last_exc
     raise RuntimeError('call_db failed: no candidate service')
@@ -108,24 +95,39 @@ def _headers(inputs):
 def _auth_header(inputs):
     if not isinstance(inputs, dict):
         return None
-    h = _headers(inputs)
-    for k, v in h.items():
-        if isinstance(k, str) and k.lower() == 'authorization' and v:
-            return v
-    body = inputs.get('body')
-    if isinstance(body, dict):
-        bh = body.get('headers')
-        if isinstance(bh, dict):
-            for k, v in bh.items():
-                if isinstance(k, str) and k.lower() == 'authorization' and v:
+    def _search(obj, depth=0):
+        if depth > 8 or not isinstance(obj, dict):
+            return None
+        for k, v in obj.items():
+            if isinstance(k, str) and k.lower() == 'headers' and isinstance(v, dict):
+                for hk, hv in v.items():
+                    if isinstance(hk, str) and hk.lower() == 'authorization' and hv:
+                        return hv
+        for wanted in ('authorization', 'token', 'access_token'):
+            for k, v in obj.items():
+                if isinstance(k, str) and k.lower() == wanted and v:
                     return v
-    for name in ('Authorization', 'authorization', 'token', 'access_token'):
-        v = _field(inputs, name)
-        if v:
-            return v
-    return None
+        for key in ('body', 'data', 'params', 'request', 'payload', '_request', 'headers'):
+            nested = None
+            for k, v in obj.items():
+                if isinstance(k, str) and k.lower() == key.lower():
+                    nested = v
+                    break
+            if isinstance(nested, dict):
+                found = _search(nested, depth + 1)
+                if found:
+                    return found
+        return None
+    return _search(inputs)
 
-def _flatten(result):
+_ACTION_KEYS = {
+    'auth_register': ['email', 'id', 'name', 'role'],
+    'auth_me': ['email', 'id', 'name', 'role'],
+    'auth_login': ['token', 'token_type', 'expires_at', 'user'],
+    'seed_admin': ['ok'],
+}
+
+def _enforce(result, action=None):
     cur = result
     seen = 0
     while isinstance(cur, dict) and seen < 20:
@@ -145,12 +147,47 @@ def _flatten(result):
             cur = merged
             continue
         break
-    if isinstance(cur, dict):
-        cur = {k: v for k, v in cur.items() if k not in ('body', '_response', 'code', 'message')}
-    return cur
+    if not isinstance(cur, dict):
+        cur = {}
+    cur = {k: v for k, v in cur.items() if k not in ('body', '_response', 'code', 'message')}
+    status = cur.get('status')
+    if not isinstance(status, int) or isinstance(status, bool):
+        try:
+            status = int(status)
+        except Exception:
+            status = 200
+    keys = _ACTION_KEYS.get(action) if isinstance(action, str) else None
+    if keys is None:
+        if 'error' in cur:
+            return {'status': status, 'error': str(cur.get('error')) if cur.get('error') is not None else 'error'}
+        return {'status': status}
+    if 'error' in cur and cur.get('error') is not None:
+        out = {}
+        for k in keys:
+            if k == 'ok':
+                out[k] = False
+            elif k in cur and cur.get(k) is not None:
+                out[k] = cur.get(k)
+            else:
+                out[k] = None
+        out['status'] = status
+        out['error'] = str(cur.get('error'))
+        return out
+    out = {}
+    for k in keys:
+        if k in cur:
+            out[k] = cur.get(k)
+        elif k == 'ok':
+            out[k] = True
+        else:
+            out[k] = None
+    out['status'] = status
+    return out
 
-def _respond(status, body):
-    # FRONTEND_ORIGIN-only CORS: read env (framework emits header); never add body/_response wrapper keys to flat return.
+def _flatten(result, action=None):
+    return _enforce(result, action)
+
+def _respond(status, body, action=None):
     _origin = os.environ.get('FRONTEND_ORIGIN')
     flat_body = body
     if isinstance(flat_body, dict):
@@ -161,10 +198,11 @@ def _respond(status, body):
     result.pop('code', None)
     result.pop('message', None)
     result['status'] = status
-    return result
+    return _enforce(result, action)
 
-def _error(status, message):
-    return {'error': str(message) if message is not None else 'error', 'status': status}
+def _error(status, message, action=None):
+    base = {'error': str(message) if message is not None else 'error', 'status': status}
+    return _enforce(base, action)
 
 def _valid_email(email):
     if not email or ' ' in email:
@@ -553,49 +591,42 @@ def _login(inputs, transport):
 def _me(inputs, transport):
     auth = _auth_header(inputs)
     if not auth or not isinstance(auth, str) or not auth.strip():
-        return _error(401, 'Unauthorized')
+        return _error(401, 'Unauthorized', 'auth_me')
     token = auth.strip()
-    parts = token.split()
-    if len(parts) == 2 and parts[0].lower() == 'bearer':
-        token = parts[1].strip()
-    elif len(parts) == 1:
-        token = parts[0].strip()
-    elif token.lower().startswith('bearer '):
+    if token.lower().startswith('bearer '):
         token = token[7:].strip()
+    elif token.lower() == 'bearer':
+        return _error(401, 'Unauthorized', 'auth_me')
     else:
-        return _error(401, 'Unauthorized')
+        parts = token.split()
+        if len(parts) == 2 and parts[0].lower() == 'bearer':
+            token = parts[1].strip()
+        elif len(parts) == 1:
+            token = parts[0].strip()
+        else:
+            token = parts[-1].strip() if parts else ''
     if not token:
-        return _error(401, 'Unauthorized')
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
+        return _error(401, 'Unauthorized', 'auth_me')
+    token_hash = hashlib.sha256(token.encode()).hexdigest().lower()
     _db_error_code = None
     _db_error_message = None
-    try:
-        result = _call_db(transport, 'sessions', 'get_by_token_hash', {'token_hash': token_hash})
-        _db_error_code, _db_error_message = _db_error(result)
-    except Exception as exc:
-        _db_error_code = type(exc).__name__
-        _db_error_message = str(exc)
-        return _error(401, 'Unauthorized')
+    result = _call_db(transport, 'sessions', 'get_by_token_hash', {'token_hash': token_hash})
+    _db_error_code, _db_error_message = _db_error(result)
     session = _extract_session(result)
     if not session:
-        return _error(401, 'Unauthorized')
+        return _error(401, 'Unauthorized', 'auth_me')
     exp = _parse_iso(session.get('expires_at'))
     if not exp or exp <= _now():
-        return _error(401, 'Unauthorized')
+        return _error(401, 'Unauthorized', 'auth_me')
     user_id = session.get('user_id')
     if user_id is None:
-        return _error(401, 'Unauthorized')
-    try:
-        res = _call_db(transport, 'users', 'get_by_id', {'id': user_id})
-        _db_error_code, _db_error_message = _db_error(res)
-        user = _extract_user(res)
-    except Exception as exc:
-        _db_error_code = type(exc).__name__
-        _db_error_message = str(exc)
-        user = None
+        return _error(401, 'Unauthorized', 'auth_me')
+    res = _call_db(transport, 'users', 'get_by_id', {'id': user_id})
+    _db_error_code, _db_error_message = _db_error(res)
+    user = _extract_user(res)
     if not user:
-        return _error(401, 'Unauthorized')
-    return _respond(200, _public_user(user))
+        return _error(401, 'Unauthorized', 'auth_me')
+    return _respond(200, _public_user(user), 'auth_me')
 
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
@@ -619,11 +650,14 @@ def handle(inputs, transport):
     if not action:
         action = _field(inputs, 'action')
     if action == 'auth_register':
-        return _flatten(_register(inputs, transport))
+        return _flatten(_register(inputs, transport), 'auth_register')
     if action == 'auth_login':
-        return _flatten(_login(inputs, transport))
+        return _flatten(_login(inputs, transport), 'auth_login')
     if action == 'auth_me':
-        return _flatten(_me(inputs, transport))
+        try:
+            return _flatten(_me(inputs, transport), 'auth_me')
+        except Exception as exc:
+            return _flatten(_error(500, str(exc) or 'Internal error', 'auth_me'), 'auth_me')
     if action == 'seed_admin':
         try:
             _seed_admin(transport)
@@ -635,5 +669,5 @@ def handle(inputs, transport):
                 inputs.update(_inputs_snapshot)
             except Exception:
                 pass
-        return _flatten(_respond(200, {'ok': True}))
-    return _flatten(_error(400, 'Unknown action'))
+        return _flatten(_respond(200, {'ok': True}, 'seed_admin'), 'seed_admin')
+    return _flatten(_error(400, 'Unknown action'), action if isinstance(action, str) else None)

@@ -452,7 +452,7 @@
     "logic": {
       "actions": {
         "create_session": {
-          "description": "Insert session with SHA-256 token_hash only (64 hex chars, reject bool/non-int user_id, never raw token/token fields), return created row/id; validation/IntegrityError returns ok:false success:false error code id/session/row/data None",
+          "description": "Insert session with SHA-256 token_hash only (64 lowercase hex chars, reject bool/non-int user_id, never raw token/token fields), return created row/id; validation/IntegrityError returns ok:false success:false error code id/session/row/data None",
           "inputs": {
             "expires_at": "string",
             "token_hash": "string",
@@ -1104,11 +1104,12 @@
             "password": "string"
           },
           "outputs": {
-            "expires_at": "string",
+            "error": "string?",
+            "expires_at": "string?",
             "status": "int",
-            "token": "string",
-            "token_type": "string",
-            "user": "dict"
+            "token": "string?",
+            "token_type": "string?",
+            "user": "dict?"
           }
         },
         "auth_me": {
@@ -1120,10 +1121,11 @@
             "token": "string?"
           },
           "outputs": {
-            "email": "string",
-            "id": "int",
-            "name": "string",
-            "role": "string",
+            "email": "string?",
+            "error": "string?",
+            "id": "int?",
+            "name": "string?",
+            "role": "string?",
             "status": "int"
           }
         },
@@ -1134,16 +1136,18 @@
             "password": "string"
           },
           "outputs": {
-            "email": "string",
-            "id": "int",
-            "name": "string",
-            "role": "string",
+            "email": "string?",
+            "error": "string?",
+            "id": "int?",
+            "name": "string?",
+            "role": "string?",
             "status": "int"
           }
         },
         "seed_admin": {
           "inputs": {},
           "outputs": {
+            "error": "string?",
             "ok": "boolean",
             "status": "int"
           }
@@ -1295,7 +1299,9 @@
           "outputs": {
             "body": "string?",
             "created_at": "string?",
+            "error": "string?",
             "id": "int?",
+            "status": "int?",
             "task_id": "int?",
             "user_id": "int?"
           }
@@ -1315,9 +1321,11 @@
             "token": "string?"
           },
           "outputs": {
+            "error": "string?",
             "items": "list",
-            "limit": "int",
-            "page": "int",
+            "limit": "int?",
+            "page": "int?",
+            "status": "int?",
             "total": "int"
           }
         }
@@ -1355,6 +1363,7 @@
         "items": "list?",
         "limit": "int?",
         "page": "int?",
+        "status": "int?",
         "task_id": "int?",
         "total": "int?",
         "user_id": "int?"
@@ -1501,8 +1510,9 @@
             "user_id": "int?"
           },
           "outputs": {
+            "error": "string?",
             "project_id": "int",
-            "status": "int",
+            "status": "int?",
             "user_id": "int"
           }
         },
@@ -1516,9 +1526,10 @@
           },
           "outputs": {
             "created_at": "string?",
+            "error": "string?",
             "id": "int",
             "name": "string",
-            "status": "int"
+            "status": "int?"
           }
         },
         "projects_list": {
@@ -1529,8 +1540,9 @@
             "token": "string?"
           },
           "outputs": {
+            "error": "string?",
             "items": "list",
-            "status": "int"
+            "status": "int?"
           }
         },
         "projects_remove_member": {
@@ -1545,8 +1557,9 @@
             "user_id": "int?"
           },
           "outputs": {
+            "error": "string?",
             "project_id": "int",
-            "status": "int",
+            "status": "int?",
             "user_id": "int"
           }
         }
@@ -1757,6 +1770,7 @@
         "tasks_create": {
           "inputs": {
             "Authorization": "string?",
+            "access_token": "string?",
             "assignee_id": "int?",
             "authorization": "string?",
             "body": "dict?",
@@ -1766,6 +1780,7 @@
             "headers": "dict?",
             "id": "int?",
             "params": "dict?",
+            "payload": "dict?",
             "project_id": "int?",
             "query": "dict?",
             "request": "dict?",
@@ -1775,20 +1790,24 @@
             "token": "string?"
           },
           "outputs": {
-            "id": "int",
-            "item": "dict",
-            "task": "dict"
+            "error": "string?",
+            "id": "int?",
+            "item": "dict?",
+            "status": "int?",
+            "task": "dict?"
           }
         },
         "tasks_delete": {
           "inputs": {
             "Authorization": "string?",
+            "access_token": "string?",
             "authorization": "string?",
             "body": "dict?",
             "data": "dict?",
             "headers": "dict?",
             "id": "int?",
             "params": "dict?",
+            "payload": "dict?",
             "project_id": "int?",
             "query": "dict?",
             "request": "dict?",
@@ -1796,13 +1815,16 @@
             "token": "string?"
           },
           "outputs": {
-            "deleted": "boolean",
-            "id": "int"
+            "deleted": "boolean?",
+            "error": "string?",
+            "id": "int?",
+            "status": "int?"
           }
         },
         "tasks_list": {
           "inputs": {
             "Authorization": "string?",
+            "access_token": "string?",
             "assignee_id": "int?",
             "authorization": "string?",
             "body": "dict?",
@@ -1813,6 +1835,7 @@
             "offset": "int?",
             "page": "int?",
             "params": "dict?",
+            "payload": "dict?",
             "project_id": "int?",
             "q": "string?",
             "query": "dict?",
@@ -1824,15 +1847,18 @@
             "token": "string?"
           },
           "outputs": {
-            "items": "list",
-            "limit": "int",
-            "page": "int",
-            "total": "int"
+            "error": "string?",
+            "items": "list?",
+            "limit": "int?",
+            "page": "int?",
+            "status": "int?",
+            "total": "int?"
           }
         },
         "tasks_update": {
           "inputs": {
             "Authorization": "string?",
+            "access_token": "string?",
             "assignee_id": "int?",
             "authorization": "string?",
             "body": "dict?",
@@ -1843,6 +1869,7 @@
             "headers": "dict?",
             "id": "int?",
             "params": "dict?",
+            "payload": "dict?",
             "project_id": "int?",
             "query": "dict?",
             "request": "dict?",
@@ -1853,9 +1880,11 @@
             "version": "int?"
           },
           "outputs": {
-            "id": "int",
-            "item": "dict",
-            "task": "dict"
+            "error": "string?",
+            "id": "int?",
+            "item": "dict?",
+            "status": "int?",
+            "task": "dict?"
           }
         }
       },
@@ -1874,6 +1903,7 @@
       ],
       "inputs": {
         "Authorization": "string?",
+        "access_token": "string?",
         "action": "string?",
         "assignee_id": "int?",
         "authorization": "string?",
@@ -1888,6 +1918,7 @@
         "offset": "int?",
         "page": "int?",
         "params": "dict?",
+        "payload": "dict?",
         "project_id": "int?",
         "q": "string?",
         "query": "dict?",
@@ -1900,7 +1931,6 @@
         "version": "int?"
       },
       "outputs": {
-        "_response": "dict?",
         "deleted": "boolean?",
         "error": "string?",
         "id": "int?",
@@ -1908,6 +1938,7 @@
         "items": "list?",
         "limit": "int?",
         "page": "int?",
+        "status": "int?",
         "task": "dict?",
         "total": "int?"
       }
@@ -1961,12 +1992,17 @@
             "action": "string?",
             "authorization": "string?",
             "body": "dict?",
+            "data": "dict?",
             "headers": "dict?",
+            "params": "dict?",
+            "payload": "dict?",
+            "request": "dict?",
             "token": "string?"
           },
           "outputs": {
             "error": "string?",
-            "items": "list?"
+            "items": "list?",
+            "status": "int?"
           }
         }
       },
@@ -1982,12 +2018,17 @@
         "action": "string?",
         "authorization": "string?",
         "body": "dict?",
+        "data": "dict?",
         "headers": "dict?",
+        "params": "dict?",
+        "payload": "dict?",
+        "request": "dict?",
         "token": "string?"
       },
       "outputs": {
         "error": "string?",
-        "items": "list?"
+        "items": "list?",
+        "status": "int?"
       }
     },
     "name": "users"

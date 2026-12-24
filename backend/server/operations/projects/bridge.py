@@ -3,9 +3,10 @@ import os
 # CORS restricted to FRONTEND_ORIGIN env only (no wildcard)
 CORS = {
     "allowed_origin_env": "FRONTEND_ORIGIN",
+    "wildcard_if_unset": False,
+    "allow_wildcard": False,
     "allowed_methods": ["GET", "POST", "DELETE"],
     "allowed_headers": ["Authorization", "Content-Type"],
-    "allow_wildcard": False,
 }
 
 

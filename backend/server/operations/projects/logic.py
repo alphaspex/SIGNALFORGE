@@ -6,24 +6,42 @@ from datetime import datetime, timezone
 def _resp(status, payload):
     out = dict(payload)
     out['status'] = status
-    out['_response'] = {'status': status, 'body': payload}
     return out
 
 
 def _err(status, msg):
-    return _resp(status, {'error': msg})
+    return {'error': msg, 'status': status}
+
+
+def _err_list(status, msg):
+    return {'items': [], 'status': status, 'error': msg}
+
+
+def _err_create(status, msg):
+    return {'id': None, 'name': None, 'created_at': None, 'status': status, 'error': msg}
+
+
+def _err_member(status, msg, pid=None, uid=None):
+    return {'project_id': pid, 'user_id': uid, 'status': status, 'error': msg}
 
 
 def _call_db(transport, table, action, payload):
     bare = table[3:] if isinstance(table, str) and table.startswith('db/') else table
-    try:
-        return transport['call_db'](bare, action, payload)
-    except TypeError:
-        return transport['call_db']('db/' + bare, action, payload)
-    except RuntimeError as e:
-        if 'is not loaded' in str(e):
-            return transport['call_db']('db/' + bare, action, payload)
-        raise
+    fn = transport['call_db']
+    last = None
+    for t in (bare, 'db/' + bare):
+        attempts = (
+            lambda t=t: fn(t, action, payload),
+            lambda t=t: fn(table=t, action=action, payload=payload),
+            lambda t=t: fn(t, action, payload=payload),
+            lambda t=t: fn({'table': t, 'action': action, 'payload': payload}),
+        )
+        for att in attempts:
+            try:
+                return att()
+            except Exception as e:
+                last = e
+    raise last
 
 def _get_nested(inputs, key):
     if not isinstance(inputs, dict):
@@ -72,7 +90,7 @@ def _extract_token(inputs):
         if c:
             return c
     # nested body/data/payload headers and direct fields
-    for k in ('body', 'data', 'payload', 'params', 'query'):
+    for k in ('body', 'data', 'payload', 'params', 'query', 'request'):
         sub = inputs.get(k)
         if isinstance(sub, dict):
             if isinstance(sub.get('headers'), dict):
@@ -322,7 +340,7 @@ def handle(inputs, transport):
     if action == 'projects_list':
         user, err = _auth(inputs, transport)
         if err:
-            return err
+            return _err_list(err.get('status', 401), err.get('error', 'unauthorized'))
         if _is_admin(user):
             res = _call_db(transport, 'projects', 'list_all', {})
             rows = _extract_list(res, 'projects', 'items', 'rows')
@@ -349,18 +367,18 @@ def handle(inputs, transport):
             n = _normalize_project(r)
             if n is not None:
                 items.append(n)
-        return _resp(200, {'items': items})
+        return {'items': items, 'status': 200}
 
     if action == 'projects_create':
         user, err = _auth(inputs, transport)
         if err:
-            return err
+            return _err_create(err.get('status', 401), err.get('error', 'unauthorized'))
         if not _is_admin(user):
-            return _err(403, 'forbidden')
+            return _err_create(403, 'forbidden')
         body = _body(inputs)
         name_raw = body.get('name') if 'name' in body else inputs.get('name')
         if not isinstance(name_raw, str) or not name_raw.strip():
-            return _err(400, 'name is required')
+            return _err_create(400, 'name is required')
         name = name_raw.strip()
         res = _call_db(transport, 'projects', 'create_project', {'name': name})
         project = _extract_project(res)
@@ -370,7 +388,7 @@ def handle(inputs, transport):
         if new_id is None and isinstance(res, dict):
             new_id = _to_int(res.get('id'))
         if new_id is None:
-            return _err(500, 'failed to create project')
+            return _err_create(500, 'failed to create project')
         uid = _current_id(user)
         try:
             _call_db(transport, 'memberships', 'add_membership', {'user_id': uid, 'project_id': new_id})
@@ -381,73 +399,72 @@ def handle(inputs, transport):
             proj_out['id'] = new_id
         if 'name' not in proj_out:
             proj_out['name'] = name
-        # ensure created_at key if available in project
-        return _resp(201, proj_out)
+        return {'id': proj_out.get('id'), 'name': proj_out.get('name'), 'created_at': proj_out.get('created_at'), 'status': 201}
 
     if action == 'projects_add_member':
         effective_project_id = _project_id_from(inputs)
         pid = effective_project_id
         user, err = _auth(inputs, transport)
         if err:
-            return err
+            return _err_member(err.get('status', 401), err.get('error', 'unauthorized'), pid, None)
         if not _is_admin(user):
-            return _err(403, 'forbidden')
+            return _err_member(403, 'forbidden', pid, None)
         if pid is None or pid <= 0:
-            return _err(400, 'invalid project id')
+            return _err_member(400, 'invalid project id', pid, None)
         res = _call_db(transport, 'projects', 'get_by_id', {'id': pid})
         project = _extract_project(res)
         if not project:
-            return _err(404, 'project not found')
+            return _err_member(404, 'project not found', pid, None)
         body = _body(inputs)
         target_id = None
         if 'user_id' in body and body.get('user_id') is not None:
             target_id = _to_int(body.get('user_id'))
             if target_id is None or target_id <= 0:
-                return _err(400, 'invalid user_id')
+                return _err_member(400, 'invalid user_id', pid, None)
             ures = _call_db(transport, 'users', 'get_by_id', {'id': target_id})
             tuser = _extract_user(ures)
             if not tuser:
-                return _err(404, 'user not found')
+                return _err_member(404, 'user not found', pid, target_id)
             target_id = _to_int(tuser.get('id')) or target_id
         elif 'user_id' in inputs and inputs.get('user_id') is not None:
             target_id = _to_int(inputs.get('user_id'))
             if target_id is None or target_id <= 0:
-                return _err(400, 'invalid user_id')
+                return _err_member(400, 'invalid user_id', pid, None)
             ures = _call_db(transport, 'users', 'get_by_id', {'id': target_id})
             tuser = _extract_user(ures)
             if not tuser:
-                return _err(404, 'user not found')
+                return _err_member(404, 'user not found', pid, target_id)
             target_id = _to_int(tuser.get('id')) or target_id
         elif body.get('email') or inputs.get('email'):
             email = body.get('email') or inputs.get('email')
             if not isinstance(email, str) or not email.strip():
-                return _err(400, 'invalid email')
+                return _err_member(400, 'invalid email', pid, None)
             ures = _call_db(transport, 'users', 'get_by_email', {'email': email.strip()})
             tuser = _extract_user(ures)
             if not tuser:
-                return _err(404, 'user not found')
+                return _err_member(404, 'user not found', pid, None)
             target_id = _to_int(tuser.get('id'))
             if target_id is None:
-                return _err(404, 'user not found')
+                return _err_member(404, 'user not found', pid, None)
         else:
-            return _err(400, 'user_id or email is required')
+            return _err_member(400, 'user_id or email is required', pid, None)
         _call_db(transport, 'memberships', 'add_membership', {'project_id': pid, 'user_id': target_id})
-        return _resp(200, {'project_id': pid, 'user_id': target_id})
+        return {'project_id': pid, 'user_id': target_id, 'status': 200}
 
     if action == 'projects_remove_member':
         effective_project_id = _project_id_from(inputs)
         pid = effective_project_id
         user, err = _auth(inputs, transport)
         if err:
-            return err
+            return _err_member(err.get('status', 401), err.get('error', 'unauthorized'), pid, None)
         if not _is_admin(user):
-            return _err(403, 'forbidden')
+            return _err_member(403, 'forbidden', pid, None)
         if pid is None or pid <= 0:
-            return _err(400, 'invalid project id')
+            return _err_member(400, 'invalid project id', pid, None)
         res = _call_db(transport, 'projects', 'get_by_id', {'id': pid})
         project = _extract_project(res)
         if not project:
-            return _err(404, 'project not found')
+            return _err_member(404, 'project not found', pid, None)
         body = _body(inputs)
         raw_uid = None
         if isinstance(body, dict) and body.get('user_id') is not None:
@@ -457,7 +474,6 @@ def handle(inputs, transport):
         elif inputs.get('user_id') is not None:
             raw_uid = inputs.get('user_id')
         else:
-            # search any nested container
             for k in ('params', 'path_params'):
                 v = inputs.get(k)
                 if isinstance(v, dict) and v.get('user_id') is not None:
@@ -465,16 +481,16 @@ def handle(inputs, transport):
                     break
         target_id = _to_int(raw_uid) if raw_uid is not None else None
         if target_id is None or target_id <= 0:
-            return _err(400, 'invalid user_id')
+            return _err_member(400, 'invalid user_id', pid, None)
         ures = _call_db(transport, 'users', 'get_by_id', {'id': target_id})
         tuser = _extract_user(ures)
         if not tuser:
-            return _err(404, 'user not found')
+            return _err_member(404, 'user not found', pid, target_id)
         _call_db(transport, 'memberships', 'remove_membership', {'project_id': pid, 'user_id': target_id})
         try:
             _call_db(transport, 'tasks', 'unassign_by_user_in_project', {'project_id': pid, 'user_id': target_id})
         except Exception:
             pass
-        return _resp(200, {'project_id': pid, 'user_id': target_id})
+        return {'project_id': pid, 'user_id': target_id, 'status': 200}
 
-    return _err(404, 'unknown action')
+    return {'items': [], 'status': 404, 'error': 'unknown action'}

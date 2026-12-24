@@ -95,7 +95,7 @@ def handle(inputs, transport):
             expires_at = inputs.get('expires_at')
             if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
                 return {'ok': False, 'success': False, 'error': 'user_id must be int > 0', 'code': 'validation_error', 'id': None, 'session': None, 'row': None, 'data': None}
-            _hex = '0123456789abcdefABCDEF'
+            _hex = '0123456789abcdef'
             if not isinstance(token_hash, str) or len(token_hash) != 64 or any(_c not in _hex for _c in token_hash):
                 return {'ok': False, 'success': False, 'error': 'token_hash must be SHA256 hex (64 hex chars)', 'code': 'validation_error', 'id': None, 'session': None, 'row': None, 'data': None}
             if not isinstance(expires_at, str) or not expires_at:

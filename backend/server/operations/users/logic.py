@@ -17,10 +17,16 @@ def _clean_token(val):
 def _token_from_direct(d):
     if not isinstance(d, dict):
         return None
+    # Exact keys first, then case-insensitive keys
     for key in ('Authorization', 'authorization', 'token', 'access_token'):
         t = _clean_token(d.get(key))
         if t:
             return t
+    for k, v in d.items():
+        if isinstance(k, str) and k.lower() in ('authorization', 'token', 'access_token'):
+            t = _clean_token(v)
+            if t:
+                return t
     return None
 
 
@@ -38,26 +44,43 @@ def _token_from_headers(headers):
 def _extract_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    t = _token_from_direct(inputs)
-    if t:
-        return t
-    t = _token_from_headers(inputs.get('headers'))
-    if t:
-        return t
-    body = inputs.get('body')
-    if isinstance(body, dict):
-        t = _token_from_direct(body)
+    # BFS over top-level and nested body/data/params/request/payload/headers
+    queue = [inputs]
+    seen = set()
+    while queue:
+        cur = queue.pop(0)
+        if not isinstance(cur, dict):
+            continue
+        cid = id(cur)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        t = _token_from_direct(cur)
         if t:
             return t
-        t = _token_from_headers(body.get('headers'))
+        t = _token_from_headers(cur.get('headers'))
         if t:
             return t
-    for container in (inputs, body if isinstance(body, dict) else None):
-        if isinstance(container, dict):
-            for key in ('raw_token', 'rawToken'):
-                t = _clean_token(container.get(key))
-                if t:
-                    return t
+        # headers dict itself case-insensitive
+        headers = cur.get('headers')
+        if isinstance(headers, dict):
+            t = _token_from_headers(headers)
+            if t:
+                return t
+            queue.append(headers)
+        for key in ('body', 'data', 'params', 'request', 'payload', 'headers'):
+            v = cur.get(key)
+            if isinstance(v, dict):
+                queue.append(v)
+        # Also any other nested dicts (e.g. nested headers containers)
+        for v in cur.values():
+            if isinstance(v, dict) and v not in queue:
+                # Only enqueue dicts that might contain token/headers to avoid loops; seen guard handles cycles
+                queue.append(v)
+        for key in ('raw_token', 'rawToken'):
+            t = _clean_token(cur.get(key))
+            if t:
+                return t
     return None
 
 
@@ -88,25 +111,41 @@ def _is_expired(expires_at):
 
 
 def _err(status, message):
-    return {'error': message, '_response': {'status': status, 'body': {'error': message}}}
+    return {'items': [], 'error': message, 'status': status}
 
 
 def _call_db(transport, table, action, payload):
-    # Canonical bare name first ('sessions'/'users'); framework dispatcher
-    # prefixes 'db/' again (live doubled 'db/db/' error), so bare is canonical.
-    # On TypeError or RuntimeError containing 'is not loaded', try audited
-    # alternate prefixed shape 'db/<table>'. Other errors propagate unchanged
-    # so callers preserve existing 401/500 mapping; do not swallow into success.
-    try:
-        return transport['call_db'](table, action, payload)
-    except TypeError:
-        alt = table if table.startswith('db/') else 'db/' + table
-        return transport['call_db'](alt, action, payload)
-    except RuntimeError as e:
-        if 'is not loaded' not in str(e):
-            raise
-        alt = table if table.startswith('db/') else 'db/' + table
-        return transport['call_db'](alt, action, payload)
+    # Robust identical to operations/auth: try bare table then 'db/<table>'
+    # on ANY exception, trying both transport['call_db'] signatures used by
+    # auth (positional (table, action, payload) and alternate dict/keyword
+    # forms) before giving up. Only raise after all forms fail.
+    call = transport['call_db']
+    alt = table if table.startswith('db/') else 'db/' + table
+    bare = table[3:] if table.startswith('db/') else table
+    tables = []
+    for t in (bare, alt):
+        if t not in tables:
+            tables.append(t)
+    attempts = []
+    for tbl in tables:
+        attempts.append(lambda tbl=tbl: call(tbl, action, payload))
+    for tbl in tables:
+        merged = {'action': action}
+        if isinstance(payload, dict):
+            merged.update(payload)
+        attempts.append(lambda tbl=tbl, merged=merged: call(tbl, merged))
+    for tbl in tables:
+        attempts.append(lambda tbl=tbl: call(tbl, action, payload=payload))
+    last_exc = None
+    for fn in attempts:
+        try:
+            return fn()
+        except Exception as e:
+            last_exc = e
+            continue
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError('call_db unavailable')
 
 
 def handle(inputs, transport):
@@ -163,6 +202,6 @@ def handle(inputs, transport):
             if not isinstance(row, dict):
                 continue
             items.append({'id': row.get('id'), 'name': row.get('name'), 'email': row.get('email'), 'role': row.get('role')})
-        return {'items': items, '_response': {'status': 200, 'body': {'items': items}}}
+        return {'items': items, 'status': 200}
     except Exception:
         return _err(500, 'internal server error')
