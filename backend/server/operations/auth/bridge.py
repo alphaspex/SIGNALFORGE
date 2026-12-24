@@ -12,22 +12,32 @@ CORS_ORIGIN = FRONTEND_ORIGIN
 
 
 def _inputs_dict(inputs):
-    if isinstance(inputs, dict):
-        body = inputs.get('body') if isinstance(inputs.get('body'), dict) else {}
-        merged = dict(body)
-        for k, v in inputs.items():
-            if k != 'body':
-                merged[k] = v
-        return merged
-    return {}
+    if not isinstance(inputs, dict):
+        return {}
+    merged = {}
+    for key in ('_request', 'request', 'params', 'data', 'body'):
+        nested = inputs.get(key)
+        if isinstance(nested, dict):
+            for k, v in nested.items():
+                if k not in ('body', 'data', 'params', 'request', '_request'):
+                    merged[k] = v
+            for subkey in ('_request', 'request', 'params', 'data', 'body'):
+                sub = nested.get(subkey)
+                if isinstance(sub, dict):
+                    for k, v in sub.items():
+                        if k not in ('body', 'data', 'params', 'request', '_request'):
+                            merged[k] = v
+    for k, v in inputs.items():
+        if k not in ('body', 'data', 'params', 'request', '_request'):
+            merged[k] = v
+    return merged
 
 
 def _field(inputs, name):
     data = _inputs_dict(inputs)
     if name in data and data[name] is not None:
-        return data[name]
-    if isinstance(inputs, dict) and isinstance(inputs.get('body'), dict):
-        return inputs['body'].get(name)
+        value = data[name]
+        return value.strip() if isinstance(value, str) else value
     return None
 
 

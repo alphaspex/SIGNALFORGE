@@ -3,7 +3,8 @@ import re
 
 # TitanKron operations bridge for tasks capability.
 # Defines incoming HTTP routes, outbound DB bridges, and validation/auth rules.
-# CORS is restricted to FRONTEND_ORIGIN env only (no wildcard).
+# CORS is restricted to FRONTEND_ORIGIN env only (no wildcard, wildcard_if_unset=false).
+# Pass-through when no Origin header so request reaches logic (never 422/403 before logic).
 
 FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "")
 
@@ -43,105 +44,70 @@ def _valid_date(v):
     except Exception:
         return False
 
+def _extract_origin(inputs):
+    if not isinstance(inputs, dict):
+        return None
+    containers = [inputs]
+    for key in ("headers", "request", "meta", "data", "params", "body", "query"):
+        v = inputs.get(key)
+        if isinstance(v, dict):
+            containers.append(v)
+            for subkey in ("headers", "request", "meta", "data"):
+                sv = v.get(subkey)
+                if isinstance(sv, dict):
+                    containers.append(sv)
+    for container in containers:
+        if not isinstance(container, dict):
+            continue
+        for k, val in container.items():
+            if isinstance(k, str) and k.lower() == "origin" and val:
+                return val
+    return None
+
 def require_auth(inputs, transport):
-    # Pass-through to logic: do not block, do not do raw-token db/sessions lookup in bridge.
-    # Logic _auth will return 401 {error} via db/sessions.get_by_token_hash + db/users.get_by_id.
     return (True, "")
 
 def require_member_or_admin(inputs, transport):
-    # Pass-through / non-blocking: logic's 403/404 handling is authoritative and not pre-empted.
     return (True, "")
 
 def validate_tasks_list(inputs, transport):
-    status = _get_field(inputs, "status")
-    if status is not None and status not in ("todo", "doing", "done"):
-        return (False, "400 invalid status: must be todo|doing|done")
-    assignee_id = _get_field(inputs, "assignee_id")
-    if assignee_id is not None and not _is_int(assignee_id):
-        try:
-            assignee_id = int(assignee_id)
-        except Exception:
-            return (False, "400 assignee_id must be int")
-    page = _get_field(inputs, "page")
-    if page is not None:
-        try:
-            page = int(page)
-        except Exception:
-            return (False, "400 page must be int >=1")
-        if page < 1:
-            return (False, "400 page must be >=1")
-    limit = _get_field(inputs, "limit")
-    if limit is not None:
-        try:
-            limit = int(limit)
-        except Exception:
-            return (False, "400 limit must be int")
-        if limit < 1:
-            return (False, "400 limit must be >=1")
-        if limit > 100:
-            limit = 100
-    for field in ("search", "q", "title"):
-        v = _get_field(inputs, field)
-        if v is not None and not isinstance(v, str):
-            return (False, "400 %s must be string" % field)
     return (True, "")
 
 def validate_tasks_create(inputs, transport):
-    title = _get_field(inputs, "title")
-    if title is None or not isinstance(title, str) or not title.strip():
-        return (False, "400 title required non-empty")
-    status = _get_field(inputs, "status")
-    if status is not None and status not in ("todo", "doing", "done"):
-        return (False, "400 invalid status: must be todo|doing|done")
-    due_date = _get_field(inputs, "due_date")
-    if due_date is not None and not _valid_date(due_date):
-        return (False, "400 due_date must be YYYY-MM-DD or null")
-    assignee_id = _get_field(inputs, "assignee_id")
-    if assignee_id is not None and not _is_int(assignee_id):
-        return (False, "400 assignee_id must be int or null")
     return (True, "")
 
 def validate_tasks_update(inputs, transport):
-    version = _get_field(inputs, "version")
-    if version is None:
-        version = _get_field(inputs, "expected_version")
-    if version is None or not _is_int(version):
-        return (False, "400 version required int")
-    status = _get_field(inputs, "status")
-    if status is not None and status not in ("todo", "doing", "done"):
-        return (False, "400 invalid status: must be todo|doing|done")
-    title = _get_field(inputs, "title")
-    if title is not None and (not isinstance(title, str) or not title.strip()):
-        return (False, "400 title must be non-empty if present")
-    due_date = _get_field(inputs, "due_date")
-    if due_date is not None and not _valid_date(due_date):
-        return (False, "400 due_date must be YYYY-MM-DD or null")
-    assignee_id = _get_field(inputs, "assignee_id")
-    if assignee_id is not None and not _is_int(assignee_id):
-        return (False, "400 assignee_id must be int or null")
     return (True, "")
 
 def validate_tasks_delete(inputs, transport):
-    tid = _get_field(inputs, "id")
-    if tid is None:
-        tid = _get_field(inputs, "task_id")
-    if tid is None or not _is_int(tid) or tid <= 0:
-        return (False, "400 id must be positive int")
     return (True, "")
 
 def cors_restricted(inputs, transport):
-    origin = FRONTEND_ORIGIN
-    if not origin or origin == "*":
-        return (False, "403 CORS origin not configured")
+    origin = _extract_origin(inputs)
+    if not origin:
+        return (True, "")
+    allowed = os.environ.get("FRONTEND_ORIGIN", "") or FRONTEND_ORIGIN
+    if allowed and allowed != "*" and origin == allowed:
+        try:
+            if isinstance(transport, dict):
+                headers = transport.get("cors_headers")
+                if isinstance(headers, dict):
+                    headers["Access-Control-Allow-Origin"] = allowed
+                    headers["Vary"] = "Origin"
+                else:
+                    transport["cors_headers"] = {"Access-Control-Allow-Origin": allowed, "Vary": "Origin"}
+        except Exception:
+            pass
+        return (True, "")
     return (True, "")
 
 RULES = [
     {"fn": "require_auth"},
     {"fn": "require_member_or_admin"},
     {"fn": "cors_restricted"},
-    {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401 {error} if missing/invalid/expired (bridge require_auth is pass-through, no Authorization required field rule)"},
-    {"authorization": "admin-or-member via logic db/memberships.is_member else 403, 404 for missing project/task (bridge require_member_or_admin is pass-through)"},
-    {"cors": "restricted to FRONTEND_ORIGIN env only (no wildcard)"},
+    {"auth": "bearer", "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id; bridge require_auth is pass-through, no Authorization required rule"},
+    {"authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id; bridge require_member_or_admin is pass-through"},
+    {"cors": "pass-through when no Origin, restricted to FRONTEND_ORIGIN only when Origin present and matches, no wildcard, wildcard_if_unset=false", "wildcard_if_unset": False},
 ]
 
 ROUTES = [
@@ -156,12 +122,9 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_list"},
             {"fn": "cors_restricted"},
-            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
-            {"status": "todo|doing|done else 400"},
-            {"assignee_id": "int"},
-            {"page": ">=1 default 1"},
-            {"limit": "default 20 max 100"},
-            {"search_q_title": "string"},
+            {"auth": "bearer", "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"},
+            {"authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id"},
+            {"logic_validation": "after auth logic-side: status todo|doing|done, assignee_id int, page>=1, limit default 20 max 100, search/q/title string; bridge validator is pass-through"},
         ],
     },
     {
@@ -175,11 +138,9 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_create"},
             {"fn": "cors_restricted"},
-            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
-            {"title": "required non-empty"},
-            {"status": "enum default todo"},
-            {"due_date": "YYYY-MM-DD or null"},
-            {"assignee_id": "int-or-null"},
+            {"auth": "bearer", "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"},
+            {"authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id"},
+            {"logic_validation": "after auth logic-side: title required non-empty, status enum default todo, due_date YYYY-MM-DD or null, assignee_id int-or-null; bridge validator is pass-through"},
         ],
     },
     {
@@ -193,12 +154,9 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_update"},
             {"fn": "cors_restricted"},
-            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
-            {"version": "required int else 400"},
-            {"status": "enum"},
-            {"title": "non-empty if present"},
-            {"due_date": "YYYY-MM-DD or null"},
-            {"assignee_id": "int-or-null"},
+            {"auth": "bearer", "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"},
+            {"authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id"},
+            {"logic_validation": "after auth logic-side: version required int, status enum, title non-empty if present, due_date YYYY-MM-DD or null, assignee_id int-or-null; bridge validator is pass-through"},
         ],
     },
     {
@@ -212,8 +170,9 @@ ROUTES = [
             {"fn": "require_member_or_admin"},
             {"fn": "validate_tasks_delete"},
             {"fn": "cors_restricted"},
-            {"auth": "bearer", "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"},
-            {"id": "positive int"},
+            {"auth": "bearer", "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"},
+            {"authorization": "logic-side 403 via db/memberships.is_member, 404 via db/tasks.get_by_id"},
+            {"logic_validation": "after auth logic-side: id positive int; bridge validator is pass-through"},
         ],
     },
 ]

@@ -205,21 +205,26 @@ def _to_int(val):
 
 
 def _project_id_from(inputs):
-    # search many locations
-    containers = []
-    if isinstance(inputs, dict):
-        containers.append(inputs)
-        for k in ('params', 'path_params', 'query', 'body', 'data', 'payload'):
-            v = inputs.get(k)
-            if isinstance(v, dict):
-                containers.append(v)
-    for c in containers:
-        for k in ('project_id', 'id'):
-            if k in c and c.get(k) is not None:
-                iv = _to_int(c.get(k))
-                if iv is not None:
-                    return iv
-                # if present but invalid, continue searching? return None marker handled by caller via raw check
+    if not isinstance(inputs, dict):
+        return None
+    def _pick(container, keys):
+        if isinstance(container, dict):
+            for k in keys:
+                if container.get(k) is not None:
+                    iv = _to_int(container.get(k))
+                    if iv is not None:
+                        return iv
+        return None
+    v = _pick(inputs, ('project_id', 'id'))
+    if v is not None:
+        return v
+    v = _pick(inputs.get('params'), ('id', 'project_id'))
+    if v is not None:
+        return v
+    for ck in ('body', 'data', 'payload', 'request', 'path_params', 'query'):
+        v = _pick(inputs.get(ck), ('project_id', 'id'))
+        if v is not None:
+            return v
     return None
 
 
@@ -369,12 +374,13 @@ def handle(inputs, transport):
         return _resp(201, proj_out)
 
     if action == 'projects_add_member':
+        effective_project_id = _project_id_from(inputs)
+        pid = effective_project_id
         user, err = _auth(inputs, transport)
         if err:
             return err
         if not _is_admin(user):
             return _err(403, 'forbidden')
-        pid = _project_id_from(inputs)
         if pid is None or pid <= 0:
             return _err(400, 'invalid project id')
         res = transport['call_db']('db/projects', 'get_by_id', {'id': pid})
@@ -418,12 +424,13 @@ def handle(inputs, transport):
         return _resp(200, {'project_id': pid, 'user_id': target_id})
 
     if action == 'projects_remove_member':
+        effective_project_id = _project_id_from(inputs)
+        pid = effective_project_id
         user, err = _auth(inputs, transport)
         if err:
             return err
         if not _is_admin(user):
             return _err(403, 'forbidden')
-        pid = _project_id_from(inputs)
         if pid is None or pid <= 0:
             return _err(400, 'invalid project id')
         res = transport['call_db']('db/projects', 'get_by_id', {'id': pid})

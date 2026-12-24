@@ -459,10 +459,13 @@
             "user_id": "int"
           },
           "outputs": {
+            "data": "dict?",
             "error": "string?",
             "id": "int?",
             "ok": "boolean?",
-            "session": "dict?"
+            "row": "dict?",
+            "session": "dict?",
+            "success": "boolean?"
           }
         },
         "delete_by_token_hash": {
@@ -506,6 +509,8 @@
             "token_hash": "string"
           },
           "outputs": {
+            "data": "dict?",
+            "row": "dict?",
             "session": "dict?"
           }
         },
@@ -530,12 +535,15 @@
       },
       "outputs": {
         "count": "int?",
+        "data": "dict?",
         "deleted": "boolean?",
         "deleted_count": "int?",
         "error": "string?",
         "id": "int?",
         "ok": "boolean?",
+        "row": "dict?",
         "session": "dict?",
+        "success": "boolean?",
         "table": "string?"
       }
     },
@@ -1173,7 +1181,6 @@
       ],
       "inputs": {
         "Authorization": "string?",
-        "access_token": "string?",
         "action": "string?",
         "authorization": "string?",
         "body": "dict?",
@@ -1213,6 +1220,9 @@
           "route_id": "comments_list",
           "rules": [
             {
+              "fn": "cors_restricted"
+            },
+            {
               "fn": "require_auth"
             },
             {
@@ -1237,6 +1247,9 @@
           "route_id": "comments_create",
           "rules": [
             {
+              "fn": "cors_restricted"
+            },
+            {
               "fn": "require_auth"
             },
             {
@@ -1252,6 +1265,9 @@
         }
       ],
       "rules": [
+        {
+          "fn": "cors_restricted"
+        },
         {
           "fn": "require_auth"
         },
@@ -1298,6 +1314,7 @@
             "body": "string",
             "headers": "dict?",
             "id": "int?",
+            "params": "dict?",
             "task_id": "int?",
             "token": "string?"
           },
@@ -1318,6 +1335,7 @@
             "id": "int?",
             "limit": "int?",
             "page": "int?",
+            "params": "dict?",
             "query": "dict?",
             "task_id": "int?",
             "token": "string?"
@@ -1350,6 +1368,7 @@
         "id": "int?",
         "limit": "int?",
         "page": "int?",
+        "params": "dict?",
         "query": "dict?",
         "task_id": "int?",
         "token": "string?"
@@ -1421,6 +1440,9 @@
           "rules": [
             {
               "fn": "require_auth"
+            },
+            {
+              "fn": "cors_restricted"
             }
           ]
         },
@@ -1438,7 +1460,7 @@
               "fn": "require_admin"
             },
             {
-              "fn": "validate_create_name"
+              "fn": "cors_restricted"
             }
           ]
         },
@@ -1456,7 +1478,7 @@
               "fn": "require_admin"
             },
             {
-              "fn": "validate_add_member"
+              "fn": "cors_restricted"
             }
           ]
         },
@@ -1474,7 +1496,7 @@
               "fn": "require_admin"
             },
             {
-              "fn": "validate_remove_member"
+              "fn": "cors_restricted"
             }
           ]
         }
@@ -1482,6 +1504,9 @@
       "rules": [
         {
           "fn": "require_auth"
+        },
+        {
+          "fn": "cors_restricted"
         }
       ]
     },
@@ -1495,7 +1520,9 @@
             "authorization": "string?",
             "email": "string?",
             "headers": "dict?",
-            "id": "int",
+            "id": "int?",
+            "params": "dict?",
+            "project_id": "int?",
             "token": "string?",
             "user_id": "int?"
           },
@@ -1537,9 +1564,11 @@
             "Authorization": "string?",
             "authorization": "string?",
             "headers": "dict?",
-            "id": "int",
+            "id": "int?",
+            "params": "dict?",
+            "project_id": "int?",
             "token": "string?",
-            "user_id": "int"
+            "user_id": "int?"
           },
           "outputs": {
             "project_id": "int",
@@ -1567,13 +1596,17 @@
         "action": "string?",
         "authorization": "string?",
         "body": "dict?",
+        "data": "dict?",
         "email": "string?",
         "headers": "dict?",
         "id": "int?",
         "name": "string?",
         "params": "dict?",
+        "path_params": "dict?",
+        "payload": "dict?",
         "project_id": "int?",
         "query": "dict?",
+        "request": "dict?",
         "token": "string?",
         "user_id": "int?"
       },
@@ -1616,22 +1649,13 @@
             },
             {
               "auth": "bearer",
-              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+              "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"
             },
             {
-              "status": "todo|doing|done else 400"
+              "authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id"
             },
             {
-              "assignee_id": "int"
-            },
-            {
-              "page": ">=1 default 1"
-            },
-            {
-              "limit": "default 20 max 100"
-            },
-            {
-              "search_q_title": "string"
+              "logic_validation": "after auth logic-side: status todo|doing|done, assignee_id int, page>=1, limit default 20 max 100, search/q/title string; bridge validator is pass-through"
             }
           ]
         },
@@ -1656,19 +1680,13 @@
             },
             {
               "auth": "bearer",
-              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+              "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"
             },
             {
-              "title": "required non-empty"
+              "authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id"
             },
             {
-              "status": "enum default todo"
-            },
-            {
-              "due_date": "YYYY-MM-DD or null"
-            },
-            {
-              "assignee_id": "int-or-null"
+              "logic_validation": "after auth logic-side: title required non-empty, status enum default todo, due_date YYYY-MM-DD or null, assignee_id int-or-null; bridge validator is pass-through"
             }
           ]
         },
@@ -1693,22 +1711,13 @@
             },
             {
               "auth": "bearer",
-              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+              "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"
             },
             {
-              "version": "required int else 400"
+              "authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id"
             },
             {
-              "status": "enum"
-            },
-            {
-              "title": "non-empty if present"
-            },
-            {
-              "due_date": "YYYY-MM-DD or null"
-            },
-            {
-              "assignee_id": "int-or-null"
+              "logic_validation": "after auth logic-side: version required int, status enum, title non-empty if present, due_date YYYY-MM-DD or null, assignee_id int-or-null; bridge validator is pass-through"
             }
           ]
         },
@@ -1733,10 +1742,13 @@
             },
             {
               "auth": "bearer",
-              "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401"
+              "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id"
             },
             {
-              "id": "positive int"
+              "authorization": "logic-side 403 via db/memberships.is_member, 404 via db/tasks.get_by_id"
+            },
+            {
+              "logic_validation": "after auth logic-side: id positive int; bridge validator is pass-through"
             }
           ]
         }
@@ -1753,13 +1765,14 @@
         },
         {
           "auth": "bearer",
-          "description": "logic-side db/sessions.get_by_token_hash + db/users.get_by_id; logic _auth returns 401 {error} if missing/invalid/expired (bridge require_auth is pass-through, no Authorization required field rule)"
+          "description": "logic-side 401 via db/sessions.get_by_token_hash+db/users.get_by_id; bridge require_auth is pass-through, no Authorization required rule"
         },
         {
-          "authorization": "admin-or-member via logic db/memberships.is_member else 403, 404 for missing project/task (bridge require_member_or_admin is pass-through)"
+          "authorization": "logic-side 403 via db/memberships.is_member, 404 via db/projects.get_by_id/db/tasks.get_by_id; bridge require_member_or_admin is pass-through"
         },
         {
-          "cors": "restricted to FRONTEND_ORIGIN env only (no wildcard)"
+          "cors": "pass-through when no Origin, restricted to FRONTEND_ORIGIN only when Origin present and matches, no wildcard, wildcard_if_unset=false",
+          "wildcard_if_unset": false
         }
       ]
     },
@@ -1773,15 +1786,18 @@
             "assignee_id": "int?",
             "authorization": "string?",
             "body": "dict?",
+            "data": "dict?",
             "description": "string?",
             "due_date": "string?",
             "headers": "dict?",
             "id": "int?",
             "params": "dict?",
-            "project_id": "int",
+            "project_id": "int?",
+            "query": "dict?",
+            "request": "dict?",
             "status": "string?",
             "task_id": "int?",
-            "title": "string",
+            "title": "string?",
             "token": "string?"
           },
           "outputs": {
@@ -1795,10 +1811,13 @@
             "Authorization": "string?",
             "authorization": "string?",
             "body": "dict?",
+            "data": "dict?",
             "headers": "dict?",
-            "id": "int",
+            "id": "int?",
             "params": "dict?",
             "project_id": "int?",
+            "query": "dict?",
+            "request": "dict?",
             "task_id": "int?",
             "token": "string?"
           },
@@ -1813,14 +1832,17 @@
             "assignee_id": "int?",
             "authorization": "string?",
             "body": "dict?",
+            "data": "dict?",
             "headers": "dict?",
             "id": "int?",
             "limit": "int?",
             "offset": "int?",
             "page": "int?",
             "params": "dict?",
-            "project_id": "int",
+            "project_id": "int?",
             "q": "string?",
+            "query": "dict?",
+            "request": "dict?",
             "search": "string?",
             "status": "string?",
             "task_id": "int?",
@@ -1840,18 +1862,21 @@
             "assignee_id": "int?",
             "authorization": "string?",
             "body": "dict?",
+            "data": "dict?",
             "description": "string?",
             "due_date": "string?",
             "expected_version": "int?",
             "headers": "dict?",
-            "id": "int",
+            "id": "int?",
             "params": "dict?",
             "project_id": "int?",
+            "query": "dict?",
+            "request": "dict?",
             "status": "string?",
             "task_id": "int?",
             "title": "string?",
             "token": "string?",
-            "version": "int"
+            "version": "int?"
           },
           "outputs": {
             "id": "int",
@@ -1875,6 +1900,7 @@
         "assignee_id": "int?",
         "authorization": "string?",
         "body": "dict?",
+        "data": "dict?",
         "description": "string?",
         "due_date": "string?",
         "expected_version": "int?",
@@ -1886,6 +1912,8 @@
         "params": "dict?",
         "project_id": "int?",
         "q": "string?",
+        "query": "dict?",
+        "request": "dict?",
         "search": "string?",
         "status": "string?",
         "task_id": "int?",

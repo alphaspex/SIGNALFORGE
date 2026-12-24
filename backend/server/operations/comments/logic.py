@@ -88,28 +88,79 @@ def _bearer_token(inputs):
     return raw
 
 
-def _extract_task_id(inputs):
+def _coerce_positive_int(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if isinstance(value, float):
+        if value > 0 and value.is_integer():
+            return int(value)
+        return None
+    if isinstance(value, str):
+        s = value.strip()
+        if not s:
+            return None
+        try:
+            iv = int(s, 10)
+        except Exception:
+            return None
+        return iv if iv > 0 else None
+    return None
+
+
+def _effective_task_id(inputs):
     if not isinstance(inputs, dict):
         return None
-    for src in (inputs, inputs.get('path_params') or {}, inputs.get('params') or {}, inputs.get('path') or {}, inputs.get('route_params') or {}):
+    sources = []
+    def _add(src):
+        if isinstance(src, dict) and src not in sources:
+            sources.append(src)
+    _add(inputs)
+    for k in ('params', 'path_params', 'route_params', 'query', 'query_params', 'body', 'data'):
+        _add(inputs.get(k))
+    for ck in ('request', '_request', 'meta'):
+        c = inputs.get(ck)
+        if isinstance(c, dict):
+            _add(c)
+            for nk in ('params', 'path_params', 'route_params', 'query', 'query_params', 'body', 'data', 'request', '_request', 'meta'):
+                nested = c.get(nk)
+                _add(nested)
+                if isinstance(nested, dict):
+                    for nk2 in ('params', 'path_params', 'route_params', 'query', 'body', 'data', 'request', '_request', 'meta'):
+                        _add(nested.get(nk2))
+    extra = []
+    for src in list(sources):
+        for nk in ('params', 'path_params', 'route_params', 'query', 'query_params', 'body', 'data', 'request', '_request', 'meta'):
+            v = src.get(nk)
+            if isinstance(v, dict) and v not in sources and v not in extra:
+                extra.append(v)
+    sources.extend(extra)
+    for src in sources:
+        for k in ('task_id', 'id'):
+            if k in src:
+                coerced = _coerce_positive_int(src.get(k))
+                if coerced is not None:
+                    return coerced
+    paths = []
+    for src in [inputs] + sources:
         if isinstance(src, dict):
-            for k in ('task_id', 'id'):
+            for k in ('path', 'url', 'route'):
                 v = src.get(k)
-                if v is not None and str(v).strip() != '':
-                    try:
-                        return int(v)
-                    except Exception:
-                        pass
-    path = inputs.get('path') or inputs.get('url') or inputs.get('route') or ''
-    if isinstance(path, str):
+                if isinstance(v, str) and v:
+                    paths.append(v)
+    for path in paths:
         parts = [p for p in path.split('/') if p]
         for i, p in enumerate(parts):
             if p == 'tasks' and i + 1 < len(parts):
-                try:
-                    return int(parts[i + 1])
-                except Exception:
-                    pass
+                coerced = _coerce_positive_int(parts[i + 1])
+                if coerced is not None:
+                    return coerced
     return None
+
+
+def _extract_task_id(inputs):
+    return _effective_task_id(inputs)
 
 
 def _extract_query(inputs):
@@ -128,6 +179,8 @@ def _extract_query(inputs):
 def _parse_int(value, default):
     try:
         if value is None or (isinstance(value, str) and value.strip() == ''):
+            return default
+        if isinstance(value, bool):
             return default
         return int(value)
     except Exception:
@@ -181,8 +234,8 @@ def _authenticate(inputs, transport):
     return user, session, None
 
 
-def _authorize_task(inputs, transport, user):
-    task_id = _extract_task_id(inputs)
+def _authorize_task(inputs, transport, user, effective_task_id=None):
+    task_id = effective_task_id if effective_task_id is not None else _effective_task_id(inputs)
     if task_id is None:
         return None, None, _err(404, 'task not found')
     try:
@@ -218,10 +271,11 @@ def _authorize_task(inputs, transport, user):
 
 
 def _comments_list(inputs, transport):
+    effective_task_id = _effective_task_id(inputs)
     user, session, err = _authenticate(inputs, transport)
     if err:
         return err
-    task, task_id, err = _authorize_task(inputs, transport, user)
+    task, task_id, err = _authorize_task(inputs, transport, user, effective_task_id)
     if err:
         return err
     query = _extract_query(inputs)
@@ -261,10 +315,11 @@ def _comments_list(inputs, transport):
 
 
 def _comments_create(inputs, transport):
+    effective_task_id = _effective_task_id(inputs)
     user, session, err = _authenticate(inputs, transport)
     if err:
         return err
-    task, task_id, err = _authorize_task(inputs, transport, user)
+    task, task_id, err = _authorize_task(inputs, transport, user, effective_task_id)
     if err:
         return err
     body_raw = None
@@ -328,6 +383,7 @@ def handle(inputs, transport):
         inputs = {}
     if not isinstance(transport, dict):
         transport = {}
+    effective_task_id = _effective_task_id(inputs)
     action = transport.get('action') or inputs.get('action')
     if action in ('comments_list', 'list', 'list_comments', 'GET'):
         return _comments_list(inputs, transport)

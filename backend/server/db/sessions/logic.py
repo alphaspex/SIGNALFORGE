@@ -48,7 +48,25 @@ def handle(inputs, transport):
         inputs = {}
     if transport is None:
         transport = {}
-    action = transport.get('action') or inputs.get('action') or 'init_table'
+    if not isinstance(inputs, dict):
+        inputs = {}
+    if not isinstance(transport, dict):
+        transport = {}
+    effective = dict(inputs)
+    for _key in ('body', 'data', 'params', 'request'):
+        _nested = inputs.get(_key)
+        if isinstance(_nested, dict):
+            effective.update(_nested)
+    transport_effective = dict(transport)
+    for _key in ('body', 'data', 'params', 'request'):
+        _nested = transport.get(_key)
+        if isinstance(_nested, dict):
+            transport_effective.update(_nested)
+            effective.update(_nested)
+    action = transport.get('action') or transport_effective.get('action') or effective.get('action') or 'init_table'
+    for _key in ('action', 'body', 'data', 'params', 'request'):
+        effective.pop(_key, None)
+    inputs = effective
     conn = _connect()
     try:
         _init_db(conn)
@@ -68,13 +86,14 @@ def handle(inputs, transport):
                 return {'error': str(exc), 'session': None, 'id': None}
             row = conn.execute("SELECT id, user_id, token_hash, expires_at, created_at FROM sessions WHERE id = ?", (new_id,)).fetchone()
             session = _row_to_dict(row)
-            return {'ok': True, 'id': new_id, 'session': session}
+            return {'ok': True, 'success': True, 'id': new_id, 'session': session, 'row': session, 'data': session}
         if action == 'get_by_token_hash':
             token_hash = inputs.get('token_hash')
             if not token_hash:
-                return {'session': None}
+                return {'session': None, 'row': None, 'data': None}
             row = conn.execute("SELECT id, user_id, token_hash, expires_at, created_at FROM sessions WHERE token_hash = ?", (token_hash,)).fetchone()
-            return {'session': _row_to_dict(row)}
+            session = _row_to_dict(row)
+            return {'session': session, 'row': session, 'data': session}
         if action == 'delete_by_token_hash':
             token_hash = inputs.get('token_hash')
             if not token_hash:

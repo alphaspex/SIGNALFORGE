@@ -260,6 +260,69 @@ def _get_task(call_db, task_id):
         return task
     return None
 
+def _pos_int(v):
+    iv = _to_int(v)
+    return iv if iv is not None and iv > 0 else None
+
+def _seq_effective(inputs, seq):
+    if not isinstance(inputs, dict):
+        return None
+    for container_key, field_name in seq:
+        src = inputs if container_key is None else inputs.get(container_key)
+        if isinstance(src, dict):
+            v = _pos_int(src.get(field_name))
+            if v is not None:
+                return v
+    return None
+
+def _nested_effective(inputs, primary_keys):
+    # defensive: nested containers inside params/body/data/request/query etc.
+    if not isinstance(inputs, dict):
+        return None
+    for ck in ("params", "body", "data", "request", "query", "path_params", "route_params"):
+        c = inputs.get(ck)
+        if isinstance(c, dict):
+            for ck2 in ("params", "body", "data", "request", "query", "path_params", "route_params"):
+                c2 = c.get(ck2)
+                if isinstance(c2, dict):
+                    for k in primary_keys:
+                        v = _pos_int(c2.get(k))
+                        if v is not None:
+                            return v
+    return None
+
+def _effective_project_id(inputs):
+    seq = [(None, "project_id"), (None, "id"), ("params", "id"), ("params", "project_id"), ("body", "project_id"), ("body", "id"), ("data", "project_id"), ("data", "id"), ("request", "project_id"), ("request", "id"), ("query", "project_id"), ("query", "id"), ("path_params", "project_id"), ("path_params", "id"), ("route_params", "project_id"), ("route_params", "id")]
+    v = _seq_effective(inputs, seq)
+    if v is not None:
+        return v
+    v = _nested_effective(inputs, ("project_id", "id"))
+    if v is not None:
+        return v
+    for src in [inputs] + [inputs.get(k) for k in ("params", "body", "data", "request", "query", "path_params", "route_params") if isinstance(inputs, dict)]:
+        if isinstance(src, dict):
+            path = src.get("path") or src.get("route") or src.get("url") or ""
+            m = re.search(r"/projects/(\d+)", str(path))
+            if m:
+                return int(m.group(1))
+    return None
+
+def _effective_task_id(inputs):
+    seq = [(None, "id"), (None, "task_id"), ("params", "id"), ("params", "task_id"), ("body", "id"), ("body", "task_id"), ("data", "id"), ("data", "task_id"), ("request", "id"), ("request", "task_id"), ("query", "id"), ("query", "task_id"), ("path_params", "id"), ("path_params", "task_id"), ("route_params", "id"), ("route_params", "task_id")]
+    v = _seq_effective(inputs, seq)
+    if v is not None:
+        return v
+    v = _nested_effective(inputs, ("id", "task_id"))
+    if v is not None:
+        return v
+    for src in [inputs] + [inputs.get(k) for k in ("params", "body", "data", "request", "query", "path_params", "route_params") if isinstance(inputs, dict)]:
+        if isinstance(src, dict):
+            path = src.get("path") or src.get("route") or src.get("url") or ""
+            m = re.search(r"/tasks/(\d+)", str(path))
+            if m:
+                return int(m.group(1))
+    return None
+
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
         inputs = {}
@@ -270,10 +333,8 @@ def handle(inputs, transport):
         return _err(500, "db unavailable")
     action = transport.get("action") or inputs.get("action") or ""
     action = str(action).strip()
-    # aliases
     alias = {"list": "tasks_list", "create": "tasks_create", "update": "tasks_update", "delete": "tasks_delete", "tasks.list": "tasks_list", "tasks.create": "tasks_create", "tasks.update": "tasks_update", "tasks.delete": "tasks_delete"}
     action = alias.get(action, action)
-    # infer from method/path if action empty
     if not action:
         method = str(inputs.get("method") or transport.get("method") or "").upper()
         path = str(inputs.get("path") or "")
@@ -287,6 +348,17 @@ def handle(inputs, transport):
             action = "tasks_delete"
     if action not in ("tasks_list", "tasks_create", "tasks_update", "tasks_delete"):
         return _err(400, "unknown action")
+    # DERIVE EFFECTIVE ID FIRST, before auth/membership/validation; do not 400 here
+    if action in ("tasks_list", "tasks_create"):
+        _eff_pid = _effective_project_id(inputs)
+        if _eff_pid is not None:
+            inputs["project_id"] = _eff_pid
+            inputs["id"] = _eff_pid
+    elif action in ("tasks_update", "tasks_delete"):
+        _eff_tid = _effective_task_id(inputs)
+        if _eff_tid is not None:
+            inputs["id"] = _eff_tid
+            inputs["task_id"] = _eff_tid
     user, session, auth_err = _auth(inputs, transport, call_db)
     if auth_err:
         return auth_err

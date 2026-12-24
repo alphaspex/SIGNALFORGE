@@ -42,19 +42,35 @@ def _row_to_dict(row):
     return dict(row)
 
 
+def _unwrap(inputs):
+    if not isinstance(inputs, dict):
+        return {}
+    merged = {}
+    for key in ('body', 'data', 'params', 'request'):
+        nested = inputs.get(key)
+        if isinstance(nested, dict):
+            for k, v in nested.items():
+                if k not in merged:
+                    merged[k] = v
+    for k, v in inputs.items():
+        merged[k] = v
+    return merged
+
+
 def _create_user(conn, inputs):
+    inputs = _unwrap(inputs)
     name = inputs.get('name')
     email = inputs.get('email')
     password_hash = inputs.get('password_hash')
     role = inputs.get('role') or 'member'
     if not name or not isinstance(name, str) or not name.strip():
-        return {'ok': False, 'error': 'invalid_name', 'code': 'invalid_name', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_name', 'code': 'invalid_name', 'user': None}
     if not email or not isinstance(email, str) or not email.strip() or '@' not in email.strip():
-        return {'ok': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None}
     if not password_hash or not isinstance(password_hash, str) or not password_hash.strip():
-        return {'ok': False, 'error': 'invalid_password_hash', 'code': 'invalid_password_hash', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_password_hash', 'code': 'invalid_password_hash', 'user': None}
     if role not in ('admin', 'member'):
-        return {'ok': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
     try:
         with conn:
             cursor = conn.execute("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)", (name.strip(), email.strip(), password_hash, role))
@@ -62,16 +78,17 @@ def _create_user(conn, inputs):
     except sqlite3.IntegrityError as exc:
         message = str(exc)
         if 'UNIQUE' in message and 'email' in message:
-            return {'ok': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'user': None}
+            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'user': None}
         if 'CHECK' in message:
-            return {'ok': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
-        return {'ok': False, 'error': 'integrity_error', 'code': 'integrity_error', 'user': None}
+            return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error', 'user': None}
     row = conn.execute("SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)).fetchone()
     user = _row_to_dict(row)
-    return {'ok': True, 'id': int(user_id), 'user': user, 'row': user, 'data': user}
+    return {'ok': True, 'success': True, 'id': int(user_id), 'user': user, 'row': user, 'data': user}
 
 
 def _get_by_id(conn, inputs):
+    inputs = _unwrap(inputs)
     user_id = inputs.get('id')
     if user_id is None:
         user_id = inputs.get('user_id')
@@ -83,12 +100,13 @@ def _get_by_id(conn, inputs):
 
 
 def _get_by_email(conn, inputs):
+    inputs = _unwrap(inputs)
     email = inputs.get('email')
     if not email:
-        return {'ok': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None}
     row = conn.execute("SELECT id, name, email, password_hash, role FROM users WHERE email = ? COLLATE NOCASE", (email,)).fetchone()
     user = _row_to_dict(row)
-    return {'ok': True, 'user': user, 'row': user, 'data': user}
+    return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
 
 
 def _list_users(conn, inputs):
@@ -98,6 +116,7 @@ def _list_users(conn, inputs):
 
 
 def _exists_by_email(conn, inputs):
+    inputs = _unwrap(inputs)
     email = inputs.get('email')
     if not email:
         return {'ok': True, 'exists': False, 'result': False, 'data': False}
@@ -113,6 +132,7 @@ def _count_admins(conn, inputs):
 
 
 def _set_role(conn, inputs):
+    inputs = _unwrap(inputs)
     user_id = inputs.get('id')
     if user_id is None:
         user_id = inputs.get('user_id')
@@ -138,6 +158,9 @@ def handle(inputs, transport):
         inputs = {}
     if transport is None:
         transport = {}
+    inputs = _unwrap(inputs)
+    if isinstance(transport, dict):
+        transport = _unwrap(transport)
     action = transport.get('action') or inputs.get('action') or 'init_table'
     conn = _get_conn()
     try:
@@ -163,8 +186,8 @@ def handle(inputs, transport):
     except sqlite3.IntegrityError as exc:
         message = str(exc)
         if 'UNIQUE' in message and 'email' in message:
-            return {'ok': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'user': None}
-        return {'ok': False, 'error': 'integrity_error', 'code': 'integrity_error'}
+            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error'}
     except Exception as exc:
         return {'ok': False, 'error': 'db_error', 'code': 'db_error', 'message': str(exc)}
     finally:

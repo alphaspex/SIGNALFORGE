@@ -1,7 +1,7 @@
 """Bridge for db/sessions - internal DB actions only, no public HTTP exposure."""
 from datetime import datetime
 
-ALLOWED_CALLERS = ["operations/auth", "operations/users", "operations/projects", "operations/tasks", "operations/comments"]
+ALLOWED_CALLERS = ["operations/auth", "operations/comments", "operations/projects", "operations/tasks", "operations/users"]
 
 ROUTES = []
 
@@ -36,13 +36,27 @@ def _is_iso8601_utc(value):
         return False
 
 
-def _check_exact(inputs, allowed):
+def _unwrap(inputs):
     if not isinstance(inputs, dict):
+        return inputs
+    result = dict(inputs)
+    for key in ("body", "data", "params", "request"):
+        nested = inputs.get(key)
+        if isinstance(nested, dict):
+            result.update(nested)
+    for key in ("action", "body", "data", "params", "request"):
+        result.pop(key, None)
+    return result
+
+
+def _check_exact(inputs, allowed):
+    data = _unwrap(inputs)
+    if not isinstance(data, dict):
         return False, "inputs must be a dict"
     for raw in ("token", "raw_token", "rawToken", "access_token", "refresh_token"):
-        if raw in inputs:
+        if raw in data:
             return False, "raw token fields are rejected; token_hash only"
-    keys = set(inputs.keys())
+    keys = set(data.keys())
     if keys != set(allowed):
         return False, "fields must be exactly %s; got %s" % (sorted(allowed), sorted(keys))
     return True, ""
@@ -57,49 +71,54 @@ def _valid_non_empty_str(value):
 
 
 def validate_create_session(inputs, transport):
-    ok, err = _check_exact(inputs, {"user_id", "token_hash", "expires_at"})
+    data = _unwrap(inputs)
+    ok, err = _check_exact(data, {"user_id", "token_hash", "expires_at"})
     if not ok:
         return False, err
-    if not _valid_user_id(inputs.get("user_id")):
+    if not _valid_user_id(data.get("user_id")):
         return False, "user_id must be int > 0"
-    if not _valid_non_empty_str(inputs.get("token_hash")):
+    if not _valid_non_empty_str(data.get("token_hash")):
         return False, "token_hash must be non-empty str"
-    if not _is_iso8601_utc(inputs.get("expires_at")):
+    if not _is_iso8601_utc(data.get("expires_at")):
         return False, "expires_at must be non-empty ISO8601 UTC str"
     return True, ""
 
 
 def validate_get_by_token_hash(inputs, transport):
-    ok, err = _check_exact(inputs, {"token_hash"})
+    data = _unwrap(inputs)
+    ok, err = _check_exact(data, {"token_hash"})
     if not ok:
         return False, err
-    if not _valid_non_empty_str(inputs.get("token_hash")):
+    if not _valid_non_empty_str(data.get("token_hash")):
         return False, "token_hash must be non-empty str"
     return True, ""
 
 
 def validate_delete_by_token_hash(inputs, transport):
-    ok, err = _check_exact(inputs, {"token_hash"})
+    data = _unwrap(inputs)
+    ok, err = _check_exact(data, {"token_hash"})
     if not ok:
         return False, err
-    if not _valid_non_empty_str(inputs.get("token_hash")):
+    if not _valid_non_empty_str(data.get("token_hash")):
         return False, "token_hash must be non-empty str"
     return True, ""
 
 
 def validate_delete_expired(inputs, transport):
-    ok, err = _check_exact(inputs, {"now_iso"})
+    data = _unwrap(inputs)
+    ok, err = _check_exact(data, {"now_iso"})
     if not ok:
         return False, err
-    if not _is_iso8601_utc(inputs.get("now_iso")):
+    if not _is_iso8601_utc(data.get("now_iso")):
         return False, "now_iso must be non-empty ISO8601 UTC str"
     return True, ""
 
 
 def validate_delete_by_user(inputs, transport):
-    ok, err = _check_exact(inputs, {"user_id"})
+    data = _unwrap(inputs)
+    ok, err = _check_exact(data, {"user_id"})
     if not ok:
         return False, err
-    if not _valid_user_id(inputs.get("user_id")):
+    if not _valid_user_id(data.get("user_id")):
         return False, "user_id must be int > 0"
     return True, ""

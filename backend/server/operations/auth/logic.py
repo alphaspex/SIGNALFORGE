@@ -45,10 +45,15 @@ def _field(inputs, name):
         return None
     if name in inputs and inputs[name] is not None:
         return inputs[name]
-    for key in ('body', 'data', 'payload'):
+    for key in ('body', 'data', 'params', 'request', '_request', 'payload'):
         nested = inputs.get(key)
-        if isinstance(nested, dict) and name in nested:
-            return nested[name]
+        if isinstance(nested, dict):
+            if name in nested and nested[name] is not None:
+                return nested[name]
+            for k2 in ('body', 'data', 'params', 'request', '_request', 'payload'):
+                n2 = nested.get(k2)
+                if isinstance(n2, dict) and name in n2 and n2[name] is not None:
+                    return n2[name]
     return None
 
 def _headers(inputs):
@@ -193,12 +198,11 @@ def _collect_values(obj, key, depth=0, out=None):
     return out
 
 def _is_duplicate(result):
-    for code in _collect_values(result, 'code'):
-        if str(code) == 'duplicate_email':
-            return True
-    for err in _collect_values(result, 'error'):
-        if 'duplicate' in str(err).lower():
-            return True
+    for key in ('code', 'error', 'message'):
+        for v in _collect_values(result, key):
+            s = str(v).lower()
+            if s == 'duplicate_email' or 'duplicate' in s:
+                return True
     return False
 
 def _is_exists(result):
@@ -223,6 +227,7 @@ def _is_exists(result):
     return False
 
 def _seed_admin(transport):
+    # Canonical flat shape: transport['call_db']('db/users', {'action': 'create_user', ...}) - ONE identical flat 2-arg dispatch for all db calls
     try:
         email_raw = os.environ.get('ADMIN_EMAIL')
         password = os.environ.get('ADMIN_PASSWORD')
@@ -234,18 +239,18 @@ def _seed_admin(transport):
         call = transport['call_db']
         existing = None
         try:
-            existing = _extract_user(call('db/users', 'get_by_email', {'email': email}))
+            existing = _extract_user(call('db/users', {'action': 'get_by_email', 'email': email}))
         except Exception:
             existing = None
         if existing and existing.get('id') is not None:
             if existing.get('role') != 'admin':
                 try:
-                    call('db/users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
+                    call('db/users', {'action': 'set_role', 'id': existing.get('id'), 'role': 'admin'})
                 except Exception:
                     pass
             return
         name = (os.environ.get('ADMIN_NAME') or 'Admin').strip() or 'Admin'
-        call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
+        call('db/users', {'action': 'create_user', 'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
     except Exception:
         pass
 
@@ -272,21 +277,21 @@ def _register(inputs, transport):
     if len(password) < 6:
         return _error(400, 'Password must be at least 6 characters')
     call = transport['call_db']
-    call = transport['call_db']
+    # Canonical flat shape: transport['call_db']('db/users', {'action': 'create_user', ...}) - ONE identical flat 2-arg dispatch, never 3-arg, never nested under body/data/params
     try:
-        existing = _extract_user(call('db/users', 'get_by_email', {'email': email}))
+        existing = _extract_user(call('db/users', {'action': 'get_by_email', 'email': email}))
         if existing and existing.get('id') is not None:
             return _error(400, 'duplicate_email')
     except Exception:
         pass
     try:
-        chk = call('db/users', 'exists_by_email', {'email': email})
+        chk = call('db/users', {'action': 'exists_by_email', 'email': email})
         if _is_exists(chk):
             return _error(400, 'duplicate_email')
     except Exception:
         pass
     try:
-        result = call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
+        result = call('db/users', {'action': 'create_user', 'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
     except Exception as exc:
         msg = str(exc)
         if 'duplicate_email' in msg or 'duplicate' in msg.lower():
@@ -304,27 +309,49 @@ def _register(inputs, transport):
         top_id = unwrapped.get('id')
     elif user and user.get('id') is not None:
         top_id = user.get('id')
+    success_flag = False
+    for src in (result, unwrapped):
+        if isinstance(src, dict) and src.get('success') is True:
+            success_flag = True
+    has_user_id = bool(user and isinstance(user, dict) and user.get('id') is not None)
     if is_ok_false:
-        err = None
-        code = None
-        for src in (result, unwrapped):
-            if isinstance(src, dict):
-                if not err and src.get('error'):
-                    err = src.get('error')
-                if not code and src.get('code'):
-                    code = src.get('code')
-        if code == 'duplicate_email' or (err and 'duplicate' in str(err).lower()):
+        if _is_duplicate(result):
             return _error(400, 'duplicate_email')
-        if err:
-            return _error(400, str(err))
-        if code:
-            return _error(400, str(code))
-        return _error(400, 'Could not register user')
+        if top_id is None and not has_user_id:
+            err = None
+            code = None
+            for src in (result, unwrapped):
+                if isinstance(src, dict):
+                    if not err and src.get('error'):
+                        err = src.get('error')
+                    if not err and src.get('message'):
+                        err = src.get('message')
+                    if not code and src.get('code'):
+                        code = src.get('code')
+            if code == 'duplicate_email' or (err and 'duplicate' in str(err).lower()):
+                return _error(400, 'duplicate_email')
+            if err:
+                return _error(400, str(err))
+            if code:
+                return _error(400, str(code))
+            return _error(400, 'Could not register user')
+    # Success when ok is not False and (success==True OR id present OR user/row/data dict with id present), incl bare {success:true,id:...}
+    if not is_ok_false and (success_flag or top_id is not None or has_user_id):
+        merged = dict(user) if isinstance(user, dict) else {}
+        if merged.get('id') is None:
+            merged['id'] = top_id
+        if not merged.get('name'):
+            merged['name'] = name
+        if not merged.get('email'):
+            merged['email'] = email
+        if not merged.get('role'):
+            merged['role'] = 'member'
+        return _respond(201, _public_user(merged))
     if top_id is None and not user:
         err = None
         for src in (result, unwrapped):
-            if isinstance(src, dict) and src.get('error'):
-                err = src.get('error')
+            if isinstance(src, dict) and (src.get('error') or src.get('message')):
+                err = src.get('error') or src.get('message')
                 break
         if err:
             if 'duplicate' in str(err).lower():
@@ -354,7 +381,7 @@ def _login(inputs, transport):
         return _error(400, 'Invalid email address')
     call = transport['call_db']
     try:
-        user = _extract_user(call('db/users', 'get_by_email', {'email': email}))
+        user = _extract_user(call('db/users', {'action': 'get_by_email', 'email': email}))
     except Exception:
         user = None
     if not user:
@@ -366,11 +393,11 @@ def _login(inputs, transport):
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires_at = _iso(_now() + timedelta(hours=_ttl_hours()))
     try:
-        call('db/sessions', 'create_session', {'user_id': user.get('id'), 'token_hash': token_hash, 'expires_at': expires_at})
+        call('db/sessions', {'action': 'create_session', 'user_id': user.get('id'), 'token_hash': token_hash, 'expires_at': expires_at})
     except Exception:
         return _error(401, 'Invalid email or password')
     try:
-        call('db/sessions', 'delete_expired', {'now_iso': _iso(_now())})
+        call('db/sessions', {'action': 'delete_expired', 'now_iso': _iso(_now())})
     except Exception:
         pass
     body = {'token': token, 'token_type': 'Bearer', 'expires_at': expires_at, 'user': _public_user(user)}
@@ -395,7 +422,7 @@ def _me(inputs, transport):
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     call = transport['call_db']
     try:
-        result = call('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+        result = call('db/sessions', {'action': 'get_by_token_hash', 'token_hash': token_hash})
     except Exception:
         return _error(401, 'Unauthorized')
     session = _extract_session(result)
@@ -408,7 +435,7 @@ def _me(inputs, transport):
     if user_id is None:
         return _error(401, 'Unauthorized')
     try:
-        user = _extract_user(call('db/users', 'get_by_id', {'id': user_id}))
+        user = _extract_user(call('db/users', {'action': 'get_by_id', 'id': user_id}))
     except Exception:
         user = None
     if not user:

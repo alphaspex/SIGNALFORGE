@@ -7,6 +7,8 @@ handled by the engine/frontend-origin configuration; this bridge
 declares allowed headers Authorization/Content-Type and OPTIONS.
 """
 
+import os
+
 CORS_ORIGIN_ENV = "FRONTEND_ORIGIN"
 CORS_ALLOWED_HEADERS = ["Authorization", "Content-Type"]
 CORS_ALLOWED_METHODS = ["GET", "POST", "OPTIONS"]
@@ -82,53 +84,79 @@ def require_auth(inputs, transport):
 
 
 def validate_comments_list(inputs, transport):
-    task_id = _extract_param(inputs, "id")
-    if task_id is None:
-        task_id = _extract_param(inputs, "task_id")
-    if task_id is None or not _is_positive_int(task_id):
-        return (False, "400: :id must be a positive integer")
-    page = _extract_param(inputs, "page")
-    if page is not None:
-        try:
-            if int(page) < 1:
-                return (False, "400: page must be an integer >= 1")
-        except Exception:
-            return (False, "400: page must be an integer >= 1")
-    limit = _extract_param(inputs, "limit")
-    if limit is not None:
-        try:
-            ilimit = int(limit)
-            if ilimit < 1 or ilimit > 100:
-                return (False, "400: limit must be an integer 1-100")
-        except Exception:
-            return (False, "400: limit must be an integer 1-100")
+    # Pass-through: do NOT block missing/invalid id/page/limit before logic.
+    # logic.py returns 401 before 404/403/400 so anon/invalid-auth reaches logic.
     return (True, "")
 
 
 def validate_comments_create(inputs, transport):
-    task_id = _extract_param(inputs, "id")
-    if task_id is None:
-        task_id = _extract_param(inputs, "task_id")
-    if task_id is None or not _is_positive_int(task_id):
-        return (False, "400: :id must be a positive integer")
-    body = None
-    if isinstance(inputs, dict):
-        body = inputs.get("body")
-        if isinstance(body, dict):
-            body = body.get("body")
-    if not isinstance(body, str) or not body.strip():
-        return (False, "400: body is required and must be a non-empty string")
+    # Pass-through: do NOT block missing/invalid id or body before logic.
+    # logic.py returns 401 before 404/403/400 so anon/invalid-auth reaches logic.
     return (True, "")
 
 
 def require_task_and_membership(inputs, transport):
     # Pass-through: logic.py enforces 401 via db/sessions.get_by_token_hash
     # + db/users.get_by_id, then 404 via db/tasks.get_by_id, then 403 via
-    # db/memberships.is_member. Bridge validators handle 400 only.
+    # db/memberships.is_member. No pre-logic blocking here.
     return (True, "")
 
 
+def _extract_origin(inputs):
+    if not isinstance(inputs, dict):
+        return None
+    def _ci_get(d, names):
+        if not isinstance(d, dict):
+            return None
+        lower = {str(k).lower(): v for k, v in d.items()}
+        for n in names:
+            v = lower.get(n.lower())
+            if v:
+                return v
+        return None
+    origin = _ci_get(inputs, ("origin",))
+    if origin:
+        return origin
+    for container_key in ("headers", "header", "request_headers"):
+        origin = _ci_get(inputs.get(container_key), ("origin",))
+        if origin:
+            return origin
+    for container_key in ("params", "query", "inputs", "request", "context"):
+        container = inputs.get(container_key)
+        if isinstance(container, dict):
+            origin = _ci_get(container, ("origin",))
+            if origin:
+                return origin
+            origin = _ci_get(container.get("headers"), ("origin",))
+            if origin:
+                return origin
+    return None
+
+
+def cors_restricted(inputs, transport):
+    # Pass-through when no Origin header in any header container.
+    # When Origin present, only allow FRONTEND_ORIGIN env value (never '*').
+    # Return CORS headers only on exact env match.
+    origin = _extract_origin(inputs)
+    if not origin:
+        return (True, "")
+    allowed = None
+    try:
+        allowed = os.environ.get("FRONTEND_ORIGIN")
+    except Exception:
+        allowed = None
+    if allowed and origin == allowed:
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        }
+        return (True, headers)
+    return (False, "403: CORS origin not allowed")
+
+
 RULES = [
+    {"fn": "cors_restricted"},
     {"fn": "require_auth"},
     {"fn": "require_task_and_membership"},
     {"rule": "bearer_auth_required_else_401", "via": "db/sessions.get_by_token_hash"},
@@ -145,6 +173,7 @@ ROUTES = [
         "action": "comments_list",
         "auth": "bearer",
         "rules": [
+            {"fn": "cors_restricted"},
             {"fn": "require_auth"},
             {"fn": "validate_comments_list"},
             {"fn": "require_task_and_membership"},
@@ -159,6 +188,7 @@ ROUTES = [
         "action": "comments_create",
         "auth": "bearer",
         "rules": [
+            {"fn": "cors_restricted"},
             {"fn": "require_auth"},
             {"fn": "validate_comments_create"},
             {"fn": "require_task_and_membership"},
