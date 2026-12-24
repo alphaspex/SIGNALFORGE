@@ -12,21 +12,21 @@
   try { if (!prevRequest && host && host.bridge && typeof host.bridge.request === 'function') prevRequest = host.bridge.request; } catch (e) {}
 
   var ROUTES = {
-    health: { method: 'GET', url: '/health', route_id: 'health', schema: { status: 'string' } },
-    register: { method: 'POST', url: '/api/auth/register', route_id: 'register', schema: { name: 'string', email: 'string', password: 'string' } },
-    login: { method: 'POST', url: '/api/auth/login', route_id: 'login', schema: { email: 'string', password: 'string' } },
-    get_me: { method: 'GET', url: '/api/me', route_id: 'get_me', schema: {} },
-    list_users: { method: 'GET', url: '/api/users', route_id: 'list_users', schema: { users: 'array' } },
-    list_projects: { method: 'GET', url: '/api/projects', route_id: 'list_projects', schema: { projects: 'array' } },
-    create_project: { method: 'POST', url: '/api/projects', route_id: 'create_project', schema: { name: 'string' } },
-    add_member: { method: 'POST', url: '/api/projects/:id/members', route_id: 'add_member', schema: { user_id: 'int' } },
-    remove_member: { method: 'DELETE', url: '/api/projects/:id/members', route_id: 'remove_member', schema: { user_id: 'int' } },
-    list_tasks: { method: 'GET', url: '/api/projects/:id/tasks', route_id: 'list_tasks', schema: { page: 'int', limit: 'int', status: 'string', assignee_id: 'int', search: 'string' } },
-    create_task: { method: 'POST', url: '/api/projects/:id/tasks', route_id: 'create_task', schema: { title: 'string', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?' } },
-    update_task: { method: 'PATCH', url: '/api/tasks/:id', route_id: 'update_task', schema: { title: 'string?', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?', version: 'int' } },
-    delete_task: { method: 'DELETE', url: '/api/tasks/:id', route_id: 'delete_task', schema: {} },
-    list_comments: { method: 'GET', url: '/api/tasks/:id/comments', route_id: 'list_comments', schema: { comments: 'array' } },
-    create_comment: { method: 'POST', url: '/api/tasks/:id/comments', route_id: 'create_comment', schema: { body: 'string' } }
+    health: { method: 'GET', url: '/health', route_id: 'health', schema: {} },
+    register: { method: 'POST', url: '/api/auth/register', route_id: 'register', schema: { email: 'string?', name: 'string?', password: 'string?' } },
+    login: { method: 'POST', url: '/api/auth/login', route_id: 'login', schema: { email: 'string?', password: 'string?' } },
+    get_me: { method: 'GET', url: '/api/me', route_id: 'get_me', schema: { authorization: 'string?', token: 'string?' } },
+    list_users: { method: 'GET', url: '/api/users', route_id: 'list_users', schema: { authorization: 'string?', token: 'string?' } },
+    list_projects: { method: 'GET', url: '/api/projects', route_id: 'list_projects', schema: { authorization: 'string?' } },
+    create_project: { method: 'POST', url: '/api/projects', route_id: 'create_project', schema: { authorization: 'string?', name: 'string' } },
+    add_member: { method: 'POST', url: '/api/projects/:id/members', route_id: 'add_member', schema: { authorization: 'string?', id: 'string', user_id: 'int?', member_id: 'int?' } },
+    remove_member: { method: 'DELETE', url: '/api/projects/:id/members', route_id: 'remove_member', schema: { authorization: 'string?', id: 'string', user_id: 'int?', member_id: 'int?' } },
+    list_tasks: { method: 'GET', url: '/api/projects/:id/tasks', route_id: 'list_tasks', schema: { authorization: 'string?', id: 'string?', project_id: 'string?', query: 'dict?', body: 'dict?' } },
+    create_task: { method: 'POST', url: '/api/projects/:id/tasks', route_id: 'create_task', schema: { authorization: 'string?', id: 'string?', project_id: 'string?', query: 'dict?', body: 'dict?' } },
+    update_task: { method: 'PATCH', url: '/api/tasks/:id', route_id: 'update_task', schema: { authorization: 'string?', id: 'string?', task_id: 'string?', body: 'dict?' } },
+    delete_task: { method: 'DELETE', url: '/api/tasks/:id', route_id: 'delete_task', schema: { authorization: 'string?', id: 'string?', task_id: 'string?', body: 'dict?' } },
+    list_comments: { method: 'GET', url: '/api/tasks/:id/comments', route_id: 'list_comments', schema: { authorization: 'string?', id: 'string', body: 'string?' } },
+    create_comment: { method: 'POST', url: '/api/tasks/:id/comments', route_id: 'create_comment', schema: { authorization: 'string?', id: 'string', body: 'string?' } }
   };
 
   function normalizeRouteId(routeId) {
@@ -183,21 +183,21 @@
   };
   if (prevBridge) { try { Object.keys(prevBridge).forEach(function (k) { if (!(k in tkBridge)) tkBridge[k] = prevBridge[k]; }); } catch (e) {} tkBridge.request = wrappedRequest; }
 
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('health', '/health', { status: 'string' }, 'health', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('register', '/api/auth/register', { name: 'string', email: 'string', password: 'string' }, 'register', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('login', '/api/auth/login', { email: 'string', password: 'string' }, 'login', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('get_me', '/api/me', {}, 'get_me', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_users', '/api/users', { users: 'array' }, 'list_users', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_projects', '/api/projects', { projects: 'array' }, 'list_projects', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_project', '/api/projects', { name: 'string' }, 'create_project', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('add_member', '/api/projects/:id/members', { user_id: 'int' }, 'add_member', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('remove_member', '/api/projects/:id/members', { user_id: 'int' }, 'remove_member', { method: 'DELETE' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_tasks', '/api/projects/:id/tasks', { page: 'int', limit: 'int', status: 'string', assignee_id: 'int', search: 'string' }, 'list_tasks', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_task', '/api/projects/:id/tasks', { title: 'string', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?' }, 'create_task', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('update_task', '/api/tasks/:id', { title: 'string?', description: 'string?', status: 'string?', assignee_id: 'int?', due_date: 'string?', version: 'int' }, 'update_task', { method: 'PATCH' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('delete_task', '/api/tasks/:id', {}, 'delete_task', { method: 'DELETE' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_comments', '/api/tasks/:id/comments', { comments: 'array' }, 'list_comments', { method: 'GET' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_comment', '/api/tasks/:id/comments', { body: 'string' }, 'create_comment', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('health', '/health', {}, 'health', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('register', '/api/auth/register', { email: 'string?', name: 'string?', password: 'string?' }, 'register', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('login', '/api/auth/login', { email: 'string?', password: 'string?' }, 'login', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('get_me', '/api/me', { authorization: 'string?', token: 'string?' }, 'get_me', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_users', '/api/users', { authorization: 'string?', token: 'string?' }, 'list_users', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_projects', '/api/projects', { authorization: 'string?' }, 'list_projects', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_project', '/api/projects', { authorization: 'string?', name: 'string' }, 'create_project', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('add_member', '/api/projects/:id/members', { authorization: 'string?', id: 'string', user_id: 'int?', member_id: 'int?' }, 'add_member', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('remove_member', '/api/projects/:id/members', { authorization: 'string?', id: 'string', user_id: 'int?', member_id: 'int?' }, 'remove_member', { method: 'DELETE' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_tasks', '/api/projects/:id/tasks', { authorization: 'string?', id: 'string?', project_id: 'string?', query: 'dict?', body: 'dict?' }, 'list_tasks', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_task', '/api/projects/:id/tasks', { authorization: 'string?', id: 'string?', project_id: 'string?', query: 'dict?', body: 'dict?' }, 'create_task', { method: 'POST' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('update_task', '/api/tasks/:id', { authorization: 'string?', id: 'string?', task_id: 'string?', body: 'dict?' }, 'update_task', { method: 'PATCH' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('delete_task', '/api/tasks/:id', { authorization: 'string?', id: 'string?', task_id: 'string?', body: 'dict?' }, 'delete_task', { method: 'DELETE' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_comments', '/api/tasks/:id/comments', { authorization: 'string?', id: 'string', body: 'string?' }, 'list_comments', { method: 'GET' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_comment', '/api/tasks/:id/comments', { authorization: 'string?', id: 'string', body: 'string?' }, 'create_comment', { method: 'POST' }); } } catch (e) {}
 
   var routeNames = ['health','register','login','get_me','list_users','list_projects','create_project','add_member','remove_member','list_tasks','create_task','update_task','delete_task','list_comments','create_comment'];
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { routeNames.forEach(function (n) { tk.registerRoute(n, n); }); } } catch (e) {}

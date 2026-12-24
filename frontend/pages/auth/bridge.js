@@ -12,10 +12,10 @@
   } catch (e) {}
   try {
     if (window.tk && typeof window.tk.registerEndpoint === 'function') {
-      window.tk.registerEndpoint('health', '/health', {inputs:{}, outputs:{status:'string', error:'string?'}}, 'health', {method:'GET'});
-      window.tk.registerEndpoint('register', '/api/auth/register', {inputs:{name:'string?', email:'string?', password:'string?'}, outputs:{id:'int', name:'string', email:'string', role:'string', token:'string', error:'string?'}}, 'register', {method:'POST'});
-      window.tk.registerEndpoint('login', '/api/auth/login', {inputs:{email:'string?', password:'string?'}, outputs:{id:'int', name:'string', email:'string', role:'string', token:'string', error:'string?'}}, 'login', {method:'POST'});
-      window.tk.registerEndpoint('get_me', '/api/me', {inputs:{authorization:'string?', token:'string?'}, outputs:{id:'int', name:'string', email:'string', role:'string', error:'string?'}}, 'get_me', {method:'GET'});
+      window.tk.registerEndpoint('health', '/health', {}, 'health', {method:'GET'});
+      window.tk.registerEndpoint('register', '/api/auth/register', {email:'string?',name:'string?',password:'string?'}, 'register', {method:'POST'});
+      window.tk.registerEndpoint('login', '/api/auth/login', {email:'string?',password:'string?'}, 'login', {method:'POST'});
+      window.tk.registerEndpoint('get_me', '/api/me', {authorization:'string?',token:'string?'}, 'get_me', {method:'GET'});
     }
   } catch (e) {}
   try {

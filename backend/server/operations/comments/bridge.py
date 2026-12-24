@@ -5,15 +5,24 @@ FEEDS = "operations/comments"
 OUTBOUND_BRIDGES = ["db/comments", "db/tasks", "db/projects", "db/memberships"]
 
 
-def require_auth(inputs, transport):
+def _has_bearer_token(inputs):
     headers = inputs.get("headers") or {}
     authorization = inputs.get("authorization") or headers.get("authorization") or headers.get("Authorization") or ""
-    if not isinstance(authorization, str) or not authorization.startswith("Bearer ") or not authorization[7:].strip():
-        return (False, "unauthorized")
+    return isinstance(authorization, str) and authorization.startswith("Bearer ") and bool(authorization[7:].strip())
+
+
+def require_auth(inputs, transport):
+    # Non-rejecting pass-through at bridge-validation layer: absent/empty/
+    # malformed/invalid/expired Authorization must reach logic, which
+    # returns structured 401 {error: 'unauthorized'}. Never return
+    # (False, 'unauthorized') here (that becomes 422 bridge_validation_rejected).
     return (True, "")
 
 
 def validate_task_id(inputs, transport):
+    # Defer to logic 401 priority when no Bearer token is present.
+    if not _has_bearer_token(inputs):
+        return (True, "")
     raw = inputs.get("id")
     if raw is None:
         raw = inputs.get("task_id")
@@ -27,6 +36,9 @@ def validate_task_id(inputs, transport):
 
 
 def validate_body(inputs, transport):
+    # Defer to logic 401 priority when no Bearer token is present.
+    if not _has_bearer_token(inputs):
+        return (True, "")
     body = inputs.get("body")
     if not isinstance(body, str) or not body.strip():
         return (False, "body required")

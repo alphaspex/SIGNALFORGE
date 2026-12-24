@@ -23,14 +23,23 @@ def _get_authorization(inputs):
     return ""
 
 
-def require_auth(inputs, transport):
+def _has_bearer_token(inputs):
     auth = _get_authorization(inputs)
     if not auth or not auth.startswith("Bearer ") or not auth[7:].strip():
-        return (False, "401 missing/invalid/expired authorization")
+        return False
+    return True
+
+
+def require_auth(inputs, transport):
+    # Authorization is OPTIONAL at bridge-validation layer: defer authoritative
+    # bearer_hmac verification/expiry to logic.py, which returns structured
+    # 401 {error: 'unauthorized'} instead of framework 422 bridge_validation_rejected.
     return (True, "")
 
 
 def validate_path_id(inputs, transport):
+    if not _has_bearer_token(inputs):
+        return (True, "")
     if not isinstance(inputs, dict):
         return (False, "404 not found")
     raw = inputs.get("id") or inputs.get("project_id") or inputs.get("task_id") or ""
@@ -52,6 +61,8 @@ def validate_path_id(inputs, transport):
 
 
 def validate_pagination(inputs, transport):
+    if not _has_bearer_token(inputs):
+        return (True, "")
     if not isinstance(inputs, dict):
         return (True, "")
     query = inputs.get("query") if isinstance(inputs.get("query"), dict) else {}
@@ -68,6 +79,8 @@ def validate_pagination(inputs, transport):
 
 
 def validate_create_task(inputs, transport):
+    if not _has_bearer_token(inputs):
+        return (True, "")
     body = inputs.get("body") if isinstance(inputs, dict) else None
     if not isinstance(body, dict):
         return (False, "400 title is required")
@@ -81,6 +94,8 @@ def validate_create_task(inputs, transport):
 
 
 def validate_update_task(inputs, transport):
+    if not _has_bearer_token(inputs):
+        return (True, "")
     body = inputs.get("body") if isinstance(inputs, dict) else None
     if not isinstance(body, dict):
         return (False, "400 version is required")

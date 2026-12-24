@@ -4,6 +4,7 @@ import hmac
 import base64
 import json
 import time
+import secrets
 
 PORT = os.environ.get('PORT')
 
@@ -40,8 +41,16 @@ def _b64url_decode(s):
     padding = '=' * (-len(s) % 4)
     return base64.urlsafe_b64decode(s + padding)
 
+_EPHEMERAL_SECRET = None
+
 def _secret():
-    return os.environ.get('TOKEN_SECRET')
+    global _EPHEMERAL_SECRET
+    env_secret = os.environ.get('TOKEN_SECRET')
+    if isinstance(env_secret, str) and env_secret.strip():
+        return env_secret.strip()
+    if _EPHEMERAL_SECRET is None:
+        _EPHEMERAL_SECRET = secrets.token_hex(32)
+    return _EPHEMERAL_SECRET
 
 def _make_token(user):
     payload = {'sub': user.get('id'), 'role': user.get('role'), 'email': user.get('email'), 'exp': int(time.time()) + 86400}

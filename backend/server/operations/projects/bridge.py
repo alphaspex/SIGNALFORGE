@@ -91,7 +91,7 @@ def _extract_payload(inputs):
 def require_auth(inputs, transport):
     payload, err = _extract_payload(inputs)
     if err:
-        return False, err
+        return True, ''
     if isinstance(inputs, dict):
         inputs['_auth_payload'] = payload
     return True, ''
@@ -99,7 +99,7 @@ def require_auth(inputs, transport):
 def require_admin(inputs, transport):
     payload, err = _extract_payload(inputs)
     if err:
-        return False, err
+        return True, ''
     if isinstance(inputs, dict):
         inputs['_auth_payload'] = payload
     role = payload.get('role') if isinstance(payload, dict) else None

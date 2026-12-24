@@ -5,13 +5,13 @@
   var existing = window.bridge || {};
 
   var ENDPOINTS = {
-    list_projects: { url: '/api/projects', method: 'GET', route_id: 'list_projects', schema: { params: {}, body: null } },
-    create_project: { url: '/api/projects', method: 'POST', route_id: 'create_project', schema: { params: {}, body: { name: 'string' } } },
-    add_member: { url: '/api/projects/:id/members', method: 'POST', route_id: 'add_member', schema: { params: { id: 'string' }, body: { user_id: 'int' } } },
-    remove_member: { url: '/api/projects/:id/members', method: 'DELETE', route_id: 'remove_member', schema: { params: { id: 'string' }, body: { user_id: 'int' } } },
-    list_users: { url: '/api/users', method: 'GET', route_id: 'list_users', schema: { params: {}, body: null } },
-    get_me: { url: '/api/me', method: 'GET', route_id: 'get_me', schema: { params: {}, body: null } },
-    health: { url: '/health', method: 'GET', route_id: 'health', schema: { params: {}, body: null } }
+    list_projects: { url: '/api/projects', method: 'GET', route_id: 'list_projects', schema: { authorization: 'string?' } },
+    create_project: { url: '/api/projects', method: 'POST', route_id: 'create_project', schema: { authorization: 'string?', name: 'string' } },
+    add_member: { url: '/api/projects/:id/members', method: 'POST', route_id: 'add_member', schema: { authorization: 'string?', id: 'string', user_id: 'int?', member_id: 'int?' } },
+    remove_member: { url: '/api/projects/:id/members', method: 'DELETE', route_id: 'remove_member', schema: { authorization: 'string?', id: 'string', user_id: 'int?', member_id: 'int?' } },
+    list_users: { url: '/api/users', method: 'GET', route_id: 'list_users', schema: { authorization: 'string?', token: 'string?' } },
+    get_me: { url: '/api/me', method: 'GET', route_id: 'get_me', schema: { authorization: 'string?', token: 'string?' } },
+    health: { url: '/health', method: 'GET', route_id: 'health', schema: {} }
   };
 
   try {

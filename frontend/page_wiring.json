@@ -7,17 +7,8 @@
         "method": "GET",
         "route_id": "get_me",
         "schema": {
-          "inputs": {
-            "authorization": "string?",
-            "token": "string?"
-          },
-          "outputs": {
-            "email": "string",
-            "error": "string?",
-            "id": "int",
-            "name": "string",
-            "role": "string"
-          }
+          "authorization": "string?",
+          "token": "string?"
         },
         "url": "/api/me"
       },
@@ -26,13 +17,7 @@
         "headers": null,
         "method": "GET",
         "route_id": "health",
-        "schema": {
-          "inputs": {},
-          "outputs": {
-            "error": "string?",
-            "status": "string"
-          }
-        },
+        "schema": {},
         "url": "/health"
       },
       "login": {
@@ -41,18 +26,8 @@
         "method": "POST",
         "route_id": "login",
         "schema": {
-          "inputs": {
-            "email": "string?",
-            "password": "string?"
-          },
-          "outputs": {
-            "email": "string",
-            "error": "string?",
-            "id": "int",
-            "name": "string",
-            "role": "string",
-            "token": "string"
-          }
+          "email": "string?",
+          "password": "string?"
         },
         "url": "/api/auth/login"
       },
@@ -62,19 +37,9 @@
         "method": "POST",
         "route_id": "register",
         "schema": {
-          "inputs": {
-            "email": "string?",
-            "name": "string?",
-            "password": "string?"
-          },
-          "outputs": {
-            "email": "string",
-            "error": "string?",
-            "id": "int",
-            "name": "string",
-            "role": "string",
-            "token": "string"
-          }
+          "email": "string?",
+          "name": "string?",
+          "password": "string?"
         },
         "url": "/api/auth/register"
       }
@@ -116,12 +81,10 @@
         "method": "POST",
         "route_id": "add_member",
         "schema": {
-          "body": {
-            "user_id": "int"
-          },
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "id": "string",
+          "member_id": "int?",
+          "user_id": "int?"
         },
         "url": "/api/projects/:id/members"
       },
@@ -131,10 +94,8 @@
         "method": "POST",
         "route_id": "create_project",
         "schema": {
-          "body": {
-            "name": "string"
-          },
-          "params": {}
+          "authorization": "string?",
+          "name": "string"
         },
         "url": "/api/projects"
       },
@@ -144,8 +105,8 @@
         "method": "GET",
         "route_id": "get_me",
         "schema": {
-          "body": null,
-          "params": {}
+          "authorization": "string?",
+          "token": "string?"
         },
         "url": "/api/me"
       },
@@ -154,10 +115,7 @@
         "headers": null,
         "method": "GET",
         "route_id": "health",
-        "schema": {
-          "body": null,
-          "params": {}
-        },
+        "schema": {},
         "url": "/health"
       },
       "list_projects": {
@@ -166,8 +124,7 @@
         "method": "GET",
         "route_id": "list_projects",
         "schema": {
-          "body": null,
-          "params": {}
+          "authorization": "string?"
         },
         "url": "/api/projects"
       },
@@ -177,8 +134,8 @@
         "method": "GET",
         "route_id": "list_users",
         "schema": {
-          "body": null,
-          "params": {}
+          "authorization": "string?",
+          "token": "string?"
         },
         "url": "/api/users"
       },
@@ -188,12 +145,10 @@
         "method": "DELETE",
         "route_id": "remove_member",
         "schema": {
-          "body": {
-            "user_id": "int"
-          },
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "id": "string",
+          "member_id": "int?",
+          "user_id": "int?"
         },
         "url": "/api/projects/:id/members"
       }
@@ -259,7 +214,10 @@
         "method": "POST",
         "route_id": "add_member",
         "schema": {
-          "user_id": "int"
+          "authorization": "string?",
+          "id": "string",
+          "member_id": "int?",
+          "user_id": "int?"
         },
         "url": "/api/projects/:id/members"
       },
@@ -269,7 +227,9 @@
         "method": "POST",
         "route_id": "create_comment",
         "schema": {
-          "body": "string"
+          "authorization": "string?",
+          "body": "string?",
+          "id": "string"
         },
         "url": "/api/tasks/:id/comments"
       },
@@ -279,6 +239,7 @@
         "method": "POST",
         "route_id": "create_project",
         "schema": {
+          "authorization": "string?",
           "name": "string"
         },
         "url": "/api/projects"
@@ -289,11 +250,11 @@
         "method": "POST",
         "route_id": "create_task",
         "schema": {
-          "assignee_id": "int?",
-          "description": "string?",
-          "due_date": "string?",
-          "status": "string?",
-          "title": "string"
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "project_id": "string?",
+          "query": "dict?"
         },
         "url": "/api/projects/:id/tasks"
       },
@@ -302,7 +263,12 @@
         "headers": null,
         "method": "DELETE",
         "route_id": "delete_task",
-        "schema": {},
+        "schema": {
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "task_id": "string?"
+        },
         "url": "/api/tasks/:id"
       },
       "get_me": {
@@ -310,7 +276,10 @@
         "headers": null,
         "method": "GET",
         "route_id": "get_me",
-        "schema": {},
+        "schema": {
+          "authorization": "string?",
+          "token": "string?"
+        },
         "url": "/api/me"
       },
       "health": {
@@ -318,9 +287,7 @@
         "headers": null,
         "method": "GET",
         "route_id": "health",
-        "schema": {
-          "status": "string"
-        },
+        "schema": {},
         "url": "/health"
       },
       "list_comments": {
@@ -329,7 +296,9 @@
         "method": "GET",
         "route_id": "list_comments",
         "schema": {
-          "comments": "array"
+          "authorization": "string?",
+          "body": "string?",
+          "id": "string"
         },
         "url": "/api/tasks/:id/comments"
       },
@@ -339,7 +308,7 @@
         "method": "GET",
         "route_id": "list_projects",
         "schema": {
-          "projects": "array"
+          "authorization": "string?"
         },
         "url": "/api/projects"
       },
@@ -349,11 +318,11 @@
         "method": "GET",
         "route_id": "list_tasks",
         "schema": {
-          "assignee_id": "int",
-          "limit": "int",
-          "page": "int",
-          "search": "string",
-          "status": "string"
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "project_id": "string?",
+          "query": "dict?"
         },
         "url": "/api/projects/:id/tasks"
       },
@@ -363,7 +332,8 @@
         "method": "GET",
         "route_id": "list_users",
         "schema": {
-          "users": "array"
+          "authorization": "string?",
+          "token": "string?"
         },
         "url": "/api/users"
       },
@@ -373,8 +343,8 @@
         "method": "POST",
         "route_id": "login",
         "schema": {
-          "email": "string",
-          "password": "string"
+          "email": "string?",
+          "password": "string?"
         },
         "url": "/api/auth/login"
       },
@@ -384,9 +354,9 @@
         "method": "POST",
         "route_id": "register",
         "schema": {
-          "email": "string",
-          "name": "string",
-          "password": "string"
+          "email": "string?",
+          "name": "string?",
+          "password": "string?"
         },
         "url": "/api/auth/register"
       },
@@ -396,7 +366,10 @@
         "method": "DELETE",
         "route_id": "remove_member",
         "schema": {
-          "user_id": "int"
+          "authorization": "string?",
+          "id": "string",
+          "member_id": "int?",
+          "user_id": "int?"
         },
         "url": "/api/projects/:id/members"
       },
@@ -406,12 +379,10 @@
         "method": "PATCH",
         "route_id": "update_task",
         "schema": {
-          "assignee_id": "int?",
-          "description": "string?",
-          "due_date": "string?",
-          "status": "string?",
-          "title": "string?",
-          "version": "int"
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "task_id": "string?"
         },
         "url": "/api/tasks/:id"
       }
@@ -549,12 +520,9 @@
         "method": "POST",
         "route_id": "create_comment",
         "schema": {
-          "body": {
-            "body": "string"
-          },
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "body": "string?",
+          "id": "string"
         },
         "url": "/api/tasks/:id/comments"
       },
@@ -564,16 +532,11 @@
         "method": "POST",
         "route_id": "create_task",
         "schema": {
-          "body": {
-            "assignee_id": "int?",
-            "description": "string?",
-            "due_date": "string?",
-            "status": "string?",
-            "title": "string"
-          },
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "project_id": "string?",
+          "query": "dict?"
         },
         "url": "/api/projects/:id/tasks"
       },
@@ -583,9 +546,10 @@
         "method": "DELETE",
         "route_id": "delete_task",
         "schema": {
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "task_id": "string?"
         },
         "url": "/api/tasks/:id"
       },
@@ -594,7 +558,10 @@
         "headers": null,
         "method": "GET",
         "route_id": "get_me",
-        "schema": {},
+        "schema": {
+          "authorization": "string?",
+          "token": "string?"
+        },
         "url": "/api/me"
       },
       "health": {
@@ -611,9 +578,9 @@
         "method": "GET",
         "route_id": "list_comments",
         "schema": {
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "body": "string?",
+          "id": "string"
         },
         "url": "/api/tasks/:id/comments"
       },
@@ -622,7 +589,9 @@
         "headers": null,
         "method": "GET",
         "route_id": "list_projects",
-        "schema": {},
+        "schema": {
+          "authorization": "string?"
+        },
         "url": "/api/projects"
       },
       "list_tasks": {
@@ -631,16 +600,11 @@
         "method": "GET",
         "route_id": "list_tasks",
         "schema": {
-          "params": {
-            "id": "string"
-          },
-          "query": {
-            "assignee_id": "string?",
-            "limit": "int?",
-            "page": "int?",
-            "search": "string?",
-            "status": "string?"
-          }
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "project_id": "string?",
+          "query": "dict?"
         },
         "url": "/api/projects/:id/tasks"
       },
@@ -649,7 +613,10 @@
         "headers": null,
         "method": "GET",
         "route_id": "list_users",
-        "schema": {},
+        "schema": {
+          "authorization": "string?",
+          "token": "string?"
+        },
         "url": "/api/users"
       },
       "update_task": {
@@ -658,17 +625,10 @@
         "method": "PATCH",
         "route_id": "update_task",
         "schema": {
-          "body": {
-            "assignee_id": "int?",
-            "description": "string?",
-            "due_date": "string?",
-            "status": "string?",
-            "title": "string?",
-            "version": "int"
-          },
-          "params": {
-            "id": "string"
-          }
+          "authorization": "string?",
+          "body": "dict?",
+          "id": "string?",
+          "task_id": "string?"
         },
         "url": "/api/tasks/:id"
       }

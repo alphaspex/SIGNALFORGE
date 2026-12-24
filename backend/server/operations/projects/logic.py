@@ -72,12 +72,12 @@ def _get_header(inputs, name):
 def _verify_token(inputs):
     auth = _get_header(inputs, 'authorization')
     if not auth:
-        return None, 'Missing or invalid authorization token'
+        return None, 'unauthorized'
     token = auth.strip()
     if token.lower().startswith('bearer '):
         token = token[7:].strip()
     if not token:
-        return None, 'Missing or invalid authorization token'
+        return None, 'unauthorized'
     secret = _secret()
     parts = token.split('.')
     payload = None
@@ -99,7 +99,7 @@ def _verify_token(inputs):
                 except Exception:
                     pass
             if not verified:
-                return None, 'Missing or invalid authorization token'
+                return None, 'unauthorized'
             payload = json.loads(_b64decode(parts[1]).decode('utf-8'))
         elif len(parts) == 2:
             signing_input = parts[0].encode('utf-8')
@@ -116,24 +116,24 @@ def _verify_token(inputs):
                 except Exception:
                     pass
             if not verified:
-                return None, 'Missing or invalid authorization token'
+                return None, 'unauthorized'
             payload = json.loads(_b64decode(parts[0]).decode('utf-8'))
         elif len(parts) == 1:
             # plain signed payload fallback: try decode json and verify signature in separate field not possible -> reject
-            return None, 'Missing or invalid authorization token'
+            return None, 'unauthorized'
         else:
-            return None, 'Missing or invalid authorization token'
+            return None, 'unauthorized'
     except Exception:
-        return None, 'Missing or invalid authorization token'
+        return None, 'unauthorized'
     if not isinstance(payload, dict):
-        return None, 'Missing or invalid authorization token'
+        return None, 'unauthorized'
     exp = payload.get('exp')
     if exp is not None:
         try:
             if int(exp) < int(time.time()):
-                return None, 'Token expired'
+                return None, 'unauthorized'
         except Exception:
-            return None, 'Missing or invalid authorization token'
+            return None, 'unauthorized'
     return payload, None
 
 
@@ -252,7 +252,7 @@ def handle(inputs, transport):
     # Auth on ALL routes
     payload, auth_err = _verify_token(inputs)
     if auth_err or payload is None:
-        return _err(401, auth_err or 'Unauthorized')
+        return _err(401, 'unauthorized')
     role = str(payload.get('role') or '').strip().lower()
     token_user_id = _user_id_from_token(payload)
     is_admin = (role == 'admin')
@@ -270,7 +270,7 @@ def handle(inputs, transport):
                 return _resp(200, {'projects': projects})
             else:
                 if token_user_id is None:
-                    return _err(401, 'Missing or invalid authorization token')
+                    return _err(401, 'unauthorized')
                 result = _call(transport, 'memberships', 'list_project_ids_for_user', {'user_id': token_user_id}) or {}
                 ids = []
                 if isinstance(result, dict):

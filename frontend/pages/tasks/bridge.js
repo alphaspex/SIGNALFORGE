@@ -43,15 +43,15 @@ get_me:function(opts){return request('get_me',opts);},
 health:function(opts){return request('health',opts);}
 };
 window.TasksBridge=api;window.tkBridge=window.tkBridge||api;tk.TasksBridge=api;
-function reg(name,method,path){try{if(typeof tk.registerEndpoint==='function')tk.registerEndpoint(name,{method:method,path:path,route_id:name});}catch(e){}try{if(typeof tk.registerRoute==='function')tk.registerRoute(name,name);}catch(e){}}
-reg('list_tasks','GET','/api/projects/:id/tasks');
-reg('create_task','POST','/api/projects/:id/tasks');
-reg('update_task','PATCH','/api/tasks/:id');
-reg('delete_task','DELETE','/api/tasks/:id');
-reg('list_comments','GET','/api/tasks/:id/comments');
-reg('create_comment','POST','/api/tasks/:id/comments');
-reg('list_projects','GET','/api/projects');
-reg('list_users','GET','/api/users');
-reg('get_me','GET','/api/me');
-reg('health','GET','/health');
+function reg(name,method,path,schema){try{if(typeof tk.registerEndpoint==='function')tk.registerEndpoint(name,{method:method,path:path,route_id:name,schema:schema});}catch(e){}try{if(typeof tk.registerRoute==='function')tk.registerRoute(name,name);}catch(e){}}
+reg('list_tasks','GET','/api/projects/:id/tasks',{authorization:"string?",id:"string?",project_id:"string?",query:"dict?",body:"dict?"});
+reg('create_task','POST','/api/projects/:id/tasks',{authorization:"string?",id:"string?",project_id:"string?",query:"dict?",body:"dict?"});
+reg('update_task','PATCH','/api/tasks/:id',{authorization:"string?",id:"string?",task_id:"string?",body:"dict?"});
+reg('delete_task','DELETE','/api/tasks/:id',{authorization:"string?",id:"string?",task_id:"string?",body:"dict?"});
+reg('list_comments','GET','/api/tasks/:id/comments',{authorization:"string?",id:"string",body:"string?"});
+reg('create_comment','POST','/api/tasks/:id/comments',{authorization:"string?",id:"string",body:"string?"});
+reg('list_projects','GET','/api/projects',{authorization:"string?"});
+reg('list_users','GET','/api/users',{authorization:"string?",token:"string?"});
+reg('get_me','GET','/api/me',{authorization:"string?",token:"string?"});
+reg('health','GET','/health',{});
 })();
