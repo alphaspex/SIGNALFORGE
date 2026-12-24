@@ -1,8 +1,0 @@
-{
-  "frontends": [
-    {
-      "dir": "frontend"
-    }
-  ],
-  "all_in_one": true
-}

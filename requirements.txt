@@ -1,3 +1,0 @@
-# Todo App backend dependencies
-# declared_imports is empty: backend uses Python standard library only.
-# Add pinned third-party packages here if imports are introduced later.

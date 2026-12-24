@@ -1,2 +1,0 @@
-# Todo App backend dependencies (backend/ standalone copy)
-# declared_imports is empty: backend uses Python standard library only.
