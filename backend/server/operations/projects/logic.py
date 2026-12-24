@@ -102,7 +102,12 @@ def _verify_token(inputs):
         return None, 'unauthorized'
     if not isinstance(payload, dict):
         return None, 'unauthorized'
-    if not all(k in payload and payload.get(k) not in (None, '') for k in ('sub', 'email', 'role')):
+    sub = payload.get('sub')
+    if type(sub) is not int or sub <= 0:
+        return None, 'unauthorized'
+    if not isinstance(payload.get('email'), str) or not payload.get('email').strip():
+        return None, 'unauthorized'
+    if not isinstance(payload.get('role'), str) or not payload.get('role').strip():
         return None, 'unauthorized'
     if type(payload.get('exp')) is not int:
         return None, 'unauthorized'
@@ -112,15 +117,11 @@ def _verify_token(inputs):
 
 
 def _user_id_from_token(payload):
-    for k in ('user_id', 'id', 'sub', 'userId'):
-        v = payload.get(k)
-        if v is not None:
-            try:
-                iv = int(v)
-                if iv > 0:
-                    return iv
-            except Exception:
-                pass
+    if not isinstance(payload, dict):
+        return None
+    v = payload.get('sub')
+    if type(v) is int and v > 0:
+        return v
     return None
 
 

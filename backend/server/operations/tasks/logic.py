@@ -65,10 +65,9 @@ def _verify_token(inputs, transport):
     if not isinstance(auth, str) or not auth.strip():
         return None
     auth = auth.strip()
-    if auth.lower().startswith('bearer '):
-        token = auth[7:].strip()
-    else:
-        token = auth.strip()
+    if not auth.lower().startswith('bearer '):
+        return None
+    token = auth[7:].strip()
     if not token:
         return None
     parts = token.split('.')
@@ -91,15 +90,11 @@ def _verify_token(inputs, transport):
     if not isinstance(payload, dict):
         return None
     exp_raw = payload.get('exp')
-    if isinstance(exp_raw, bool):
+    exp_raw = payload.get('exp')
+    if type(exp_raw) is not int:
         return None
-    try:
-        exp = int(exp_raw)
-    except Exception:
+    if not exp_raw > int(time.time()):
         return None
-    if not exp > int(time.time()):
-        return None
-    uid = payload.get('sub')
     if isinstance(uid, bool) or not isinstance(uid, int):
         return None
     if uid <= 0:
@@ -458,12 +453,19 @@ def handle(inputs, transport):
         inputs = {}
     if not isinstance(transport, dict):
         transport = {}
+def handle(inputs, transport):
+    if not isinstance(inputs, dict):
+        inputs = {}
+    if not isinstance(transport, dict):
+        transport = {}
+    auth = _verify_token(inputs, transport)
+    if auth is None:
+        return _err(401, "unauthorized")
     action = None
     if isinstance(transport, dict):
         action = transport.get('action')
     if not action:
         action = inputs.get('action')
-    # fallback infer from method/path if present
     if not action:
         method = str(inputs.get("method") or transport.get("method") or "").upper()
         path = str(inputs.get("path") or inputs.get("route") or transport.get("path") or "")
@@ -475,14 +477,6 @@ def handle(inputs, transport):
             action = "update_task"
         elif method == "DELETE" and "/tasks" in path:
             action = "delete_task"
-    auth = _verify_token(inputs, transport)
-    if auth is None:
-        return _err(401, "unauthorized")
-    if action == "list_tasks":
-        return _handle_list(inputs, transport, auth)
-    elif action == "create_task":
-        return _handle_create(inputs, transport, auth)
-    elif action == "update_task":
         return _handle_update(inputs, transport, auth)
     elif action == "delete_task":
         return _handle_delete(inputs, transport, auth)

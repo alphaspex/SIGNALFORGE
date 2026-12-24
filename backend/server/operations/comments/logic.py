@@ -26,37 +26,31 @@ def _secret():
 
 def _extract_token(inputs, transport):
     candidates = []
-    if isinstance(inputs, dict):
-        candidates.append(inputs.get('authorization'))
-        candidates.append(inputs.get('Authorization'))
-        candidates.append(inputs.get('token'))
-        candidates.append(inputs.get('access_token'))
-        headers = inputs.get('headers')
-        if isinstance(headers, dict):
-            for k, v in headers.items():
-                if isinstance(k, str) and k.lower() == 'authorization':
+    def _collect(container):
+        if isinstance(container, dict):
+            for k, v in container.items():
+                if isinstance(k, str) and k.lower() in ('authorization', 'token', 'access_token'):
                     candidates.append(v)
+            headers = container.get('headers')
+            if isinstance(headers, dict):
+                for k, v in headers.items():
+                    if isinstance(k, str) and k.lower() in ('authorization', 'token', 'access_token'):
+                        candidates.append(v)
+    if isinstance(inputs, dict):
+        _collect(inputs)
         for container_key in ('_headers', 'request', 'meta'):
             c = inputs.get(container_key)
             if isinstance(c, dict):
-                h = c.get('headers')
-                if isinstance(h, dict):
-                    for k, v in h.items():
-                        if isinstance(k, str) and k.lower() == 'authorization':
-                            candidates.append(v)
-                candidates.append(c.get('authorization'))
+                _collect(c)
     if isinstance(transport, dict):
-        candidates.append(transport.get('authorization'))
-        headers = transport.get('headers')
-        if isinstance(headers, dict):
-            for k, v in headers.items():
-                if isinstance(k, str) and k.lower() == 'authorization':
-                    candidates.append(v)
+        _collect(transport)
     for cand in candidates:
         if cand and isinstance(cand, str) and cand.strip():
             tok = cand.strip()
             if tok.lower().startswith('bearer '):
                 tok = tok[7:].strip()
+            elif tok.lower() == 'bearer':
+                tok = ''
             if tok:
                 return tok
     return None
@@ -90,23 +84,11 @@ def _verify_token(inputs, transport):
         return None, 'invalid token'
     if not isinstance(payload, dict):
         return None, 'invalid token'
-    if 'exp' not in payload or payload.get('exp') is None:
-        return None, 'invalid token'
-    try:
-        if isinstance(payload.get('exp'), bool) or int(payload.get('exp')) <= int(time.time()):
-            return None, 'token expired'
-    except Exception:
+    exp = payload.get('exp')
+    if type(exp) is not int or exp <= int(time.time()):
         return None, 'invalid token'
     sub = payload.get('sub')
-    if sub is None:
-        sub = payload.get('user_id')
-    if sub is None:
-        sub = payload.get('id')
-    if isinstance(sub, bool):
-        return None, 'invalid token'
-    try:
-        user_id = int(sub)
-    except Exception:
+    if type(sub) is not int or sub <= 0:
         return None, 'invalid token'
     email = payload.get('email')
     if not isinstance(email, str) or not email.strip():
@@ -114,7 +96,7 @@ def _verify_token(inputs, transport):
     role = payload.get('role')
     if not isinstance(role, str) or not role.strip():
         return None, 'invalid token'
-    return {'user_id': user_id, 'email': email, 'role': role, 'payload': payload}, None
+    return {'user_id': sub, 'email': email, 'role': role, 'payload': payload}, None
 
 
 def _err(status, message):

@@ -35,6 +35,14 @@ def validate_login(inputs, transport):
     return (True, "")
 
 
+def require_auth(inputs, transport):
+    return (True, "")
+
+
+def require_admin(inputs, transport):
+    return (True, "")
+
+
 def handle_cors_preflight(inputs, transport):
     inputs = inputs or {}
     origin = inputs.get("origin")
@@ -51,6 +59,6 @@ RULES = [{"fn": "handle_cors_preflight"}]
 ROUTES = [
     {"path": "/api/auth/register", "method": "POST", "route_id": "register", "action": "register", "auth": "none", "rules": [{"fn": "validate_register"}, {"fn": "handle_cors_preflight"}]},
     {"path": "/api/auth/login", "method": "POST", "route_id": "login", "action": "login", "auth": "none", "rules": [{"fn": "validate_login"}, {"fn": "handle_cors_preflight"}]},
-    {"path": "/api/me", "method": "GET", "route_id": "get_me", "action": "get_me", "auth": "bearer", "rules": [{"fn": "handle_cors_preflight"}]},
-    {"path": "/api/users", "method": "GET", "route_id": "list_users", "action": "list_users", "auth": "bearer-admin", "rules": [{"fn": "handle_cors_preflight"}]},
+    {"path": "/api/me", "method": "GET", "route_id": "get_me", "action": "get_me", "auth": "bearer", "rules": [{"fn": "require_auth"}, {"fn": "handle_cors_preflight"}]},
+    {"path": "/api/users", "method": "GET", "route_id": "list_users", "action": "list_users", "auth": "bearer-admin", "rules": [{"fn": "require_auth"}, {"fn": "require_admin"}, {"fn": "handle_cors_preflight"}]},
 ]

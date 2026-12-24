@@ -70,7 +70,8 @@ def _verify_token(token):
             return None, '401: invalid token'
         if not isinstance(payload, dict):
             return None, '401: invalid token'
-        if not payload.get('sub') or not payload.get('email') or not payload.get('role'):
+        sub = payload.get('sub')
+        if type(sub) is not int or sub <= 0 or not isinstance(payload.get('email'), str) or not payload.get('email').strip() or not isinstance(payload.get('role'), str) or not payload.get('role').strip():
             return None, '401: invalid token'
         exp = payload.get('exp')
         if type(exp) is not int:
@@ -86,8 +87,9 @@ def _extract_payload(inputs):
     if not auth or not isinstance(auth, str):
         return None, '401: missing authorization'
     token = auth.strip()
-    if token.lower().startswith('bearer '):
-        token = token[7:].strip()
+    if not token.lower().startswith('bearer '):
+        return None, '401: missing authorization'
+    token = token[7:].strip()
     if not token:
         return None, '401: missing authorization'
     payload, err = _verify_token(token)

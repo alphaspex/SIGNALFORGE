@@ -80,7 +80,14 @@ def _verify_token(token):
         payload = json.loads(base64.urlsafe_b64decode(pad.encode()))
         if not isinstance(payload, dict):
             return None
-        if 'sub' not in payload or 'email' not in payload or 'role' not in payload:
+        sub = payload.get('sub')
+        if type(sub) is not int or sub <= 0:
+            return None
+        email = payload.get('email')
+        if not isinstance(email, str) or not email.strip():
+            return None
+        role = payload.get('role')
+        if not isinstance(role, str) or not role.strip():
             return None
         exp = payload.get('exp')
         if type(exp) is not int:
@@ -239,10 +246,7 @@ def handle(inputs, transport):
             return _error(401, 'unauthorized')
         if not call_db:
             return _error(500, 'database unavailable')
-        try:
-            uid = int(payload.get('sub'))
-        except Exception:
-            return _error(401, 'unauthorized')
+        uid = payload.get('sub')
         result = call_db('users', 'get_user_by_id', {'id': uid})
         if not isinstance(result, dict) or not result.get('found'):
             return _error(401, 'unauthorized')

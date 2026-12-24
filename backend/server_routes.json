@@ -667,6 +667,9 @@
           "route_id": "get_me",
           "rules": [
             {
+              "fn": "require_auth"
+            },
+            {
               "fn": "handle_cors_preflight"
             }
           ]
@@ -678,6 +681,12 @@
           "path": "/api/users",
           "route_id": "list_users",
           "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_admin"
+            },
             {
               "fn": "handle_cors_preflight"
             }
