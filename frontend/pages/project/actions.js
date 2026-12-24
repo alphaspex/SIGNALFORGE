@@ -19,6 +19,10 @@
   function toast(message, type) {
     var region = document.querySelector('sh-toast-region') || document.querySelector('.toast-region-fallback');
     if (!region) return;
+    try {
+      var method = region.showToast || region.toast || region.push || region.show;
+      if (typeof method === 'function') { method.call(region, message, type || 'success'); return; }
+    } catch (e) {}
     var el = document.createElement('div');
     el.textContent = message;
     el.setAttribute('role', type === 'error' ? 'alert' : 'status');
@@ -186,9 +190,17 @@
       card.setAttribute('data-task-id', String(task.id));
       var h = document.createElement('h3'); h.textContent = task.title || ''; card.appendChild(h);
       var p = document.createElement('p'); p.textContent = task.description || ''; card.appendChild(p);
-      var badge = document.createElement('sh-badge');
+      var badge = null;
+      try { badge = document.createElement('sh-badge'); } catch (e) { badge = null; }
+      if (!badge || badge.tagName !== 'SH-BADGE') badge = document.createElement('span');
+      badge.className = 'badge';
       badge.textContent = task.status || '';
-      badge.setAttribute('data-status', task.status || '');
+      badge.dataset.status = task.status || '';
+      var variantMap = { todo: 'slate', doing: 'amber', done: 'green' };
+      var variant = variantMap[task.status] || 'slate';
+      var existingBadge = document.querySelector('sh-badge');
+      if (existingBadge && existingBadge.hasAttribute('variant')) badge.setAttribute('variant', variant);
+      else badge.setAttribute('data-variant', variant);
       card.appendChild(badge);
       var meta = document.createElement('div'); meta.className = 'task-meta';
       var aSpan = document.createElement('span'); aSpan.setAttribute('data-assignee', '');

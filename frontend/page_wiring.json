@@ -17,7 +17,9 @@
         "headers": null,
         "method": "GET",
         "route_id": "auth_me",
-        "schema": {},
+        "schema": {
+          "Authorization": "string"
+        },
         "url": "/api/me"
       },
       "auth_register": {
@@ -69,7 +71,7 @@
         "signal": "auth:logout-requested"
       },
       {
-        "rule": "base URL from tk.getState('apiBaseUrl') prepended; Content-Type application/json for POST; non-2xx throws Error with .status and .body; network friendly message"
+        "rule": "base URL from tk.getState('apiBaseUrl') prepended; Content-Type application/json for POST; Authorization Bearer token for GET /api/me; parseBody; non-2xx throws Error with .status/.body; network status 0 Network error. Please try again."
       }
     ]
   },
@@ -81,8 +83,7 @@
         "method": "GET",
         "route_id": "auth_me",
         "schema": {
-          "properties": {},
-          "type": "object"
+          "Authorization": "string"
         },
         "url": "/api/me"
       },
@@ -92,12 +93,9 @@
         "method": "POST",
         "route_id": "comments_create",
         "schema": {
-          "properties": {
-            "body": {
-              "type": "string"
-            }
-          },
-          "type": "object"
+          "body": "string",
+          "id": "int",
+          "task_id": "int"
         },
         "url": "/api/tasks/:id/comments"
       },
@@ -107,15 +105,10 @@
         "method": "GET",
         "route_id": "comments_list",
         "schema": {
-          "properties": {
-            "limit": {
-              "type": "integer"
-            },
-            "page": {
-              "type": "integer"
-            }
-          },
-          "type": "object"
+          "id": "int",
+          "limit": "int",
+          "page": "int",
+          "task_id": "int"
         },
         "url": "/api/tasks/:id/comments"
       },
@@ -124,10 +117,7 @@
         "headers": null,
         "method": "GET",
         "route_id": "projects_list",
-        "schema": {
-          "properties": {},
-          "type": "object"
-        },
+        "schema": {},
         "url": "/api/projects"
       },
       "tasksCreate": {
@@ -136,30 +126,13 @@
         "method": "POST",
         "route_id": "tasks_create",
         "schema": {
-          "properties": {
-            "assignee_id": {
-              "type": [
-                "integer",
-                "null"
-              ]
-            },
-            "description": {
-              "type": "string"
-            },
-            "due_date": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "status": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            }
-          },
-          "type": "object"
+          "assignee_id": "int",
+          "description": "string",
+          "due_date": "string",
+          "id": "int",
+          "project_id": "int",
+          "status": "string",
+          "title": "string"
         },
         "url": "/api/projects/:id/tasks"
       },
@@ -169,8 +142,7 @@
         "method": "DELETE",
         "route_id": "tasks_delete",
         "schema": {
-          "properties": {},
-          "type": "object"
+          "id": "int"
         },
         "url": "/api/tasks/:id"
       },
@@ -180,27 +152,13 @@
         "method": "GET",
         "route_id": "tasks_list",
         "schema": {
-          "properties": {
-            "assignee_id": {
-              "type": "integer"
-            },
-            "limit": {
-              "type": "integer"
-            },
-            "page": {
-              "type": "integer"
-            },
-            "q": {
-              "type": "string"
-            },
-            "search": {
-              "type": "string"
-            },
-            "status": {
-              "type": "string"
-            }
-          },
-          "type": "object"
+          "assignee_id": "int",
+          "id": "int",
+          "limit": "int",
+          "page": "int",
+          "project_id": "int",
+          "search": "string",
+          "status": "string"
         },
         "url": "/api/projects/:id/tasks"
       },
@@ -210,33 +168,13 @@
         "method": "PATCH",
         "route_id": "tasks_update",
         "schema": {
-          "properties": {
-            "assignee_id": {
-              "type": [
-                "integer",
-                "null"
-              ]
-            },
-            "description": {
-              "type": "string"
-            },
-            "due_date": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "status": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "version": {
-              "type": "integer"
-            }
-          },
-          "type": "object"
+          "assignee_id": "int",
+          "description": "string",
+          "due_date": "string",
+          "id": "int",
+          "status": "string",
+          "title": "string",
+          "version": "int"
         },
         "url": "/api/tasks/:id"
       },
@@ -246,8 +184,7 @@
         "method": "GET",
         "route_id": "users_list",
         "schema": {
-          "properties": {},
-          "type": "object"
+          "Authorization": "string"
         },
         "url": "/api/users"
       }
@@ -304,7 +241,7 @@
         "signal": "commentsCreate"
       },
       {
-        "rule": "Authorization Bearer from tk.getState('token'), apiBaseUrl from tk.getState('apiBaseUrl'), Content-Type application/json for bodies, on 401 clear token via tk.setState if available, on non-2xx throw Error with .status and .body",
+        "rule": "Authorization Bearer from tk.getState('token'), apiBaseUrl from tk.getState('apiBaseUrl') trimmed trailing slash, Content-Type application/json for bodies, on 401 clear token via tk.setState('token',null), on non-2xx throw Error with .status/.body/.data preserving 409 for tasks_update",
         "signal": "all"
       }
     ]

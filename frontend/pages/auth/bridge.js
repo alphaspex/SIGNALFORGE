@@ -45,7 +45,7 @@
   if (tk && tk.registerEndpoint) {
     tk.registerEndpoint('auth_register', '/api/auth/register', { name: 'string', email: 'string', password: 'string' }, 'auth_register', { method: 'POST' });
     tk.registerEndpoint('auth_login', '/api/auth/login', { email: 'string', password: 'string' }, 'auth_login', { method: 'POST' });
-    tk.registerEndpoint('auth_me', '/api/me', {}, 'auth_me', { method: 'GET' });
+    tk.registerEndpoint('auth_me', '/api/me', { Authorization: 'string' }, 'auth_me', { method: 'GET' });
   }
   if (tk && tk.registerRoute) {
     tk.registerRoute('auth:register-requested', 'auth_register');

@@ -1,13 +1,7 @@
 ALLOWED_CALLERS = ["operations/projects", "operations/tasks", "operations/comments", "operations/auth"]
 
-ROUTES = [
-    {"route_id": "add_membership", "path": "/add_membership", "action": "add_membership", "handler": "add_membership", "function": "add_membership"},
-    {"route_id": "remove_membership", "path": "/remove_membership", "action": "remove_membership", "handler": "remove_membership", "function": "remove_membership"},
-    {"route_id": "is_member", "path": "/is_member", "action": "is_member", "handler": "is_member", "function": "is_member"},
-    {"route_id": "list_project_ids_for_user", "path": "/list_project_ids_for_user", "action": "list_project_ids_for_user", "handler": "list_project_ids_for_user", "function": "list_project_ids_for_user"},
-    {"route_id": "list_user_ids_for_project", "path": "/list_user_ids_for_project", "action": "list_user_ids_for_project", "handler": "list_user_ids_for_project", "function": "list_user_ids_for_project"},
-    {"route_id": "list_members_for_project", "path": "/list_members_for_project", "action": "list_members_for_project", "handler": "list_members_for_project", "function": "list_members_for_project"},
-]
+ROUTES = []
+declarations = {"routes": []}
 
 RULES = [
     {"fn": "validate_caller"},

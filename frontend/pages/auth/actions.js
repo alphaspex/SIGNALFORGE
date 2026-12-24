@@ -48,8 +48,14 @@
   function setLoading(submitId, loading) {
     var submit = el(submitId);
     if (!submit) return;
-    submit.disabled = !!loading;
-    var indicator = submit.querySelector('.loading-indicator');
+    try { submit.disabled = !!loading; } catch (e) {}
+    if (loading) submit.setAttribute('disabled', '');
+    else submit.removeAttribute('disabled');
+    var indicator = null;
+    try { indicator = submit.querySelector('sh-loading'); } catch (e) {}
+    if (!indicator) {
+      try { indicator = submit.querySelector('.loading-indicator'); } catch (e) {}
+    }
     if (indicator) {
       if (loading) indicator.removeAttribute('hidden');
       else indicator.setAttribute('hidden', '');
@@ -63,7 +69,10 @@
 
   function showToast(message, type) {
     var region = null;
-    try { region = document.querySelector('sh-toast-region'); } catch (e) {}
+    try { region = document.getElementById('toast-region'); } catch (e) {}
+    if (!region) {
+      try { region = document.querySelector('sh-toast-region'); } catch (e) {}
+    }
     if (region) {
       var methods = ['showToast', 'toast', 'show', 'notify'];
       for (var i = 0; i < methods.length; i++) {

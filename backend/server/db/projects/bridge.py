@@ -1,12 +1,6 @@
 ALLOWED_CALLERS = ["operations/projects", "operations/tasks", "operations/comments", "operations/auth"]
 
-ROUTES = [
-    {"route_id": "create_project", "path": "/projects/create_project", "action": "create_project", "handler": "create_project"},
-    {"route_id": "get_by_id", "path": "/projects/get_by_id", "action": "get_by_id", "handler": "get_by_id"},
-    {"route_id": "list_all", "path": "/projects/list_all", "action": "list_all", "handler": "list_all"},
-    {"route_id": "get_many_by_ids", "path": "/projects/get_many_by_ids", "action": "get_many_by_ids", "handler": "get_many_by_ids"},
-    {"route_id": "delete_project", "path": "/projects/delete_project", "action": "delete_project", "handler": "delete_project"},
-]
+ROUTES = []
 
 RULES = [
     {"action": "create_project", "field": "name", "not_empty": True},

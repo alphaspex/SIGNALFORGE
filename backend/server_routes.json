@@ -6,48 +6,7 @@
         "operations/tasks"
       ],
       "response_format": "json",
-      "routes": [
-        {
-          "action": "create_comment",
-          "auth": "public",
-          "method": "POST",
-          "path": "/create_comment",
-          "route_id": "create_comment",
-          "rules": []
-        },
-        {
-          "action": "list_by_task",
-          "auth": "public",
-          "method": "POST",
-          "path": "/list_by_task",
-          "route_id": "list_by_task",
-          "rules": []
-        },
-        {
-          "action": "get_by_id",
-          "auth": "public",
-          "method": "POST",
-          "path": "/get_by_id",
-          "route_id": "get_by_id",
-          "rules": []
-        },
-        {
-          "action": "delete_by_task",
-          "auth": "public",
-          "method": "POST",
-          "path": "/delete_by_task",
-          "route_id": "delete_by_task",
-          "rules": []
-        },
-        {
-          "action": "delete_comment",
-          "auth": "public",
-          "method": "POST",
-          "path": "/delete_comment",
-          "route_id": "delete_comment",
-          "rules": []
-        }
-      ],
+      "routes": [],
       "rules": [
         {
           "action": "create_comment",
@@ -229,56 +188,7 @@
         "operations/tasks"
       ],
       "response_format": "json",
-      "routes": [
-        {
-          "action": "add_membership",
-          "auth": "public",
-          "method": "POST",
-          "path": "/add_membership",
-          "route_id": "add_membership",
-          "rules": []
-        },
-        {
-          "action": "remove_membership",
-          "auth": "public",
-          "method": "POST",
-          "path": "/remove_membership",
-          "route_id": "remove_membership",
-          "rules": []
-        },
-        {
-          "action": "is_member",
-          "auth": "public",
-          "method": "POST",
-          "path": "/is_member",
-          "route_id": "is_member",
-          "rules": []
-        },
-        {
-          "action": "list_project_ids_for_user",
-          "auth": "public",
-          "method": "POST",
-          "path": "/list_project_ids_for_user",
-          "route_id": "list_project_ids_for_user",
-          "rules": []
-        },
-        {
-          "action": "list_user_ids_for_project",
-          "auth": "public",
-          "method": "POST",
-          "path": "/list_user_ids_for_project",
-          "route_id": "list_user_ids_for_project",
-          "rules": []
-        },
-        {
-          "action": "list_members_for_project",
-          "auth": "public",
-          "method": "POST",
-          "path": "/list_members_for_project",
-          "route_id": "list_members_for_project",
-          "rules": []
-        }
-      ],
+      "routes": [],
       "rules": [
         {
           "fn": "validate_caller"
@@ -352,48 +262,7 @@
         "operations/tasks"
       ],
       "response_format": "json",
-      "routes": [
-        {
-          "action": "create_project",
-          "auth": "public",
-          "method": "POST",
-          "path": "/projects/create_project",
-          "route_id": "create_project",
-          "rules": []
-        },
-        {
-          "action": "get_by_id",
-          "auth": "public",
-          "method": "POST",
-          "path": "/projects/get_by_id",
-          "route_id": "get_by_id",
-          "rules": []
-        },
-        {
-          "action": "list_all",
-          "auth": "public",
-          "method": "POST",
-          "path": "/projects/list_all",
-          "route_id": "list_all",
-          "rules": []
-        },
-        {
-          "action": "get_many_by_ids",
-          "auth": "public",
-          "method": "POST",
-          "path": "/projects/get_many_by_ids",
-          "route_id": "get_many_by_ids",
-          "rules": []
-        },
-        {
-          "action": "delete_project",
-          "auth": "public",
-          "method": "POST",
-          "path": "/projects/delete_project",
-          "route_id": "delete_project",
-          "rules": []
-        }
-      ],
+      "routes": [],
       "rules": [
         {
           "action": "create_project",
@@ -489,9 +358,7 @@
           }
         }
       },
-      "data": [
-        "projects"
-      ],
+      "data": [],
       "db_calls": [],
       "inputs": {
         "id": "int?",
@@ -521,48 +388,7 @@
         "operations/users"
       ],
       "response_format": "json",
-      "routes": [
-        {
-          "action": "create_session",
-          "auth": "public",
-          "method": "POST",
-          "path": "/db/sessions/create_session",
-          "route_id": "create_session",
-          "rules": []
-        },
-        {
-          "action": "get_by_token_hash",
-          "auth": "public",
-          "method": "POST",
-          "path": "/db/sessions/get_by_token_hash",
-          "route_id": "get_by_token_hash",
-          "rules": []
-        },
-        {
-          "action": "delete_by_token_hash",
-          "auth": "public",
-          "method": "POST",
-          "path": "/db/sessions/delete_by_token_hash",
-          "route_id": "delete_by_token_hash",
-          "rules": []
-        },
-        {
-          "action": "delete_expired",
-          "auth": "public",
-          "method": "POST",
-          "path": "/db/sessions/delete_expired",
-          "route_id": "delete_expired",
-          "rules": []
-        },
-        {
-          "action": "delete_by_user",
-          "auth": "public",
-          "method": "POST",
-          "path": "/db/sessions/delete_by_user",
-          "route_id": "delete_by_user",
-          "rules": []
-        }
-      ],
+      "routes": [],
       "rules": [
         {
           "action": "create_session",
@@ -692,9 +518,7 @@
           }
         }
       },
-      "data": [
-        "sessions"
-      ],
+      "data": [],
       "db_calls": [],
       "inputs": {
         "action": "string?",
@@ -962,64 +786,7 @@
         "operations/users"
       ],
       "response_format": "json",
-      "routes": [
-        {
-          "action": "create_user",
-          "auth": "public",
-          "method": "POST",
-          "path": "/create_user",
-          "route_id": "create_user",
-          "rules": []
-        },
-        {
-          "action": "get_by_id",
-          "auth": "public",
-          "method": "POST",
-          "path": "/get_by_id",
-          "route_id": "get_by_id",
-          "rules": []
-        },
-        {
-          "action": "get_by_email",
-          "auth": "public",
-          "method": "POST",
-          "path": "/get_by_email",
-          "route_id": "get_by_email",
-          "rules": []
-        },
-        {
-          "action": "list_users",
-          "auth": "public",
-          "method": "POST",
-          "path": "/list_users",
-          "route_id": "list_users",
-          "rules": []
-        },
-        {
-          "action": "exists_by_email",
-          "auth": "public",
-          "method": "POST",
-          "path": "/exists_by_email",
-          "route_id": "exists_by_email",
-          "rules": []
-        },
-        {
-          "action": "count_admins",
-          "auth": "public",
-          "method": "POST",
-          "path": "/count_admins",
-          "route_id": "count_admins",
-          "rules": []
-        },
-        {
-          "action": "set_role",
-          "auth": "public",
-          "method": "POST",
-          "path": "/set_role",
-          "route_id": "set_role",
-          "rules": []
-        }
-      ],
+      "routes": [],
       "rules": [
         {
           "action": "create_user",
@@ -1132,9 +899,7 @@
           }
         }
       },
-      "data": [
-        "users"
-      ],
+      "data": [],
       "db_calls": [],
       "inputs": {
         "action": "string?",

@@ -1,12 +1,6 @@
 ALLOWED_CALLERS = ["operations/comments", "operations/tasks"]
 
-ROUTES = [
-    {"route_id": "create_comment", "path": "/create_comment", "action": "create_comment", "handler": "create_comment"},
-    {"route_id": "list_by_task", "path": "/list_by_task", "action": "list_by_task", "handler": "list_by_task"},
-    {"route_id": "get_by_id", "path": "/get_by_id", "action": "get_by_id", "handler": "get_by_id"},
-    {"route_id": "delete_by_task", "path": "/delete_by_task", "action": "delete_by_task", "handler": "delete_by_task"},
-    {"route_id": "delete_comment", "path": "/delete_comment", "action": "delete_comment", "handler": "delete_comment"},
-]
+ROUTES = []
 
 RULES = [
     {"action": "create_comment", "field": "task_id", "type": "int", "min": 1, "not_empty": True},

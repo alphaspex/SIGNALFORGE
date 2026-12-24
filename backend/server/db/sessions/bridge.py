@@ -3,13 +3,7 @@ from datetime import datetime
 
 ALLOWED_CALLERS = ["operations/auth", "operations/users", "operations/projects", "operations/tasks", "operations/comments"]
 
-ROUTES = [
-    {"route_id": "create_session", "path": "/db/sessions/create_session", "action": "create_session", "handler": "create_session", "logic": "create_session"},
-    {"route_id": "get_by_token_hash", "path": "/db/sessions/get_by_token_hash", "action": "get_by_token_hash", "handler": "get_by_token_hash", "logic": "get_by_token_hash"},
-    {"route_id": "delete_by_token_hash", "path": "/db/sessions/delete_by_token_hash", "action": "delete_by_token_hash", "handler": "delete_by_token_hash", "logic": "delete_by_token_hash"},
-    {"route_id": "delete_expired", "path": "/db/sessions/delete_expired", "action": "delete_expired", "handler": "delete_expired", "logic": "delete_expired"},
-    {"route_id": "delete_by_user", "path": "/db/sessions/delete_by_user", "action": "delete_by_user", "handler": "delete_by_user", "logic": "delete_by_user"},
-]
+ROUTES = []
 
 RULES = [
     {"action": "create_session", "fn": "validate_create_session"},

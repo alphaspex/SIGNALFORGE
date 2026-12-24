@@ -1,6 +1,6 @@
 ALLOWED_CALLERS = ['operations/auth', 'operations/users', 'operations/projects', 'operations/tasks', 'operations/comments']
 
-ROUTES = [{'route_id': 'create_user', 'action': 'create_user', 'path': '/create_user'}, {'route_id': 'get_by_id', 'action': 'get_by_id', 'path': '/get_by_id'}, {'route_id': 'get_by_email', 'action': 'get_by_email', 'path': '/get_by_email'}, {'route_id': 'list_users', 'action': 'list_users', 'path': '/list_users'}, {'route_id': 'exists_by_email', 'action': 'exists_by_email', 'path': '/exists_by_email'}, {'route_id': 'count_admins', 'action': 'count_admins', 'path': '/count_admins'}, {'route_id': 'set_role', 'action': 'set_role', 'path': '/set_role'}]
+ROUTES = []
 
 
 def validate_create_user(inputs, transport):

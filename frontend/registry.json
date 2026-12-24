@@ -45,7 +45,7 @@
         }
       },
       "auth:me-requested": {
-        "comment": "Dispatched on load when a stored token exists and logout param is absent",
+        "comment": "Dispatched on init only when tk token exists and no ?logout param",
         "payload": {}
       },
       "auth:register-requested": {
@@ -57,7 +57,7 @@
         }
       },
       "sh-toast": {
-        "comment": "Fallback toast event when sh-toast-region exposes no callable method",
+        "comment": "Fallback toast event when toast-region exposes no callable method",
         "payload": {
           "message": "string",
           "type": "string"
