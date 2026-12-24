@@ -395,12 +395,7 @@
         "method": "GET",
         "route_id": "auth_me",
         "schema": {
-          "properties": {
-            "Authorization": {
-              "type": "string"
-            }
-          },
-          "type": "object"
+          "Authorization": "string"
         },
         "url": "/api/me"
       }
