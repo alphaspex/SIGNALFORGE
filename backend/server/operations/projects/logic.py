@@ -55,8 +55,8 @@ def _b64decode(s):
 def _get_header(inputs, name):
     if not isinstance(inputs, dict):
         return None
-    # direct keys
-    for k in ('authorization', 'Authorization', 'token', 'access_token'):
+    # direct authorization field only (canonical); no token/access_token fallback
+    for k in ('authorization', 'Authorization'):
         if k in inputs and inputs.get(k):
             v = str(inputs.get(k)).strip()
             if v.lower().startswith('bearer '):

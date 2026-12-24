@@ -89,15 +89,14 @@ def _verify_token(inputs, transport):
         return None
     if not isinstance(payload, dict):
         return None
-    exp_raw = payload.get('exp')
+    sub = payload.get('sub')
+    if type(sub) is not int or isinstance(sub, bool) or sub <= 0:
+        return None
+    uid = sub
     exp_raw = payload.get('exp')
     if type(exp_raw) is not int:
         return None
     if not exp_raw > int(time.time()):
-        return None
-    if isinstance(uid, bool) or not isinstance(uid, int):
-        return None
-    if uid <= 0:
         return None
     email = payload.get('email')
     if not isinstance(email, str) or not email.strip():
@@ -105,8 +104,6 @@ def _verify_token(inputs, transport):
     role = payload.get('role')
     if not isinstance(role, str) or not role.strip():
         return None
-    # canonical strict presence: sub/email/role required
-    # no fallback to user_id/id, no default role/email
     return {'user_id': uid, 'role': role, 'email': email, 'payload': payload}
 
 def _call(transport, table, action, payload):
@@ -453,11 +450,6 @@ def handle(inputs, transport):
         inputs = {}
     if not isinstance(transport, dict):
         transport = {}
-def handle(inputs, transport):
-    if not isinstance(inputs, dict):
-        inputs = {}
-    if not isinstance(transport, dict):
-        transport = {}
     auth = _verify_token(inputs, transport)
     if auth is None:
         return _err(401, "unauthorized")
@@ -477,6 +469,11 @@ def handle(inputs, transport):
             action = "update_task"
         elif method == "DELETE" and "/tasks" in path:
             action = "delete_task"
+    if action == "list_tasks":
+        return _handle_list(inputs, transport, auth)
+    elif action == "create_task":
+        return _handle_create(inputs, transport, auth)
+    elif action == "update_task":
         return _handle_update(inputs, transport, auth)
     elif action == "delete_task":
         return _handle_delete(inputs, transport, auth)

@@ -73,8 +73,9 @@ def _verify_token(token):
         sig_b64 = parts[1].strip()
         if not payload_b64 or not sig_b64:
             return None
-        expected_sig_b64 = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()).decode().rstrip('=')
-        if not hmac.compare_digest(expected_sig_b64, sig_b64):
+        expected_digest = hmac.new(_secret().encode(), payload_b64.encode(), hashlib.sha256).digest()
+        provided_digest = _b64url_decode(sig_b64)
+        if not hmac.compare_digest(expected_digest, provided_digest):
             return None
         pad = payload_b64 + '=' * (-len(payload_b64) % 4)
         payload = json.loads(base64.urlsafe_b64decode(pad.encode()))

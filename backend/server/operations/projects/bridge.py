@@ -1,10 +1,4 @@
 import os
-import json
-import hmac
-import hashlib
-import base64
-import time
-import secrets
 
 FEEDS = 'operations/projects'
 OUTBOUND_BRIDGES = ['db/projects', 'db/memberships', 'db/users', 'db/tasks']
@@ -12,13 +6,6 @@ PORT = int(os.environ.get('PORT', '8000') or '8000')
 _cors = os.environ.get('FRONTEND_ORIGIN') or os.environ.get('CORS_ORIGIN') or 'http://localhost:3000'
 CORS_ORIGIN = 'http://localhost:3000' if _cors == '*' else _cors
 CORS_ORIGINS = [CORS_ORIGIN]
-def _secret():
-    s = os.environ.get('TOKEN_SECRET')
-    if isinstance(s, str) and s.strip():
-        return s.strip()
-    s = secrets.token_hex(32)
-    os.environ['TOKEN_SECRET'] = s
-    return s
 
 def _headers(inputs):
     if not isinstance(inputs, dict):
@@ -42,60 +29,14 @@ def _get_header(inputs, name):
             return v
     return None
 
-def _b64url_decode(s):
-    if not isinstance(s, str):
-        s = str(s)
-    s = s.strip()
-    pad = '=' * (-len(s) % 4)
-    return base64.urlsafe_b64decode(s + pad)
-
-def _verify_token(token):
-    try:
-        if not isinstance(token, str):
-            return None, '401: invalid token'
-        parts = token.strip().split('.')
-        if len(parts) != 2:
-            return None, '401: invalid token'
-        payload_b64, sig_b64 = parts
-        expected = hmac.new(_secret().encode(), payload_b64.encode(), hashlib.sha256).digest()
-        try:
-            actual = _b64url_decode(sig_b64)
-        except Exception:
-            return None, '401: invalid token'
-        if not hmac.compare_digest(expected, actual):
-            return None, '401: invalid token'
-        try:
-            payload = json.loads(_b64url_decode(payload_b64).decode('utf-8'))
-        except Exception:
-            return None, '401: invalid token'
-        if not isinstance(payload, dict):
-            return None, '401: invalid token'
-        sub = payload.get('sub')
-        if type(sub) is not int or sub <= 0 or not isinstance(payload.get('email'), str) or not payload.get('email').strip() or not isinstance(payload.get('role'), str) or not payload.get('role').strip():
-            return None, '401: invalid token'
-        exp = payload.get('exp')
-        if type(exp) is not int:
-            return None, '401: invalid token'
-        if exp <= int(time.time()):
-            return None, '401: token expired'
-        return payload, None
-    except Exception:
-        return None, '401: invalid token'
-
-def _extract_payload(inputs):
+def _has_bearer(inputs):
     auth = _get_header(inputs, 'authorization')
     if not auth or not isinstance(auth, str):
-        return None, '401: missing authorization'
+        return False
     token = auth.strip()
     if not token.lower().startswith('bearer '):
-        return None, '401: missing authorization'
-    token = token[7:].strip()
-    if not token:
-        return None, '401: missing authorization'
-    payload, err = _verify_token(token)
-    if err:
-        return None, err
-    return payload, None
+        return False
+    return bool(token[7:].strip())
 
 def require_auth(inputs, transport):
     return True, ''
@@ -125,8 +66,7 @@ def _positive_int(v):
     return None
 
 def validate_create_project(inputs, transport):
-    payload, err = _extract_payload(inputs)
-    if err:
+    if not _has_bearer(inputs):
         return True, ''
     body = _body(inputs)
     name = body.get('name') if isinstance(body, dict) else None
@@ -135,8 +75,7 @@ def validate_create_project(inputs, transport):
     return True, ''
 
 def validate_add_member(inputs, transport):
-    payload, err = _extract_payload(inputs)
-    if err:
+    if not _has_bearer(inputs):
         return True, ''
     body = _body(inputs)
     uid = None
@@ -149,8 +88,7 @@ def validate_add_member(inputs, transport):
     return True, ''
 
 def validate_remove_member(inputs, transport):
-    payload, err = _extract_payload(inputs)
-    if err:
+    if not _has_bearer(inputs):
         return True, ''
     body = _body(inputs)
     uid = None
