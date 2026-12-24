@@ -1,0 +1,167 @@
+<style>
+.page-wrap{max-width:1100px;margin:0 auto;padding:1.25rem 1rem 3rem;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--sh-text,#1f2937);box-sizing:border-box}
+.page-wrap *{box-sizing:border-box}
+.back-link{display:inline-flex;align-items:center;gap:.35rem;color:var(--sh-accent,#2563eb);text-decoration:none;font-weight:600;font-size:.95rem;margin-bottom:.75rem}
+.back-link:hover{text-decoration:underline}
+h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:.25rem 0 1rem;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;gap:.65rem;align-items:end;background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e5e7eb);border-radius:14px;padding:1rem;margin-bottom:1rem}
+.field{display:flex;flex-direction:column;gap:.3rem;flex:1 1 160px;min-width:0}
+.field.grow{flex:2 1 220px}
+.field label{font-size:.82rem;font-weight:600;color:var(--sh-muted,#6b7280)}
+.field input,.field select,.field textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--sh-border,#d1d5db);border-radius:9px;background:var(--sh-surface,#fff);color:inherit;font:inherit;font-size:.95rem}
+.field textarea{min-height:96px;resize:vertical}
+.btn{appearance:none;border:1px solid var(--sh-border,#d1d5db);background:var(--sh-surface,#fff);color:inherit;padding:.62rem 1rem;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(.97)}
+.btn-primary{background:var(--sh-accent,#2563eb);border-color:var(--sh-accent,#2563eb);color:var(--sh-accent-text,#fff)}
+.btn-danger{background:#fff;border-color:#fca5a5;color:#b91c1c}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+#new-task-btn{flex:0 0 auto}
+.state-box{margin:1rem 0;padding:1rem;border:1px dashed var(--sh-border,#d1d5db);border-radius:12px;text-align:center}
+.state-box[hidden]{display:none}
+.retry-row{margin-top:.75rem}
+.badge{display:inline-flex;align-items:center;padding:.2rem .6rem;border-radius:999px;background:var(--sh-accent,#2563eb);color:var(--sh-accent-text,#fff);font-size:.8rem;font-weight:700;width:fit-content}
+#tasks-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;margin-top:1rem}
+.task-card{background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e5e7eb);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.task-card h3{margin:0;font-size:1.05rem;overflow-wrap:anywhere}
+.task-card p{margin:0;color:var(--sh-muted,#6b7280);font-size:.92rem;overflow-wrap:anywhere}
+.task-meta{font-size:.85rem;color:var(--sh-muted,#6b7280);display:flex;flex-wrap:wrap;gap:.4rem 1rem}
+.task-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:auto;padding-top:.5rem}
+.task-actions .btn{padding:.45rem .75rem;font-size:.88rem}
+#pagination{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1.5rem;flex-wrap:wrap}
+#page-info{font-weight:600;font-size:.95rem}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:1rem;overflow:auto;z-index:50}
+.modal[hidden]{display:none}
+.modal-panel{background:var(--sh-surface,#fff);color:inherit;border-radius:16px;padding:1.25rem;width:100%;max-width:640px;margin-top:3rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.85rem}
+.form-grid .full{grid-column:1/-1}
+.form-actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:1rem}
+.form-error{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:9px;padding:.7rem .85rem;margin-bottom:.85rem;font-size:.92rem}
+#comments-list{display:flex;flex-direction:column;gap:.75rem;margin:1rem 0;max-height:50vh;overflow:auto}
+.comment-item{border:1px solid var(--sh-border,#e5e7eb);border-radius:10px;padding:.75rem;background:var(--sh-surface,#fff)}
+.comment-item p{margin:.25rem 0;overflow-wrap:anywhere}
+.comment-meta{font-size:.8rem;color:var(--sh-muted,#6b7280)}
+@media(max-width:640px){.toolbar{flex-direction:column;align-items:stretch}.field{flex:1 1 auto}#new-task-btn{width:100%}.form-grid{grid-template-columns:1fr}#tasks-list{grid-template-columns:1fr}.form-actions .btn{flex:1 1 auto}.modal-panel{margin-top:1rem}}
+</style>
+<header class="navbar-fallback" aria-label="Navigation"></header>
+<div class="toast-region-fallback" aria-live="polite"></div>
+<main class="page-wrap">
+  <a class="back-link" href="../projects/projects.html">&larr; Back to Projects</a>
+  <h1 id="project-title"></h1>
+  <section class="toolbar" aria-label="Task filters">
+    <div class="field grow">
+      <label for="task-search">Search</label>
+      <input id="task-search" type="search" placeholder="Search tasks..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="filter-status">Status</label>
+      <select id="filter-status">
+        <option value="">All Statuses</option>
+        <option value="todo">Todo</option>
+        <option value="doing">Doing</option>
+        <option value="done">Done</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="filter-assignee">Assignee</label>
+      <select id="filter-assignee">
+        <option value="">Unassigned</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="page-size">Per page</label>
+      <select id="page-size">
+        <option value="10">10</option>
+        <option value="20" selected>20</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+    <button type="button" id="new-task-btn" class="btn btn-primary">New Task</button>
+  </section>
+  <div id="tasks-loading" class="state-box" hidden role="status">Loading tasks...</div>
+  <div id="tasks-error" class="state-box" hidden role="alert">
+    <span data-error-message>Failed to load tasks.</span>
+    <div class="retry-row">
+      <button type="button" id="tasks-retry" class="btn">Retry</button>
+    </div>
+  </div>
+  <div id="tasks-empty" class="state-box" hidden>No tasks found.</div>
+  <section id="tasks-list" aria-live="polite" aria-label="Tasks"></section>
+  <template>
+    <article class="task-card" data-task-id="">
+      <h3></h3>
+      <p></p>
+      <span class="badge"></span>
+      <div class="task-meta"><span data-assignee></span><span data-due></span><span data-version></span></div>
+      <div class="task-actions">
+        <button type="button" class="btn" data-edit-task data-task-id="">Edit</button>
+        <button type="button" class="btn" data-comments-task data-task-id="">Comments</button>
+        <button type="button" class="btn btn-danger" data-delete-task data-task-id="">Delete</button>
+      </div>
+    </article>
+  </template>
+  <nav id="pagination" aria-label="Pagination">
+    <button type="button" id="page-prev" class="btn">Prev</button>
+    <span id="page-info">Page 1 of 1 (0)</span>
+    <button type="button" id="page-next" class="btn">Next</button>
+  </nav>
+</main>
+<div id="task-modal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Task">
+  <div class="modal-panel">
+  <form id="task-form" novalidate>
+    <input type="hidden" id="task-id">
+    <input type="hidden" id="task-version">
+    <div id="task-form-error" class="form-error" hidden role="alert"></div>
+    <div class="form-grid">
+      <div class="field full">
+        <label for="task-title">Title</label>
+        <input id="task-title" type="text" required autocomplete="off">
+      </div>
+      <div class="field full">
+        <label for="task-description">Description</label>
+        <textarea id="task-description"></textarea>
+      </div>
+      <div class="field">
+        <label for="task-status">Status</label>
+        <select id="task-status">
+          <option value="todo">Todo</option>
+          <option value="doing">Doing</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="task-assignee">Assignee</label>
+        <select id="task-assignee">
+          <option value="">Unassigned</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="task-due-date">Due date</label>
+        <input id="task-due-date" type="date">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="button" id="task-reload-btn" class="btn" hidden>Reload</button>
+      <button type="button" id="task-cancel" class="btn">Cancel</button>
+      <button type="submit" id="task-submit" class="btn btn-primary">Save Task</button>
+    </div>
+  </form>
+  </div>
+</div>
+<div id="comments-modal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Comments" title="Comments">
+  <div class="modal-panel">
+    <h2>Comments</h2>
+    <div id="comments-loading" class="state-box" hidden role="status">Loading comments...</div>
+    <div id="comments-error" class="state-box" hidden role="alert">Failed to load comments.</div>
+    <div id="comments-empty" class="state-box" hidden>No comments yet.</div>
+    <div id="comments-list" aria-live="polite"></div>
+    <form id="comment-form">
+      <div class="field">
+        <label for="comment-body">Add a comment</label>
+        <textarea id="comment-body" required placeholder="Write a comment..."></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" id="comment-submit" class="btn btn-primary">Add Comment</button>
+      </div>
+    </form>
+  </div>
+</div>

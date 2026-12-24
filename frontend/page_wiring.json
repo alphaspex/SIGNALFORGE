@@ -1,0 +1,471 @@
+{
+  "auth": {
+    "endpoints": {
+      "auth_login": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_login",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/login"
+      },
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/me"
+      },
+      "auth_register": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_register",
+        "schema": {
+          "email": "string",
+          "name": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/register"
+      }
+    },
+    "routes": [
+      {
+        "from": "auth:register-requested",
+        "to": "auth_register"
+      },
+      {
+        "from": "auth:login-requested",
+        "to": "auth_login"
+      },
+      {
+        "from": "auth:me-requested",
+        "to": "auth_me"
+      },
+      {
+        "from": "auth:logout-requested",
+        "to": "auth:logout-loaded"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "name,email,password required; password min_length 6; never send role",
+        "signal": "auth:register-requested"
+      },
+      {
+        "rule": "email,password required; 401 friendly Invalid email or password unless body.error",
+        "signal": "auth:login-requested"
+      },
+      {
+        "rule": "GET /api/me with Bearer token if present; on 401 clear token/currentUser and dispatch auth:me-error without redirect",
+        "signal": "auth:me-requested"
+      },
+      {
+        "rule": "clear token/currentUser and dispatch auth:logout-loaded",
+        "signal": "auth:logout-requested"
+      },
+      {
+        "rule": "base URL from tk.getState('apiBaseUrl') prepended; Content-Type application/json for POST; non-2xx throws Error with .status and .body; network friendly message"
+      }
+    ]
+  },
+  "project": {
+    "endpoints": {
+      "authMe": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {
+          "properties": {},
+          "type": "object"
+        },
+        "url": "/api/me"
+      },
+      "commentsCreate": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "comments_create",
+        "schema": {
+          "properties": {
+            "body": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/tasks/:id/comments"
+      },
+      "commentsList": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "comments_list",
+        "schema": {
+          "properties": {
+            "limit": {
+              "type": "integer"
+            },
+            "page": {
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/tasks/:id/comments"
+      },
+      "projectsList": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "projects_list",
+        "schema": {
+          "properties": {},
+          "type": "object"
+        },
+        "url": "/api/projects"
+      },
+      "tasksCreate": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "tasks_create",
+        "schema": {
+          "properties": {
+            "assignee_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "due_date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/projects/:id/tasks"
+      },
+      "tasksDelete": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "tasks_delete",
+        "schema": {
+          "properties": {},
+          "type": "object"
+        },
+        "url": "/api/tasks/:id"
+      },
+      "tasksList": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "tasks_list",
+        "schema": {
+          "properties": {
+            "assignee_id": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "q": {
+              "type": "string"
+            },
+            "search": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/projects/:id/tasks"
+      },
+      "tasksUpdate": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "tasks_update",
+        "schema": {
+          "properties": {
+            "assignee_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "due_date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/tasks/:id"
+      },
+      "usersList": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "users_list",
+        "schema": {
+          "properties": {},
+          "type": "object"
+        },
+        "url": "/api/users"
+      }
+    },
+    "routes": [
+      {
+        "from": "authMe",
+        "to": "authMe"
+      },
+      {
+        "from": "projectsList",
+        "to": "projectsList"
+      },
+      {
+        "from": "usersList",
+        "to": "usersList"
+      },
+      {
+        "from": "tasksList",
+        "to": "tasksList"
+      },
+      {
+        "from": "tasksCreate",
+        "to": "tasksCreate"
+      },
+      {
+        "from": "tasksUpdate",
+        "to": "tasksUpdate"
+      },
+      {
+        "from": "tasksDelete",
+        "to": "tasksDelete"
+      },
+      {
+        "from": "commentsList",
+        "to": "commentsList"
+      },
+      {
+        "from": "commentsCreate",
+        "to": "commentsCreate"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "title required non-empty",
+        "signal": "tasksCreate"
+      },
+      {
+        "rule": "version required int, preserve 409 status on error",
+        "signal": "tasksUpdate"
+      },
+      {
+        "rule": "body required non-empty",
+        "signal": "commentsCreate"
+      },
+      {
+        "rule": "Authorization Bearer from tk.getState('token'), apiBaseUrl from tk.getState('apiBaseUrl'), Content-Type application/json for bodies, on 401 clear token via tk.setState if available, on non-2xx throw Error with .status and .body",
+        "signal": "all"
+      }
+    ]
+  },
+  "projects": {
+    "endpoints": {
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {
+          "properties": {
+            "Authorization": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/me"
+      },
+      "projects_add_member": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "projects_add_member",
+        "schema": {
+          "properties": {
+            "email": {
+              "type": "string"
+            },
+            "user_id": {
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/projects/:id/members"
+      },
+      "projects_create": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "projects_create",
+        "schema": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "url": "/api/projects"
+      },
+      "projects_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "projects_list",
+        "schema": {
+          "properties": {},
+          "type": "object"
+        },
+        "url": "/api/projects"
+      },
+      "projects_remove_member": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "projects_remove_member",
+        "schema": {
+          "properties": {
+            "user_id": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "user_id"
+          ],
+          "type": "object"
+        },
+        "url": "/api/projects/:id/members"
+      },
+      "users_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "users_list",
+        "schema": {
+          "properties": {},
+          "type": "object"
+        },
+        "url": "/api/users"
+      }
+    },
+    "routes": [
+      {
+        "from": "auth:me-requested",
+        "to": "auth_me"
+      },
+      {
+        "from": "projects:load-requested",
+        "to": "projects_list"
+      },
+      {
+        "from": "projects:create-requested",
+        "to": "projects_create"
+      },
+      {
+        "from": "users:load-requested",
+        "to": "users_list"
+      },
+      {
+        "from": "projects:add-member-requested",
+        "to": "projects_add_member"
+      },
+      {
+        "from": "projects:remove-member-requested",
+        "to": "projects_remove_member"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "name required non-empty trimmed",
+        "signal": "projects:create-requested"
+      },
+      {
+        "rule": "projectId required; userId int if present else email fallback required",
+        "signal": "projects:add-member-requested"
+      },
+      {
+        "rule": "projectId and userId required; DELETE sends JSON body {user_id:int}",
+        "signal": "projects:remove-member-requested"
+      },
+      {
+        "rule": "strip password_hash; keep only id/name/email/role",
+        "signal": "users:load-requested"
+      },
+      {
+        "rule": "401 clears token/currentUser and redirects ../auth/auth.html",
+        "signal": "auth:me-requested"
+      },
+      {
+        "rule": "Authorization Bearer from tk.getState('token'); Content-Type application/json where body present; apiBaseUrl from tk.getState('apiBaseUrl')||''",
+        "signal": "*"
+      },
+      {
+        "rule": "error dispatches both projects:load-error and projects:error with detail {message}",
+        "signal": "projects:load-requested"
+      },
+      {
+        "rule": "error dispatches auth:me-error with detail {message}",
+        "signal": "auth:me-requested"
+      },
+      {
+        "rule": "error dispatches users:load-error with detail {message}",
+        "signal": "users:load-requested"
+      }
+    ]
+  }
+}

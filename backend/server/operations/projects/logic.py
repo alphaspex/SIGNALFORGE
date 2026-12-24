@@ -1,0 +1,445 @@
+import hashlib
+import os
+from datetime import datetime, timezone
+
+
+def _resp(status, payload):
+    out = dict(payload)
+    out['status'] = status
+    out['_response'] = {'status': status, 'body': payload}
+    return out
+
+
+def _err(status, msg):
+    return _resp(status, {'error': msg})
+
+
+def _get_nested(inputs, key):
+    if not isinstance(inputs, dict):
+        return None
+    if key in inputs:
+        return inputs.get(key)
+    for sub_key in ('body', 'data', 'payload', 'params', 'query', 'path_params', 'path', 'headers'):
+        sub = inputs.get(sub_key)
+        if isinstance(sub, dict) and key in sub:
+            return sub.get(key)
+    return None
+
+
+def _body(inputs):
+    if isinstance(inputs, dict):
+        for k in ('body', 'data', 'payload'):
+            v = inputs.get(k)
+            if isinstance(v, dict):
+                return v
+    return {}
+
+
+def _extract_token(inputs):
+    if not isinstance(inputs, dict):
+        return None
+    candidates = []
+    headers = inputs.get('headers') if isinstance(inputs.get('headers'), dict) else {}
+    for src in (headers, inputs):
+        if isinstance(src, dict):
+            for k in ('authorization', 'Authorization', 'AUTHORIZATION'):
+                if src.get(k):
+                    candidates.append(src.get(k))
+    # also nested headers inside body-like containers
+    for k in ('body', 'data'):
+        sub = inputs.get(k)
+        if isinstance(sub, dict) and isinstance(sub.get('headers'), dict):
+            for hk in ('authorization', 'Authorization'):
+                if sub['headers'].get(hk):
+                    candidates.append(sub['headers'].get(hk))
+    for c in candidates:
+        if isinstance(c, str) and c.strip():
+            s = c.strip()
+            if s.lower().startswith('bearer '):
+                return s[7:].strip()
+            return s
+    # fallback direct token fields
+    for k in ('token', 'access_token'):
+        v = inputs.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return None
+
+
+def _parse_dt(val):
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        return val if val.tzinfo else val.replace(tzinfo=timezone.utc)
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        if s.endswith('Z'):
+            s2 = s[:-1] + '+00:00'
+        else:
+            s2 = s
+        dt = datetime.fromisoformat(s2)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def _is_expired(expires_at):
+    if expires_at is None:
+        return True
+    exp = _parse_dt(expires_at)
+    now = datetime.now(timezone.utc)
+    if exp is not None:
+        return not (exp > now)
+    # fallback string comparison for ISO-like strings
+    return not (str(expires_at) > now.isoformat())
+
+
+def _unwrap(res, *keys):
+    if isinstance(res, dict):
+        for k in keys:
+            if k in res and res.get(k) is not None:
+                return res.get(k)
+        return res
+    return res
+
+
+def _extract_session(res):
+    if not isinstance(res, dict):
+        return None
+    for k in ('session', 'item', 'row', 'data'):
+        v = res.get(k)
+        if isinstance(v, dict):
+            return v
+    if 'user_id' in res or 'token_hash' in res or 'expires_at' in res:
+        return res
+    return None
+
+
+def _extract_user(res):
+    if not isinstance(res, dict):
+        return None
+    for k in ('user', 'item', 'row', 'data'):
+        v = res.get(k)
+        if isinstance(v, dict):
+            return v
+    if 'id' in res and ('email' in res or 'role' in res):
+        return res
+    return None
+
+
+def _extract_project(res):
+    if not isinstance(res, dict):
+        return None
+    for k in ('project', 'item', 'row', 'data'):
+        v = res.get(k)
+        if isinstance(v, dict):
+            return v
+    if 'id' in res and 'name' in res:
+        return res
+    return None
+
+
+def _extract_list(res, *keys):
+    if isinstance(res, list):
+        return res
+    if isinstance(res, dict):
+        for k in keys:
+            v = res.get(k)
+            if isinstance(v, list):
+                return v
+        for k in ('items', 'rows', 'data', 'results'):
+            v = res.get(k)
+            if isinstance(v, list):
+                return v
+    return []
+
+
+def _normalize_project(p):
+    if not isinstance(p, dict):
+        return None
+    out = {}
+    if 'id' in p:
+        out['id'] = p.get('id')
+    if 'name' in p:
+        out['name'] = p.get('name')
+    if 'created_at' in p:
+        out['created_at'] = p.get('created_at')
+    # include any of these if present, preserve order id,name,created_at
+    return out
+
+
+def _to_int(val):
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return val
+    if isinstance(val, float) and val.is_integer():
+        return int(val)
+    if isinstance(val, str) and val.strip():
+        try:
+            return int(val.strip())
+        except Exception:
+            return None
+    return None
+
+
+def _project_id_from(inputs):
+    # search many locations
+    containers = []
+    if isinstance(inputs, dict):
+        containers.append(inputs)
+        for k in ('params', 'path_params', 'query', 'body', 'data', 'payload'):
+            v = inputs.get(k)
+            if isinstance(v, dict):
+                containers.append(v)
+    for c in containers:
+        for k in ('project_id', 'id'):
+            if k in c and c.get(k) is not None:
+                iv = _to_int(c.get(k))
+                if iv is not None:
+                    return iv
+                # if present but invalid, continue searching? return None marker handled by caller via raw check
+    return None
+
+
+def _has_project_id_raw(inputs):
+    if not isinstance(inputs, dict):
+        return False
+    containers = [inputs]
+    for k in ('params', 'path_params', 'query', 'body', 'data', 'payload'):
+        v = inputs.get(k)
+        if isinstance(v, dict):
+            containers.append(v)
+    for c in containers:
+        if c.get('project_id') is not None or c.get('id') is not None:
+            return True
+    return False
+
+
+def _auth(inputs, transport):
+    token = _extract_token(inputs)
+    if not token:
+        return None, _err(401, 'unauthorized')
+    token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
+    try:
+        res = transport['call_db']('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+    except Exception as e:
+        return None, _err(401, 'unauthorized')
+    session = _extract_session(res)
+    if not session:
+        return None, _err(401, 'unauthorized')
+    if _is_expired(session.get('expires_at')):
+        return None, _err(401, 'unauthorized')
+    user_id = session.get('user_id')
+    if user_id is None:
+        user_id = session.get('userId')
+    uid = _to_int(user_id)
+    if uid is None:
+        return None, _err(401, 'unauthorized')
+    try:
+        ures = transport['call_db']('db/users', 'get_by_id', {'id': uid})
+    except Exception:
+        return None, _err(401, 'unauthorized')
+    user = _extract_user(ures)
+    if not user:
+        return None, _err(401, 'unauthorized')
+    return user, None
+
+
+def _is_admin(user):
+    return isinstance(user, dict) and user.get('role') == 'admin'
+
+
+def _current_id(user):
+    return _to_int(user.get('id')) if isinstance(user, dict) else None
+
+
+def handle(inputs, transport):
+    if not isinstance(inputs, dict):
+        inputs = {}
+    action = None
+    if isinstance(transport, dict):
+        action = transport.get('action')
+    if not action:
+        action = inputs.get('action')
+    if not action:
+        # infer from method/path if present
+        method = str(inputs.get('method') or '').upper()
+        path = str(inputs.get('path') or inputs.get('route') or '')
+        if '/members' in path:
+            action = 'projects_remove_member' if method == 'DELETE' else 'projects_add_member'
+        elif method == 'POST':
+            action = 'projects_create'
+        else:
+            action = 'projects_list'
+    action = str(action).strip()
+    # normalize alternative names
+    aliases = {
+        'list': 'projects_list', 'list_projects': 'projects_list',
+        'create': 'projects_create', 'create_project': 'projects_create',
+        'add_member': 'projects_add_member',
+        'remove_member': 'projects_remove_member',
+    }
+    action = aliases.get(action, action)
+
+    if action == 'projects_list':
+        user, err = _auth(inputs, transport)
+        if err:
+            return err
+        if _is_admin(user):
+            res = transport['call_db']('db/projects', 'list_all', {})
+            rows = _extract_list(res, 'projects', 'items', 'rows')
+        else:
+            uid = _current_id(user)
+            res = transport['call_db']('db/memberships', 'list_project_ids_for_user', {'user_id': uid})
+            ids_raw = _extract_list(res, 'project_ids', 'ids', 'items', 'rows')
+            project_ids = []
+            for x in ids_raw:
+                if isinstance(x, dict):
+                    v = x.get('project_id', x.get('id'))
+                else:
+                    v = x
+                iv = _to_int(v)
+                if iv is not None:
+                    project_ids.append(iv)
+            if not project_ids:
+                rows = []
+            else:
+                res2 = transport['call_db']('db/projects', 'get_many_by_ids', {'ids': project_ids})
+                rows = _extract_list(res2, 'projects', 'items', 'rows')
+        items = []
+        for r in rows:
+            n = _normalize_project(r)
+            if n is not None:
+                items.append(n)
+        return _resp(200, {'items': items})
+
+    if action == 'projects_create':
+        user, err = _auth(inputs, transport)
+        if err:
+            return err
+        if not _is_admin(user):
+            return _err(403, 'forbidden')
+        body = _body(inputs)
+        name_raw = body.get('name') if 'name' in body else inputs.get('name')
+        if not isinstance(name_raw, str) or not name_raw.strip():
+            return _err(400, 'name is required')
+        name = name_raw.strip()
+        res = transport['call_db']('db/projects', 'create_project', {'name': name})
+        project = _extract_project(res)
+        new_id = None
+        if project:
+            new_id = _to_int(project.get('id'))
+        if new_id is None and isinstance(res, dict):
+            new_id = _to_int(res.get('id'))
+        if new_id is None:
+            return _err(500, 'failed to create project')
+        uid = _current_id(user)
+        try:
+            transport['call_db']('db/memberships', 'add_membership', {'user_id': uid, 'project_id': new_id})
+        except Exception:
+            pass
+        proj_out = _normalize_project(project) if project else {'id': new_id, 'name': name}
+        if 'id' not in proj_out:
+            proj_out['id'] = new_id
+        if 'name' not in proj_out:
+            proj_out['name'] = name
+        # ensure created_at key if available in project
+        return _resp(201, proj_out)
+
+    if action == 'projects_add_member':
+        user, err = _auth(inputs, transport)
+        if err:
+            return err
+        if not _is_admin(user):
+            return _err(403, 'forbidden')
+        pid = _project_id_from(inputs)
+        if pid is None or pid <= 0:
+            return _err(400, 'invalid project id')
+        res = transport['call_db']('db/projects', 'get_by_id', {'id': pid})
+        project = _extract_project(res)
+        if not project:
+            return _err(404, 'project not found')
+        body = _body(inputs)
+        target_id = None
+        if 'user_id' in body and body.get('user_id') is not None:
+            target_id = _to_int(body.get('user_id'))
+            if target_id is None or target_id <= 0:
+                return _err(400, 'invalid user_id')
+            ures = transport['call_db']('db/users', 'get_by_id', {'id': target_id})
+            tuser = _extract_user(ures)
+            if not tuser:
+                return _err(404, 'user not found')
+            target_id = _to_int(tuser.get('id')) or target_id
+        elif 'user_id' in inputs and inputs.get('user_id') is not None:
+            target_id = _to_int(inputs.get('user_id'))
+            if target_id is None or target_id <= 0:
+                return _err(400, 'invalid user_id')
+            ures = transport['call_db']('db/users', 'get_by_id', {'id': target_id})
+            tuser = _extract_user(ures)
+            if not tuser:
+                return _err(404, 'user not found')
+            target_id = _to_int(tuser.get('id')) or target_id
+        elif body.get('email') or inputs.get('email'):
+            email = body.get('email') or inputs.get('email')
+            if not isinstance(email, str) or not email.strip():
+                return _err(400, 'invalid email')
+            ures = transport['call_db']('db/users', 'get_by_email', {'email': email.strip()})
+            tuser = _extract_user(ures)
+            if not tuser:
+                return _err(404, 'user not found')
+            target_id = _to_int(tuser.get('id'))
+            if target_id is None:
+                return _err(404, 'user not found')
+        else:
+            return _err(400, 'user_id or email is required')
+        transport['call_db']('db/memberships', 'add_membership', {'project_id': pid, 'user_id': target_id})
+        return _resp(200, {'project_id': pid, 'user_id': target_id})
+
+    if action == 'projects_remove_member':
+        user, err = _auth(inputs, transport)
+        if err:
+            return err
+        if not _is_admin(user):
+            return _err(403, 'forbidden')
+        pid = _project_id_from(inputs)
+        if pid is None or pid <= 0:
+            return _err(400, 'invalid project id')
+        res = transport['call_db']('db/projects', 'get_by_id', {'id': pid})
+        project = _extract_project(res)
+        if not project:
+            return _err(404, 'project not found')
+        body = _body(inputs)
+        raw_uid = None
+        if isinstance(body, dict) and body.get('user_id') is not None:
+            raw_uid = body.get('user_id')
+        elif isinstance(inputs.get('query'), dict) and inputs['query'].get('user_id') is not None:
+            raw_uid = inputs['query'].get('user_id')
+        elif inputs.get('user_id') is not None:
+            raw_uid = inputs.get('user_id')
+        else:
+            # search any nested container
+            for k in ('params', 'path_params'):
+                v = inputs.get(k)
+                if isinstance(v, dict) and v.get('user_id') is not None:
+                    raw_uid = v.get('user_id')
+                    break
+        target_id = _to_int(raw_uid) if raw_uid is not None else None
+        if target_id is None or target_id <= 0:
+            return _err(400, 'invalid user_id')
+        ures = transport['call_db']('db/users', 'get_by_id', {'id': target_id})
+        tuser = _extract_user(ures)
+        if not tuser:
+            return _err(404, 'user not found')
+        transport['call_db']('db/memberships', 'remove_membership', {'project_id': pid, 'user_id': target_id})
+        try:
+            transport['call_db']('db/tasks', 'unassign_by_user_in_project', {'project_id': pid, 'user_id': target_id})
+        except Exception:
+            pass
+        return _resp(200, {'project_id': pid, 'user_id': target_id})
+
+    return _err(404, 'unknown action')

@@ -1,0 +1,106 @@
+<style>
+.projects-page{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--sh-text,#1f2937);background:var(--sh-background,#f8fafc);min-height:100vh;margin:0}
+.navbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;background:var(--sh-surface,#fff);border-bottom:1px solid var(--sh-border,#e2e8f0);flex-wrap:wrap}
+.navbar-brand{font-weight:700;font-size:17px}
+.navbar-user{font-size:13px;color:var(--sh-muted,#64748b)}
+.projects-main{max-width:1100px;margin:0 auto;padding:24px 16px 48px;box-sizing:border-box;width:100%}
+.projects-header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.projects-header h1{font-size:28px;margin:0;line-height:1.2}
+.projects-count{font-size:14px;color:var(--sh-muted,#64748b);background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e2e8f0);border-radius:999px;padding:4px 12px}
+.projects-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:20px}
+.project-card{background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e2e8f0);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.project-card h2,.project-name{font-size:18px;margin:0;line-height:1.3;word-break:break-word}
+.project-created,.project-member-count{font-size:13px;color:var(--sh-muted,#64748b);margin:0}
+.project-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.project-open-btn,.project-members-btn,.projects-retry-btn,.primary-btn{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:600}
+.project-open-btn,.primary-btn{background:var(--sh-accent,#2563eb);color:var(--sh-accent-text,#fff)}
+.project-members-btn,.projects-retry-btn{background:var(--sh-surface,#eef2ff);color:var(--sh-accent,#2563eb);border:1px solid var(--sh-border,#e2e8f0)}
+.admin-create-section{background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e2e8f0);border-radius:12px;padding:18px;margin-bottom:24px}
+.admin-create-section h2{margin:0 0 12px;font-size:18px}
+.create-project-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:6px;flex:1 1 220px}
+.field label{font-size:13px;font-weight:600}
+.field input,.field select{padding:10px 12px;border:1px solid var(--sh-border,#cbd5e1);border-radius:8px;font-size:14px;width:100%;box-sizing:border-box;background:var(--sh-surface,#fff);color:inherit}
+.form-error{color:var(--sh-danger,#dc2626);font-size:13px;margin:10px 0 0}
+.state-box{background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e2e8f0);border-radius:12px;padding:28px 18px;text-align:center;color:var(--sh-muted,#64748b);margin-top:20px}
+.state-box p{margin:0 0 12px}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--sh-border,#e2e8f0);border-top-color:var(--sh-accent,#2563eb);margin:0 auto 12px;animation:spin 0.9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;z-index:50;overflow-y:auto}
+.modal-panel{background:var(--sh-surface,#fff);color:var(--sh-text,#1f2937);border-radius:14px;padding:22px;width:100%;max-width:560px;box-sizing:border-box}
+.modal-panel h2{margin:0 0 16px;font-size:20px}
+.members-modal-body{display:flex;flex-direction:column;gap:14px}
+.members-add-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.members-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.members-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--sh-border,#e2e8f0);border-radius:8px;padding:10px 12px;background:var(--sh-surface,#fff)}
+[hidden]{display:none !important}
+@media(max-width:640px){.projects-main{padding:16px 12px 36px}.projects-header h1{font-size:24px}.projects-grid{grid-template-columns:1fr}.create-project-form,.members-add-row{flex-direction:column;align-items:stretch}.project-actions{flex-direction:column}.project-open-btn,.project-members-btn{width:100%}}
+</style>
+<div class="projects-page">
+  <header id="navbar" class="navbar">
+    <span class="navbar-brand">Projects</span>
+    <span class="navbar-user"><span id="navbar-user-name"></span><span id="navbar-user-role"></span></span>
+  </header>
+  <div id="toast-region" aria-live="polite"></div>
+  <main class="projects-main">
+    <div class="projects-header">
+      <h1>My Projects</h1>
+      <span id="projects-count" class="projects-count" aria-live="polite"></span>
+    </div>
+    <section id="admin-create-section" class="admin-create-section" hidden aria-label="Create project">
+      <h2>Create Project</h2>
+      <form id="create-project-form" class="create-project-form" novalidate>
+        <div class="field">
+          <label for="new-project-name">Project name</label>
+          <input id="new-project-name" name="name" type="text" required autocomplete="off" placeholder="Enter project name">
+        </div>
+        <button id="create-project-submit" class="primary-btn" type="submit">Create Project</button>
+      </form>
+      <p id="create-project-error" class="form-error" role="alert" hidden></p>
+    </section>
+    <div id="projects-loading" class="state-box" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Loading projects\u2026</p>
+    </div>
+    <div id="projects-error" class="state-box" role="alert" hidden>
+      <p id="projects-error-message"></p>
+      <button id="projects-retry" class="projects-retry-btn" type="button">Retry</button>
+    </div>
+    <div id="projects-empty" class="state-box" hidden>
+      <p>No projects yet</p>
+    </div>
+    <section id="projects-grid" class="projects-grid" aria-label="Projects list"></section>
+    <template id="project-card-template">
+      <article class="project-card" data-project-id="">
+        <h2 class="project-name"></h2>
+        <p class="project-created"></p>
+        <p class="project-member-count" hidden></p>
+        <div class="project-actions">
+          <button type="button" class="project-open-btn">Open Tasks</button>
+          <button type="button" class="project-members-btn" hidden>Manage Members</button>
+        </div>
+      </article>
+    </template>
+  </main>
+  <div id="members-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Manage Members">
+    <div class="modal-panel">
+      <h2>Manage Members</h2>
+      <div class="members-modal-body">
+        <input id="members-project-id" type="hidden">
+        <div class="members-add-row">
+          <div class="field">
+            <label for="member-user-select">User</label>
+            <select id="member-user-select"></select>
+          </div>
+          <button id="add-member-btn" class="primary-btn" type="button">Add Member</button>
+        </div>
+        <p id="members-error" class="form-error" role="alert" hidden></p>
+        <div id="members-loading" class="state-box" role="status" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Loading members\u2026</p>
+        </div>
+        <ul id="members-list" class="members-list"></ul>
+      </div>
+    </div>
+  </div>
+</div>

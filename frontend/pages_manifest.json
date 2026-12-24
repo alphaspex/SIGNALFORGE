@@ -1,0 +1,23 @@
+{
+  "default_page": "auth",
+  "pages": {
+    "auth": {
+      "actions": "pages/auth/actions.js",
+      "bridge": "pages/auth/bridge.js",
+      "html": "pages/auth/auth.html",
+      "title": "Login & Register"
+    },
+    "project": {
+      "actions": "pages/project/actions.js",
+      "bridge": "pages/project/bridge.js",
+      "html": "pages/project/project.html",
+      "title": "Project Tasks"
+    },
+    "projects": {
+      "actions": "pages/projects/actions.js",
+      "bridge": "pages/projects/bridge.js",
+      "html": "pages/projects/projects.html",
+      "title": "Projects Dashboard"
+    }
+  }
+}

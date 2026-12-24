@@ -1,0 +1,5 @@
+# No external Python dependencies declared for this project.
+# Backend imports were auto-parsed (declared_imports.libraries = []) and
+# the server runs on the Python standard library only.
+# Add pinned dependencies here (e.g. package==x.y.z) if that changes;
+# the Dockerfile installs from this file.

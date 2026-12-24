@@ -1,0 +1,2153 @@
+{
+  "db/comments": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/comments",
+        "operations/tasks"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create_comment",
+          "auth": "public",
+          "method": "POST",
+          "path": "/create_comment",
+          "route_id": "create_comment",
+          "rules": []
+        },
+        {
+          "action": "list_by_task",
+          "auth": "public",
+          "method": "POST",
+          "path": "/list_by_task",
+          "route_id": "list_by_task",
+          "rules": []
+        },
+        {
+          "action": "get_by_id",
+          "auth": "public",
+          "method": "POST",
+          "path": "/get_by_id",
+          "route_id": "get_by_id",
+          "rules": []
+        },
+        {
+          "action": "delete_by_task",
+          "auth": "public",
+          "method": "POST",
+          "path": "/delete_by_task",
+          "route_id": "delete_by_task",
+          "rules": []
+        },
+        {
+          "action": "delete_comment",
+          "auth": "public",
+          "method": "POST",
+          "path": "/delete_comment",
+          "route_id": "delete_comment",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "create_comment",
+          "field": "task_id",
+          "min": 1,
+          "not_empty": true,
+          "type": "int"
+        },
+        {
+          "action": "create_comment",
+          "field": "user_id",
+          "min": 1,
+          "not_empty": true,
+          "type": "int"
+        },
+        {
+          "action": "create_comment",
+          "field": "body",
+          "not_empty": true,
+          "strip": true,
+          "type": "string"
+        },
+        {
+          "action": "create_comment",
+          "fn": "validate_create_comment"
+        },
+        {
+          "action": "list_by_task",
+          "field": "task_id",
+          "min": 1,
+          "not_empty": true,
+          "type": "int"
+        },
+        {
+          "action": "list_by_task",
+          "field": "limit",
+          "max": 200,
+          "min": 1,
+          "optional": true,
+          "type": "int"
+        },
+        {
+          "action": "list_by_task",
+          "field": "offset",
+          "min": 0,
+          "optional": true,
+          "type": "int"
+        },
+        {
+          "action": "list_by_task",
+          "fn": "validate_list_by_task"
+        },
+        {
+          "action": "get_by_id",
+          "field": "id",
+          "min": 1,
+          "not_empty": true,
+          "type": "int"
+        },
+        {
+          "action": "get_by_id",
+          "fn": "validate_get_by_id"
+        },
+        {
+          "action": "delete_by_task",
+          "field": "task_id",
+          "min": 1,
+          "not_empty": true,
+          "type": "int"
+        },
+        {
+          "action": "delete_by_task",
+          "fn": "validate_delete_by_task"
+        },
+        {
+          "action": "delete_comment",
+          "field": "id",
+          "min": 1,
+          "not_empty": true,
+          "type": "int"
+        },
+        {
+          "action": "delete_comment",
+          "fn": "validate_delete_comment"
+        }
+      ]
+    },
+    "dir": "server/db/comments",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_comment": {
+          "inputs": {
+            "body": "string",
+            "task_id": "int",
+            "user_id": "int"
+          },
+          "outputs": {
+            "id": "int",
+            "item": "dict"
+          }
+        },
+        "delete_by_task": {
+          "inputs": {
+            "task_id": "int"
+          },
+          "outputs": {
+            "count": "int",
+            "deleted": "int"
+          }
+        },
+        "delete_comment": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "count": "int",
+            "deleted": "int",
+            "ok": "boolean"
+          }
+        },
+        "get_by_id": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "item": "dict?"
+          }
+        },
+        "init_table": {
+          "description": "Idempotently create comments table and indexes"
+        },
+        "list_by_task": {
+          "inputs": {
+            "limit": "int?",
+            "offset": "int?",
+            "task_id": "int"
+          },
+          "outputs": {
+            "items": "list",
+            "total": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "body": "string?",
+        "comment_id": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "task_id": "int?",
+        "user_id": "int?"
+      },
+      "outputs": {
+        "count": "int?",
+        "deleted": "int?",
+        "error": "string?",
+        "id": "int?",
+        "item": "dict?",
+        "items": "list?",
+        "limit": "int?",
+        "offset": "int?",
+        "ok": "boolean?",
+        "table": "string?",
+        "total": "int?"
+      }
+    },
+    "name": "comments"
+  },
+  "db/memberships": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/comments",
+        "operations/projects",
+        "operations/tasks"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "add_membership",
+          "auth": "public",
+          "method": "POST",
+          "path": "/add_membership",
+          "route_id": "add_membership",
+          "rules": []
+        },
+        {
+          "action": "remove_membership",
+          "auth": "public",
+          "method": "POST",
+          "path": "/remove_membership",
+          "route_id": "remove_membership",
+          "rules": []
+        },
+        {
+          "action": "is_member",
+          "auth": "public",
+          "method": "POST",
+          "path": "/is_member",
+          "route_id": "is_member",
+          "rules": []
+        },
+        {
+          "action": "list_project_ids_for_user",
+          "auth": "public",
+          "method": "POST",
+          "path": "/list_project_ids_for_user",
+          "route_id": "list_project_ids_for_user",
+          "rules": []
+        },
+        {
+          "action": "list_user_ids_for_project",
+          "auth": "public",
+          "method": "POST",
+          "path": "/list_user_ids_for_project",
+          "route_id": "list_user_ids_for_project",
+          "rules": []
+        },
+        {
+          "action": "list_members_for_project",
+          "auth": "public",
+          "method": "POST",
+          "path": "/list_members_for_project",
+          "route_id": "list_members_for_project",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "fn": "validate_caller"
+        },
+        {
+          "action": "add_membership",
+          "fn": "validate_both_ids"
+        },
+        {
+          "action": "remove_membership",
+          "fn": "validate_both_ids"
+        },
+        {
+          "action": "is_member",
+          "fn": "validate_both_ids"
+        },
+        {
+          "action": "list_project_ids_for_user",
+          "fn": "validate_user_id_only"
+        },
+        {
+          "action": "list_user_ids_for_project",
+          "fn": "validate_project_id_only"
+        },
+        {
+          "action": "list_members_for_project",
+          "fn": "validate_project_id_only"
+        }
+      ]
+    },
+    "dir": "server/db/memberships",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "add_membership": "INSERT OR IGNORE membership {user_id, project_id}",
+        "init_table": "Create memberships table and indexes idempotently",
+        "is_member": "Return bool membership check {user_id, project_id}",
+        "list_members_for_project": "List user_id members for project {project_id}",
+        "list_project_ids_for_user": "List project_id for user {user_id}",
+        "list_user_ids_for_project": "List user_id for project {project_id}",
+        "remove_membership": "DELETE membership {user_id, project_id}"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "project_id": "int?",
+        "user_id": "int?"
+      },
+      "outputs": {
+        "added": "boolean?",
+        "error": "string?",
+        "is_member": "boolean?",
+        "ok": "boolean",
+        "project_id": "int?",
+        "project_ids": "list?",
+        "removed": "boolean?",
+        "table": "string?",
+        "user_id": "int?",
+        "user_ids": "list?"
+      }
+    },
+    "name": "memberships"
+  },
+  "db/projects": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/comments",
+        "operations/projects",
+        "operations/tasks"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create_project",
+          "auth": "public",
+          "method": "POST",
+          "path": "/projects/create_project",
+          "route_id": "create_project",
+          "rules": []
+        },
+        {
+          "action": "get_by_id",
+          "auth": "public",
+          "method": "POST",
+          "path": "/projects/get_by_id",
+          "route_id": "get_by_id",
+          "rules": []
+        },
+        {
+          "action": "list_all",
+          "auth": "public",
+          "method": "POST",
+          "path": "/projects/list_all",
+          "route_id": "list_all",
+          "rules": []
+        },
+        {
+          "action": "get_many_by_ids",
+          "auth": "public",
+          "method": "POST",
+          "path": "/projects/get_many_by_ids",
+          "route_id": "get_many_by_ids",
+          "rules": []
+        },
+        {
+          "action": "delete_project",
+          "auth": "public",
+          "method": "POST",
+          "path": "/projects/delete_project",
+          "route_id": "delete_project",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "create_project",
+          "field": "name",
+          "not_empty": true
+        },
+        {
+          "action": "create_project",
+          "fn": "validate_create_project"
+        },
+        {
+          "action": "get_by_id",
+          "field": "id",
+          "positive_int": true
+        },
+        {
+          "action": "get_by_id",
+          "fn": "validate_get_by_id"
+        },
+        {
+          "action": "list_all",
+          "fn": "validate_list_all"
+        },
+        {
+          "action": "get_many_by_ids",
+          "field": "ids",
+          "list_of_positive_ints": true
+        },
+        {
+          "action": "get_many_by_ids",
+          "fn": "validate_get_many_by_ids"
+        },
+        {
+          "action": "delete_project",
+          "field": "id",
+          "positive_int": true
+        },
+        {
+          "action": "delete_project",
+          "fn": "validate_delete_project"
+        }
+      ]
+    },
+    "dir": "server/db/projects",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_project": {
+          "inputs": {
+            "name": "string"
+          },
+          "outputs": {
+            "id": "int",
+            "project": "dict",
+            "success": "boolean"
+          }
+        },
+        "delete_project": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "deleted": "boolean",
+            "success": "boolean"
+          }
+        },
+        "get_by_id": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "project": "dict?",
+            "success": "boolean"
+          }
+        },
+        "get_many_by_ids": {
+          "inputs": {
+            "ids": "list"
+          },
+          "outputs": {
+            "projects": "list",
+            "success": "boolean"
+          }
+        },
+        "init_table": {
+          "description": "Idempotently create projects table and idx_projects_created_at index"
+        },
+        "list_all": {
+          "inputs": {},
+          "outputs": {
+            "projects": "list",
+            "success": "boolean"
+          }
+        }
+      },
+      "data": [
+        "projects"
+      ],
+      "db_calls": [],
+      "inputs": {
+        "id": "int?",
+        "ids": "list?",
+        "name": "string?"
+      },
+      "outputs": {
+        "deleted": "boolean?",
+        "error": "string?",
+        "id": "int?",
+        "project": "dict?",
+        "projects": "list?",
+        "row": "dict?",
+        "rows": "list?",
+        "success": "boolean"
+      }
+    },
+    "name": "projects"
+  },
+  "db/sessions": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/comments",
+        "operations/projects",
+        "operations/tasks",
+        "operations/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create_session",
+          "auth": "public",
+          "method": "POST",
+          "path": "/db/sessions/create_session",
+          "route_id": "create_session",
+          "rules": []
+        },
+        {
+          "action": "get_by_token_hash",
+          "auth": "public",
+          "method": "POST",
+          "path": "/db/sessions/get_by_token_hash",
+          "route_id": "get_by_token_hash",
+          "rules": []
+        },
+        {
+          "action": "delete_by_token_hash",
+          "auth": "public",
+          "method": "POST",
+          "path": "/db/sessions/delete_by_token_hash",
+          "route_id": "delete_by_token_hash",
+          "rules": []
+        },
+        {
+          "action": "delete_expired",
+          "auth": "public",
+          "method": "POST",
+          "path": "/db/sessions/delete_expired",
+          "route_id": "delete_expired",
+          "rules": []
+        },
+        {
+          "action": "delete_by_user",
+          "auth": "public",
+          "method": "POST",
+          "path": "/db/sessions/delete_by_user",
+          "route_id": "delete_by_user",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "create_session",
+          "fn": "validate_create_session"
+        },
+        {
+          "action": "create_session",
+          "field": "user_id",
+          "type": "int>0"
+        },
+        {
+          "action": "create_session",
+          "field": "token_hash",
+          "not_empty": true
+        },
+        {
+          "action": "create_session",
+          "field": "expires_at",
+          "not_empty": true
+        },
+        {
+          "action": "get_by_token_hash",
+          "fn": "validate_get_by_token_hash"
+        },
+        {
+          "action": "get_by_token_hash",
+          "field": "token_hash",
+          "not_empty": true
+        },
+        {
+          "action": "delete_by_token_hash",
+          "fn": "validate_delete_by_token_hash"
+        },
+        {
+          "action": "delete_by_token_hash",
+          "field": "token_hash",
+          "not_empty": true
+        },
+        {
+          "action": "delete_expired",
+          "fn": "validate_delete_expired"
+        },
+        {
+          "action": "delete_expired",
+          "field": "now_iso",
+          "not_empty": true
+        },
+        {
+          "action": "delete_by_user",
+          "fn": "validate_delete_by_user"
+        },
+        {
+          "action": "delete_by_user",
+          "field": "user_id",
+          "type": "int>0"
+        }
+      ]
+    },
+    "dir": "server/db/sessions",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_session": {
+          "description": "Insert session with SHA-256 token_hash only, never raw token; return created row/id",
+          "inputs": {
+            "expires_at": "string",
+            "token_hash": "string",
+            "user_id": "int"
+          },
+          "outputs": {
+            "error": "string?",
+            "id": "int?",
+            "ok": "boolean?",
+            "session": "dict?"
+          }
+        },
+        "delete_by_token_hash": {
+          "description": "Delete matching row by token_hash, return bool/count",
+          "inputs": {
+            "token_hash": "string"
+          },
+          "outputs": {
+            "count": "int",
+            "deleted": "boolean",
+            "deleted_count": "int"
+          }
+        },
+        "delete_by_user": {
+          "description": "DELETE WHERE user_id=?, return count",
+          "inputs": {
+            "user_id": "int"
+          },
+          "outputs": {
+            "count": "int",
+            "deleted": "boolean",
+            "deleted_count": "int",
+            "error": "string?"
+          }
+        },
+        "delete_expired": {
+          "description": "DELETE WHERE expires_at <= now_iso, return count",
+          "inputs": {
+            "now_iso": "string"
+          },
+          "outputs": {
+            "count": "int",
+            "deleted": "boolean",
+            "deleted_count": "int",
+            "error": "string?"
+          }
+        },
+        "get_by_token_hash": {
+          "description": "Return session row by token_hash or None; caller must check expires_at > now",
+          "inputs": {
+            "token_hash": "string"
+          },
+          "outputs": {
+            "session": "dict?"
+          }
+        },
+        "init_table": {
+          "description": "Idempotently create sessions table and indexes idx_sessions_token_hash, idx_sessions_user_id",
+          "inputs": {},
+          "outputs": {
+            "ok": "boolean",
+            "table": "string"
+          }
+        }
+      },
+      "data": [
+        "sessions"
+      ],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "expires_at": "string?",
+        "now": "string?",
+        "now_iso": "string?",
+        "token_hash": "string?",
+        "user_id": "int?"
+      },
+      "outputs": {
+        "count": "int?",
+        "deleted": "boolean?",
+        "deleted_count": "int?",
+        "error": "string?",
+        "id": "int?",
+        "ok": "boolean?",
+        "session": "dict?",
+        "table": "string?"
+      }
+    },
+    "name": "sessions"
+  },
+  "db/tasks": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/comments",
+        "operations/projects",
+        "operations/tasks"
+      ],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "create_task",
+          "field": "project_id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "create_task",
+          "field": "title",
+          "not_empty": true,
+          "required": true,
+          "type": "str"
+        },
+        {
+          "action": "create_task",
+          "field": "description",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "create_task",
+          "enum": [
+            "todo",
+            "doing",
+            "done"
+          ],
+          "field": "status",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "create_task",
+          "field": "assignee_id",
+          "required": false,
+          "type": "int-or-null"
+        },
+        {
+          "action": "create_task",
+          "field": "due_date",
+          "required": false,
+          "type": "str-or-null"
+        },
+        {
+          "action": "create_task",
+          "fn": "validate_create_task"
+        },
+        {
+          "action": "get_by_id",
+          "field": "id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "get_by_id",
+          "fn": "validate_get_by_id"
+        },
+        {
+          "action": "list_by_project",
+          "field": "project_id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "list_by_project",
+          "enum": [
+            "todo",
+            "doing",
+            "done"
+          ],
+          "field": "status",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "list_by_project",
+          "field": "assignee_id",
+          "required": false,
+          "type": "int-or-null"
+        },
+        {
+          "action": "list_by_project",
+          "field": "search",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "list_by_project",
+          "field": "limit",
+          "min": 1,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "action": "list_by_project",
+          "field": "offset",
+          "min": 0,
+          "required": false,
+          "type": "int"
+        },
+        {
+          "action": "list_by_project",
+          "fn": "validate_list_by_project"
+        },
+        {
+          "action": "update_with_version",
+          "field": "id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "update_with_version",
+          "field": "expected_version",
+          "min": 1,
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "update_with_version",
+          "field": "assignee_id",
+          "required": true,
+          "type": "int-or-null"
+        },
+        {
+          "action": "update_with_version",
+          "field": "title",
+          "not_empty": true,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "update_with_version",
+          "field": "description",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "update_with_version",
+          "enum": [
+            "todo",
+            "doing",
+            "done"
+          ],
+          "field": "status",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "action": "update_with_version",
+          "field": "due_date",
+          "required": false,
+          "type": "str-or-null"
+        },
+        {
+          "action": "update_with_version",
+          "fn": "validate_update_with_version"
+        },
+        {
+          "action": "delete_task",
+          "field": "id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "delete_task",
+          "fn": "validate_delete_task"
+        },
+        {
+          "action": "unassign_by_user_in_project",
+          "field": "project_id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "unassign_by_user_in_project",
+          "field": "user_id",
+          "required": true,
+          "type": "int"
+        },
+        {
+          "action": "unassign_by_user_in_project",
+          "fn": "validate_unassign_by_user_in_project"
+        }
+      ]
+    },
+    "dir": "server/db/tasks",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_task": "Insert task with version=1, return created row",
+        "delete_task": "Delete by id, return {deleted,id,row}",
+        "get_by_id": "Return row by id or None",
+        "init_table": "Create table and indexes idempotently",
+        "list_by_project": "Return {items,total} filtered by project/status/assignee/search with LIMIT/OFFSET ordered by id ASC",
+        "unassign_by_user_in_project": "Set assignee_id=NULL for user in project, return {affected,count}",
+        "update_with_version": "Optimistic-lock update of provided fields only, version+1, return row or None on mismatch"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "assignee_id": "int?",
+        "description": "string?",
+        "due_date": "string?",
+        "expected_version": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "project_id": "int?",
+        "search": "string?",
+        "status": "string?",
+        "title": "string?",
+        "user_id": "int?",
+        "version": "int?"
+      },
+      "outputs": {
+        "create_task": "dict",
+        "delete_task": "dict",
+        "get_by_id": "dict?",
+        "init_table": "dict",
+        "list_by_project": "dict",
+        "unassign_by_user_in_project": "dict",
+        "update_with_version": "dict?"
+      }
+    },
+    "name": "tasks"
+  },
+  "db/users": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/comments",
+        "operations/projects",
+        "operations/tasks",
+        "operations/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create_user",
+          "auth": "public",
+          "method": "POST",
+          "path": "/create_user",
+          "route_id": "create_user",
+          "rules": []
+        },
+        {
+          "action": "get_by_id",
+          "auth": "public",
+          "method": "POST",
+          "path": "/get_by_id",
+          "route_id": "get_by_id",
+          "rules": []
+        },
+        {
+          "action": "get_by_email",
+          "auth": "public",
+          "method": "POST",
+          "path": "/get_by_email",
+          "route_id": "get_by_email",
+          "rules": []
+        },
+        {
+          "action": "list_users",
+          "auth": "public",
+          "method": "POST",
+          "path": "/list_users",
+          "route_id": "list_users",
+          "rules": []
+        },
+        {
+          "action": "exists_by_email",
+          "auth": "public",
+          "method": "POST",
+          "path": "/exists_by_email",
+          "route_id": "exists_by_email",
+          "rules": []
+        },
+        {
+          "action": "count_admins",
+          "auth": "public",
+          "method": "POST",
+          "path": "/count_admins",
+          "route_id": "count_admins",
+          "rules": []
+        },
+        {
+          "action": "set_role",
+          "auth": "public",
+          "method": "POST",
+          "path": "/set_role",
+          "route_id": "set_role",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "create_user",
+          "fn": "validate_create_user"
+        },
+        {
+          "action": "get_by_id",
+          "fn": "validate_get_by_id"
+        },
+        {
+          "action": "get_by_email",
+          "fn": "validate_get_by_email"
+        },
+        {
+          "action": "exists_by_email",
+          "fn": "validate_exists_by_email"
+        },
+        {
+          "action": "set_role",
+          "fn": "validate_set_role"
+        }
+      ]
+    },
+    "dir": "server/db/users",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "count_admins": {
+          "description": "Return int count where role='admin'",
+          "inputs": {},
+          "outputs": {
+            "count": "int",
+            "ok": "boolean",
+            "result": "int"
+          }
+        },
+        "create_user": {
+          "description": "Insert user with pre-hashed password_hash; returns full row internally; duplicate email returns error/code duplicate_email distinct from other errors",
+          "inputs": {
+            "email": "string",
+            "name": "string",
+            "password_hash": "string",
+            "role": "string?"
+          },
+          "outputs": {
+            "code": "string?",
+            "error": "string?",
+            "ok": "boolean",
+            "user": "dict?"
+          }
+        },
+        "exists_by_email": {
+          "description": "Return bool existence by email case-insensitive",
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "exists": "boolean",
+            "ok": "boolean",
+            "result": "boolean"
+          }
+        },
+        "get_by_email": {
+          "description": "Return row by email case-insensitive via COLLATE NOCASE or None",
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "ok": "boolean",
+            "user": "dict?"
+          }
+        },
+        "get_by_id": {
+          "description": "Return row by id or None",
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "ok": "boolean",
+            "user": "dict?"
+          }
+        },
+        "init_table": {
+          "description": "Idempotent CREATE TABLE IF NOT EXISTS users and CREATE INDEX IF NOT EXISTS idx_users_role; called on startup/every handle",
+          "inputs": {},
+          "outputs": {
+            "ok": "boolean",
+            "table": "string"
+          }
+        },
+        "list_users": {
+          "description": "Return all rows ordered by id ASC",
+          "inputs": {},
+          "outputs": {
+            "ok": "boolean",
+            "users": "list"
+          }
+        },
+        "set_role": {
+          "description": "Update role validated by DB CHECK; return updated row or None",
+          "inputs": {
+            "id": "int",
+            "role": "string"
+          },
+          "outputs": {
+            "code": "string?",
+            "error": "string?",
+            "ok": "boolean",
+            "user": "dict?"
+          }
+        }
+      },
+      "data": [
+        "users"
+      ],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "email": "string?",
+        "id": "int?",
+        "name": "string?",
+        "password_hash": "string?",
+        "role": "string?",
+        "user_id": "int?"
+      },
+      "outputs": {
+        "code": "string?",
+        "count": "int?",
+        "data": "any?",
+        "error": "string?",
+        "exists": "boolean?",
+        "ok": "boolean",
+        "result": "any?",
+        "row": "dict?",
+        "rows": "list?",
+        "user": "dict?",
+        "users": "list?"
+      }
+    },
+    "name": "users"
+  },
+  "operations/auth": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "auth_register",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "route_id": "auth_register",
+          "rules": [
+            {
+              "fn": "handle_cors_preflight"
+            },
+            {
+              "fn": "validate_register"
+            },
+            {
+              "field": "name",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "email",
+              "format": "email",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "password",
+              "min_length": 6,
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "role",
+              "forced": "member",
+              "ignore_client_value": true
+            }
+          ]
+        },
+        {
+          "action": "auth_login",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "route_id": "auth_login",
+          "rules": [
+            {
+              "fn": "handle_cors_preflight"
+            },
+            {
+              "fn": "validate_login"
+            },
+            {
+              "field": "email",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "password",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "action": "auth_me",
+          "auth": "bearer_required",
+          "method": "GET",
+          "path": "/api/me",
+          "route_id": "auth_me",
+          "rules": [
+            {
+              "fn": "handle_cors_preflight"
+            },
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "validate_me"
+            },
+            {
+              "field": "Authorization",
+              "header": "Authorization",
+              "on_missing_status": 401,
+              "required": true,
+              "scheme": "Bearer",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "fn": "handle_cors_preflight"
+        },
+        {
+          "fn": "get_cors_origin"
+        },
+        {
+          "fn": "cors_headers"
+        },
+        {
+          "fn": "json_error"
+        },
+        {
+          "route_id": "auth_register",
+          "rules": [
+            {
+              "fn": "validate_register"
+            },
+            {
+              "field": "name",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "email",
+              "format": "email",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "password",
+              "min_length": 6,
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "role",
+              "forced": "member",
+              "ignore_client_value": true
+            }
+          ]
+        },
+        {
+          "route_id": "auth_login",
+          "rules": [
+            {
+              "fn": "validate_login"
+            },
+            {
+              "field": "email",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "field": "password",
+              "non_empty": true,
+              "required": true,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "route_id": "auth_me",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "validate_me"
+            },
+            {
+              "field": "Authorization",
+              "header": "Authorization",
+              "on_missing_status": 401,
+              "required": true,
+              "scheme": "Bearer",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "cors": {
+            "allow_headers": [
+              "Authorization",
+              "Content-Type"
+            ],
+            "allow_methods": [
+              "GET",
+              "POST",
+              "OPTIONS"
+            ],
+            "allowed_origin_env": "FRONTEND_ORIGIN",
+            "handle_options_preflight": true,
+            "wildcard_if_unset": false
+          }
+        },
+        {
+          "error_format": {
+            "shape": {
+              "error": "string"
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "dir": "server/operations/auth",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "auth_login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "expires_at": "string",
+            "status": "int",
+            "token": "string",
+            "token_type": "string",
+            "user": "dict"
+          }
+        },
+        "auth_me": {
+          "inputs": {
+            "Authorization": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int",
+            "name": "string",
+            "role": "string",
+            "status": "int"
+          }
+        },
+        "auth_register": {
+          "inputs": {
+            "email": "string",
+            "name": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int",
+            "name": "string",
+            "role": "string",
+            "status": "int"
+          }
+        },
+        "seed_admin": {
+          "inputs": {},
+          "outputs": {
+            "ok": "boolean",
+            "status": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/sessions",
+        "db/users"
+      ],
+      "inputs": {
+        "Authorization": "string?",
+        "action": "string?",
+        "body": "dict?",
+        "email": "string?",
+        "headers": "dict?",
+        "name": "string?",
+        "password": "string?"
+      },
+      "outputs": {
+        "_response": "dict?",
+        "body": "dict",
+        "email": "string?",
+        "error": "string?",
+        "expires_at": "string?",
+        "id": "int?",
+        "name": "string?",
+        "role": "string?",
+        "status": "int",
+        "token": "string?",
+        "token_type": "string?",
+        "user": "dict?"
+      }
+    },
+    "name": "auth"
+  },
+  "operations/comments": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "comments_list",
+          "auth": "bearer",
+          "method": "GET",
+          "path": "/api/tasks/:id/comments",
+          "route_id": "comments_list",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "validate_comments_list"
+            },
+            {
+              "fn": "require_task_and_membership"
+            },
+            {
+              "rule": "page_int_gte_1_default_1"
+            },
+            {
+              "rule": "limit_int_1_to_100_default_20"
+            }
+          ]
+        },
+        {
+          "action": "comments_create",
+          "auth": "bearer",
+          "method": "POST",
+          "path": "/api/tasks/:id/comments",
+          "route_id": "comments_create",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "validate_comments_create"
+            },
+            {
+              "fn": "require_task_and_membership"
+            },
+            {
+              "rule": "body_required_non_empty_string_stripped_else_400"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "fn": "require_auth"
+        },
+        {
+          "fn": "require_task_and_membership"
+        },
+        {
+          "rule": "bearer_auth_required_else_401",
+          "via": "db/sessions.get_by_token_hash"
+        },
+        {
+          "rule": "task_existence_else_404",
+          "via": "db/tasks.get_by_id"
+        },
+        {
+          "rule": "admin_or_project_member_else_403",
+          "via": "db/memberships.is_member"
+        },
+        {
+          "allowed_headers": [
+            "Authorization",
+            "Content-Type"
+          ],
+          "allowed_methods": [
+            "GET",
+            "POST",
+            "OPTIONS"
+          ],
+          "env": "FRONTEND_ORIGIN",
+          "rule": "cors_restricted_to_frontend_origin_env",
+          "wildcard": false
+        }
+      ]
+    },
+    "dir": "server/operations/comments",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "comments_create": {
+          "inputs": {
+            "authorization": "string?",
+            "body": "string",
+            "id": "int?",
+            "task_id": "int?"
+          },
+          "outputs": {
+            "body": "string?",
+            "created_at": "string?",
+            "id": "int?",
+            "task_id": "int?",
+            "user_id": "int?"
+          }
+        },
+        "comments_list": {
+          "inputs": {
+            "authorization": "string?",
+            "id": "int?",
+            "limit": "int?",
+            "page": "int?",
+            "task_id": "int?"
+          },
+          "outputs": {
+            "items": "list",
+            "limit": "int",
+            "page": "int",
+            "total": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/comments.create_comment",
+        "db/comments.get_by_id",
+        "db/comments.list_by_task",
+        "db/memberships.is_member",
+        "db/sessions.get_by_token_hash",
+        "db/tasks.get_by_id",
+        "db/users.get_by_id"
+      ],
+      "inputs": {
+        "action": "string?",
+        "authorization": "string?",
+        "body": "string?",
+        "headers": "dict?",
+        "id": "int?",
+        "limit": "int?",
+        "page": "int?",
+        "query": "dict?",
+        "task_id": "int?"
+      },
+      "outputs": {
+        "body": "string?",
+        "created_at": "string?",
+        "error": "string?",
+        "id": "int?",
+        "items": "list?",
+        "limit": "int?",
+        "page": "int?",
+        "task_id": "int?",
+        "total": "int?",
+        "user_id": "int?"
+      }
+    },
+    "name": "comments"
+  },
+  "operations/health": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "health_check",
+          "auth": "none",
+          "method": "GET",
+          "path": "/health",
+          "route_id": "health_check",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/health",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "health_check": {
+          "inputs": {},
+          "outputs": {
+            "ok": "boolean",
+            "status": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {
+        "ok": "boolean",
+        "status": "string"
+      }
+    },
+    "name": "health"
+  },
+  "operations/projects": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "projects_list",
+          "auth": "bearer",
+          "method": "GET",
+          "path": "/api/projects",
+          "route_id": "projects_list",
+          "rules": [
+            {
+              "fn": "require_auth"
+            }
+          ]
+        },
+        {
+          "action": "projects_create",
+          "auth": "bearer",
+          "method": "POST",
+          "path": "/api/projects",
+          "route_id": "projects_create",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_admin"
+            },
+            {
+              "fn": "validate_create_name"
+            }
+          ]
+        },
+        {
+          "action": "projects_add_member",
+          "auth": "bearer",
+          "method": "POST",
+          "path": "/api/projects/:id/members",
+          "route_id": "projects_add_member",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_admin"
+            },
+            {
+              "fn": "validate_add_member"
+            }
+          ]
+        },
+        {
+          "action": "projects_remove_member",
+          "auth": "bearer",
+          "method": "DELETE",
+          "path": "/api/projects/:id/members",
+          "route_id": "projects_remove_member",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_admin"
+            },
+            {
+              "fn": "validate_remove_member"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "fn": "require_auth"
+        }
+      ]
+    },
+    "dir": "server/operations/projects",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "projects_add_member": {
+          "inputs": {
+            "email": "string?",
+            "id": "int",
+            "user_id": "int?"
+          },
+          "outputs": {
+            "project_id": "int",
+            "status": "int",
+            "user_id": "int"
+          }
+        },
+        "projects_create": {
+          "inputs": {
+            "name": "string"
+          },
+          "outputs": {
+            "created_at": "string?",
+            "id": "int",
+            "name": "string",
+            "status": "int"
+          }
+        },
+        "projects_list": {
+          "inputs": {},
+          "outputs": {
+            "items": "list",
+            "status": "int"
+          }
+        },
+        "projects_remove_member": {
+          "inputs": {
+            "id": "int",
+            "user_id": "int"
+          },
+          "outputs": {
+            "project_id": "int",
+            "status": "int",
+            "user_id": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/memberships.add_membership",
+        "db/memberships.list_project_ids_for_user",
+        "db/memberships.remove_membership",
+        "db/projects.create_project",
+        "db/projects.get_by_id",
+        "db/projects.get_many_by_ids",
+        "db/projects.list_all",
+        "db/sessions.get_by_token_hash",
+        "db/tasks.unassign_by_user_in_project",
+        "db/users.get_by_email",
+        "db/users.get_by_id"
+      ],
+      "inputs": {
+        "action": "string?",
+        "body": "dict?",
+        "email": "string?",
+        "headers": "dict?",
+        "id": "int?",
+        "name": "string?",
+        "params": "dict?",
+        "project_id": "int?",
+        "query": "dict?",
+        "token": "string?",
+        "user_id": "int?"
+      },
+      "outputs": {
+        "created_at": "string?",
+        "error": "string?",
+        "id": "int?",
+        "items": "list?",
+        "name": "string?",
+        "project_id": "int?",
+        "status": "int?",
+        "user_id": "int?"
+      }
+    },
+    "name": "projects"
+  },
+  "operations/tasks": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "tasks_list",
+          "auth": "bearer",
+          "method": "GET",
+          "path": "/api/projects/:id/tasks",
+          "route_id": "tasks_list",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_member_or_admin"
+            },
+            {
+              "fn": "validate_tasks_list"
+            },
+            {
+              "fn": "cors_restricted"
+            },
+            {
+              "status": "todo|doing|done else 400"
+            },
+            {
+              "assignee_id": "int"
+            },
+            {
+              "page": ">=1 default 1"
+            },
+            {
+              "limit": "default 20 max 100"
+            },
+            {
+              "search_q_title": "string"
+            }
+          ]
+        },
+        {
+          "action": "tasks_create",
+          "auth": "bearer",
+          "method": "POST",
+          "path": "/api/projects/:id/tasks",
+          "route_id": "tasks_create",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_member_or_admin"
+            },
+            {
+              "fn": "validate_tasks_create"
+            },
+            {
+              "fn": "cors_restricted"
+            },
+            {
+              "title": "required non-empty"
+            },
+            {
+              "status": "enum default todo"
+            },
+            {
+              "due_date": "YYYY-MM-DD or null"
+            },
+            {
+              "assignee_id": "int-or-null"
+            }
+          ]
+        },
+        {
+          "action": "tasks_update",
+          "auth": "bearer",
+          "method": "PATCH",
+          "path": "/api/tasks/:id",
+          "route_id": "tasks_update",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_member_or_admin"
+            },
+            {
+              "fn": "validate_tasks_update"
+            },
+            {
+              "fn": "cors_restricted"
+            },
+            {
+              "version": "required int else 400"
+            },
+            {
+              "status": "enum"
+            },
+            {
+              "title": "non-empty if present"
+            },
+            {
+              "due_date": "YYYY-MM-DD or null"
+            },
+            {
+              "assignee_id": "int-or-null"
+            }
+          ]
+        },
+        {
+          "action": "tasks_delete",
+          "auth": "bearer",
+          "method": "DELETE",
+          "path": "/api/tasks/:id",
+          "route_id": "tasks_delete",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "fn": "require_member_or_admin"
+            },
+            {
+              "fn": "validate_tasks_delete"
+            },
+            {
+              "fn": "cors_restricted"
+            },
+            {
+              "id": "positive int"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "fn": "require_auth"
+        },
+        {
+          "fn": "require_member_or_admin"
+        },
+        {
+          "fn": "cors_restricted"
+        },
+        {
+          "auth": "bearer",
+          "description": "Bearer via db/sessions.get_by_token_hash, 401 if missing/invalid/expired"
+        },
+        {
+          "authorization": "admin-or-member via db/memberships.is_member else 403, 404 for missing project/task"
+        },
+        {
+          "cors": "restricted to FRONTEND_ORIGIN env only (no wildcard)"
+        }
+      ]
+    },
+    "dir": "server/operations/tasks",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "tasks_create": {
+          "inputs": {
+            "assignee_id": "int?",
+            "description": "string?",
+            "due_date": "string?",
+            "project_id": "int",
+            "status": "string?",
+            "title": "string"
+          },
+          "outputs": {
+            "id": "int",
+            "item": "dict",
+            "task": "dict"
+          }
+        },
+        "tasks_delete": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "deleted": "boolean",
+            "id": "int"
+          }
+        },
+        "tasks_list": {
+          "inputs": {
+            "assignee_id": "int?",
+            "limit": "int?",
+            "page": "int?",
+            "project_id": "int",
+            "search": "string?",
+            "status": "string?"
+          },
+          "outputs": {
+            "items": "list",
+            "limit": "int",
+            "page": "int",
+            "total": "int"
+          }
+        },
+        "tasks_update": {
+          "inputs": {
+            "assignee_id": "int?",
+            "description": "string?",
+            "due_date": "string?",
+            "id": "int",
+            "status": "string?",
+            "title": "string?",
+            "version": "int"
+          },
+          "outputs": {
+            "id": "int",
+            "item": "dict",
+            "task": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/comments",
+        "db/memberships",
+        "db/projects",
+        "db/sessions",
+        "db/tasks",
+        "db/users"
+      ],
+      "inputs": {
+        "action": "string?",
+        "assignee_id": "int?",
+        "body": "dict?",
+        "description": "string?",
+        "due_date": "string?",
+        "expected_version": "int?",
+        "headers": "dict?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "page": "int?",
+        "params": "dict?",
+        "project_id": "int?",
+        "q": "string?",
+        "search": "string?",
+        "status": "string?",
+        "task_id": "int?",
+        "title": "string?",
+        "token": "string?",
+        "version": "int?"
+      },
+      "outputs": {
+        "_response": "dict?",
+        "deleted": "boolean?",
+        "error": "string?",
+        "id": "int?",
+        "item": "dict?",
+        "items": "list?",
+        "limit": "int?",
+        "page": "int?",
+        "task": "dict?",
+        "total": "int?"
+      }
+    },
+    "name": "tasks"
+  },
+  "operations/users": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "users_list",
+          "auth": "bearer",
+          "method": "GET",
+          "path": "/api/users",
+          "route_id": "users_list",
+          "rules": [
+            {
+              "fn": "require_auth"
+            },
+            {
+              "rule": "admin_required"
+            },
+            {
+              "rule": "no_password_hash_in_response"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "fn": "require_auth"
+        },
+        {
+          "rule": "admin_required"
+        },
+        {
+          "rule": "no_password_hash_in_response"
+        }
+      ]
+    },
+    "dir": "server/operations/users",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "users_list": {
+          "inputs": {
+            "Authorization": "string?",
+            "action": "string?",
+            "authorization": "string?",
+            "headers": "dict?",
+            "token": "string?"
+          },
+          "outputs": {
+            "error": "string?",
+            "items": "list?"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/sessions.get_by_token_hash",
+        "db/users.get_by_id",
+        "db/users.list_users"
+      ],
+      "inputs": {
+        "Authorization": "string?",
+        "action": "string?",
+        "authorization": "string?",
+        "headers": "dict?",
+        "token": "string?"
+      },
+      "outputs": {
+        "error": "string?",
+        "items": "list?"
+      }
+    },
+    "name": "users"
+  }
+}
