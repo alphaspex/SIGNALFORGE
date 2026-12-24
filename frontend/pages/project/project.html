@@ -1,49 +1,50 @@
 <style>
-.page-wrap{max-width:1100px;margin:0 auto;padding:1.25rem 1rem 3rem;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--sh-text,#1f2937);box-sizing:border-box}
+.page-wrap{max-width:1100px;margin:0 auto;padding:1.25rem 1rem 3rem;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--sh-color-text,#1f2937);box-sizing:border-box}
 .page-wrap *{box-sizing:border-box}
-.back-link{display:inline-flex;align-items:center;gap:.35rem;color:var(--sh-accent,#2563eb);text-decoration:none;font-weight:600;font-size:.95rem;margin-bottom:.75rem}
+.back-link{display:inline-flex;align-items:center;gap:.35rem;color:var(--sh-color-primary,#2563eb);text-decoration:none;font-weight:600;font-size:.95rem;margin-bottom:.75rem}
 .back-link:hover{text-decoration:underline}
 h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:.25rem 0 1rem;overflow-wrap:anywhere}
-.toolbar{display:flex;flex-wrap:wrap;gap:.65rem;align-items:end;background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e5e7eb);border-radius:14px;padding:1rem;margin-bottom:1rem}
+.toolbar{display:flex;flex-wrap:wrap;gap:.65rem;align-items:end;background:var(--sh-color-surface,#fff);border:1px solid var(--sh-color-border,#e5e7eb);border-radius:14px;padding:1rem;margin-bottom:1rem}
 .field{display:flex;flex-direction:column;gap:.3rem;flex:1 1 160px;min-width:0}
 .field.grow{flex:2 1 220px}
-.field label{font-size:.82rem;font-weight:600;color:var(--sh-muted,#6b7280)}
-.field input,.field select,.field textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--sh-border,#d1d5db);border-radius:9px;background:var(--sh-surface,#fff);color:inherit;font:inherit;font-size:.95rem}
+.field label{font-size:.82rem;font-weight:600;color:var(--sh-color-text-muted,#6b7280)}
+.field input,.field select,.field textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--sh-color-border,#d1d5db);border-radius:9px;background:var(--sh-color-surface,#fff);color:inherit;font:inherit;font-size:.95rem}
 .field textarea{min-height:96px;resize:vertical}
-.btn{appearance:none;border:1px solid var(--sh-border,#d1d5db);background:var(--sh-surface,#fff);color:inherit;padding:.62rem 1rem;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn{appearance:none;border:1px solid var(--sh-color-border,#d1d5db);background:var(--sh-color-surface,#fff);color:inherit;padding:.62rem 1rem;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn:hover{filter:brightness(.97)}
-.btn-primary{background:var(--sh-accent,#2563eb);border-color:var(--sh-accent,#2563eb);color:var(--sh-accent-text,#fff)}
+.btn-primary{background:var(--sh-color-primary,#2563eb);border-color:var(--sh-color-primary,#2563eb);color:#fff}
 .btn-danger{background:#fff;border-color:#fca5a5;color:#b91c1c}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 #new-task-btn{flex:0 0 auto}
-.state-box{margin:1rem 0;padding:1rem;border:1px dashed var(--sh-border,#d1d5db);border-radius:12px;text-align:center}
-.state-box[hidden]{display:none}
+#tasks-loading,#tasks-error,#tasks-empty,#comments-loading,#comments-error,#comments-empty{margin:1rem 0}
+#tasks-loading[hidden],#tasks-error[hidden],#tasks-empty[hidden],#comments-loading[hidden],#comments-error[hidden],#comments-empty[hidden],#task-form-error[hidden]{display:none!important}
 .retry-row{margin-top:.75rem}
-.badge{display:inline-flex;align-items:center;padding:.2rem .6rem;border-radius:999px;background:var(--sh-accent,#2563eb);color:var(--sh-accent-text,#fff);font-size:.8rem;font-weight:700;width:fit-content}
+.badge{display:inline-flex;align-items:center;padding:.2rem .6rem;border-radius:999px;background:var(--sh-color-primary,#2563eb);color:#fff;font-size:.8rem;font-weight:700;width:fit-content}
 #tasks-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;margin-top:1rem}
-.task-card{background:var(--sh-surface,#fff);border:1px solid var(--sh-border,#e5e7eb);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.task-card{background:var(--sh-color-surface,#fff);border:1px solid var(--sh-color-border,#e5e7eb);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.55rem;min-width:0}
 .task-card h3{margin:0;font-size:1.05rem;overflow-wrap:anywhere}
-.task-card p{margin:0;color:var(--sh-muted,#6b7280);font-size:.92rem;overflow-wrap:anywhere}
-.task-meta{font-size:.85rem;color:var(--sh-muted,#6b7280);display:flex;flex-wrap:wrap;gap:.4rem 1rem}
+.task-card p{margin:0;color:var(--sh-color-text-muted,#6b7280);font-size:.92rem;overflow-wrap:anywhere}
+.task-meta{font-size:.85rem;color:var(--sh-color-text-muted,#6b7280);display:flex;flex-wrap:wrap;gap:.4rem 1rem}
 .task-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:auto;padding-top:.5rem}
 .task-actions .btn{padding:.45rem .75rem;font-size:.88rem}
 #pagination{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1.5rem;flex-wrap:wrap}
 #page-info{font-weight:600;font-size:.95rem}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:1rem;overflow:auto;z-index:50}
-.modal[hidden]{display:none}
-.modal-panel{background:var(--sh-surface,#fff);color:inherit;border-radius:16px;padding:1.25rem;width:100%;max-width:640px;margin-top:3rem}
+#task-modal,#comments-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:flex-start;justify-content:center;padding:1rem;overflow:auto;z-index:50}
+#task-modal:not([hidden]),#comments-modal:not([hidden]){display:flex}
+#task-modal[hidden],#comments-modal[hidden]{display:none!important}
+.modal-panel{background:var(--sh-color-surface,#fff);color:inherit;border-radius:16px;padding:1.25rem;width:100%;max-width:640px;margin-top:3rem;box-sizing:border-box}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.85rem}
 .form-grid .full{grid-column:1/-1}
 .form-actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:1rem}
 .form-error{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:9px;padding:.7rem .85rem;margin-bottom:.85rem;font-size:.92rem}
 #comments-list{display:flex;flex-direction:column;gap:.75rem;margin:1rem 0;max-height:50vh;overflow:auto}
-.comment-item{border:1px solid var(--sh-border,#e5e7eb);border-radius:10px;padding:.75rem;background:var(--sh-surface,#fff)}
+.comment-item{border:1px solid var(--sh-color-border,#e5e7eb);border-radius:10px;padding:.75rem;background:var(--sh-color-surface,#fff)}
 .comment-item p{margin:.25rem 0;overflow-wrap:anywhere}
-.comment-meta{font-size:.8rem;color:var(--sh-muted,#6b7280)}
+.comment-meta{font-size:.8rem;color:var(--sh-color-text-muted,#6b7280)}
 @media(max-width:640px){.toolbar{flex-direction:column;align-items:stretch}.field{flex:1 1 auto}#new-task-btn{width:100%}.form-grid{grid-template-columns:1fr}#tasks-list{grid-template-columns:1fr}.form-actions .btn{flex:1 1 auto}.modal-panel{margin-top:1rem}}
 </style>
 <header class="navbar-fallback" aria-label="Navigation"></header>
-<div id="toast-region" class="toast-region-fallback" aria-live="polite"></div>
+<sh-toast-region id="toast-region" aria-live="polite" position="top-right"></sh-toast-region>
 <main class="page-wrap">
   <a class="back-link" href="../projects/projects.html">&larr; Back to Projects</a>
   <h1 id="project-title"></h1>
@@ -75,22 +76,22 @@ h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:.25rem 0 1rem;over
         <option value="50">50</option>
       </select>
     </div>
-    <button type="button" id="new-task-btn" class="btn btn-primary">New Task</button>
+    <sh-button type="button" id="new-task-btn" variant="primary">New Task</sh-button>
   </section>
-  <div id="tasks-loading" class="state-box" hidden role="status">Loading tasks...</div>
-  <div id="tasks-error" class="state-box" hidden role="alert">
+  <sh-loading id="tasks-loading" hidden label="Loading tasks" message="Loading tasks..."></sh-loading>
+  <sh-error id="tasks-error" hidden title="Failed to load tasks" message="Failed to load tasks.">
     <span data-error-message>Failed to load tasks.</span>
     <div class="retry-row">
-      <button type="button" id="tasks-retry" class="btn">Retry</button>
+      <sh-button type="button" id="tasks-retry">Retry</sh-button>
     </div>
-  </div>
-  <div id="tasks-empty" class="state-box" hidden>No tasks found.</div>
+  </sh-error>
+  <sh-empty id="tasks-empty" hidden title="No tasks found" message="No tasks found."></sh-empty>
   <section id="tasks-list" aria-live="polite" aria-label="Tasks"></section>
   <template>
     <article class="task-card" data-task-id="">
       <h3></h3>
       <p></p>
-      <span class="badge"></span>
+      <sh-badge variant="slate"></sh-badge>
       <div class="task-meta"><span data-assignee></span><span data-due></span><span data-version></span></div>
       <div class="task-actions">
         <button type="button" class="btn" data-edit-task data-task-id="">Edit</button>
@@ -100,17 +101,17 @@ h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:.25rem 0 1rem;over
     </article>
   </template>
   <nav id="pagination" aria-label="Pagination">
-    <button type="button" id="page-prev" class="btn">Prev</button>
+    <sh-button type="button" id="page-prev">Prev</sh-button>
     <span id="page-info">Page 1 of 1 (0)</span>
-    <button type="button" id="page-next" class="btn">Next</button>
+    <sh-button type="button" id="page-next">Next</sh-button>
   </nav>
 </main>
-<div id="task-modal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Task">
+<sh-modal id="task-modal" hidden title="Task">
   <div class="modal-panel">
   <form id="task-form" novalidate>
     <input type="hidden" id="task-id">
     <input type="hidden" id="task-version">
-    <div id="task-form-error" class="form-error" hidden role="alert"></div>
+    <sh-error id="task-form-error" hidden title="Error" message=""></sh-error>
     <div class="form-grid">
       <div class="field full">
         <label for="task-title">Title</label>
@@ -141,18 +142,18 @@ h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:.25rem 0 1rem;over
     </div>
     <div class="form-actions">
       <button type="button" id="task-reload-btn" class="btn" hidden>Reload</button>
-      <button type="button" id="task-cancel" class="btn">Cancel</button>
-      <button type="submit" id="task-submit" class="btn btn-primary">Save Task</button>
+      <sh-button type="button" id="task-cancel">Cancel</sh-button>
+      <sh-button type="submit" id="task-submit" variant="primary">Save Task</sh-button>
     </div>
   </form>
   </div>
-</div>
-<div id="comments-modal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Comments" title="Comments">
+</sh-modal>
+<sh-modal id="comments-modal" hidden title="Comments">
   <div class="modal-panel">
     <h2>Comments</h2>
-    <div id="comments-loading" class="state-box" hidden role="status">Loading comments...</div>
-    <div id="comments-error" class="state-box" hidden role="alert">Failed to load comments.</div>
-    <div id="comments-empty" class="state-box" hidden>No comments yet.</div>
+    <sh-loading id="comments-loading" hidden label="Loading comments" message="Loading comments..."></sh-loading>
+    <sh-error id="comments-error" hidden title="Failed to load comments" message="Failed to load comments."></sh-error>
+    <sh-empty id="comments-empty" hidden title="No comments yet" message="No comments yet."></sh-empty>
     <div id="comments-list" aria-live="polite"></div>
     <form id="comment-form">
       <div class="field">
@@ -160,8 +161,8 @@ h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:.25rem 0 1rem;over
         <textarea id="comment-body" required placeholder="Write a comment..."></textarea>
       </div>
       <div class="form-actions">
-        <button type="submit" id="comment-submit" class="btn btn-primary">Add Comment</button>
+        <sh-button type="submit" id="comment-submit" variant="primary">Add Comment</sh-button>
       </div>
     </form>
   </div>
-</div>
+</sh-modal>

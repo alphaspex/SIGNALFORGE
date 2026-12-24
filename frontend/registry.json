@@ -29,7 +29,11 @@
       "sh-logout"
     ],
     "page": "auth",
-    "shared_tags": [],
+    "shared_tags": [
+      "sh-button",
+      "sh-error",
+      "sh-toast-region"
+    ],
     "signals": {
       "auth-changed": {
         "comment": "Dispatched after login success or logout clearing",
@@ -113,7 +117,15 @@
       "project-selected"
     ],
     "page": "project",
-    "shared_tags": [],
+    "shared_tags": [
+      "sh-badge",
+      "sh-button",
+      "sh-empty",
+      "sh-error",
+      "sh-loading",
+      "sh-modal",
+      "sh-toast-region"
+    ],
     "signals": {},
     "title": "Project Tasks"
   },
@@ -163,7 +175,16 @@
       "users:loaded"
     ],
     "page": "projects",
-    "shared_tags": [],
+    "shared_tags": [
+      "sh-badge",
+      "sh-button",
+      "sh-empty",
+      "sh-error",
+      "sh-loading",
+      "sh-modal",
+      "sh-navbar",
+      "sh-toast-region"
+    ],
     "signals": {
       "auth:me-requested": {
         "comment": "Request current user",
@@ -207,5 +228,19 @@
       }
     },
     "title": "Projects Dashboard"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {
+      "navbar_attribute_sync": true,
+      "shared_state_sync": true
+    },
+    "elements": [],
+    "listens": [
+      "unauthorized"
+    ],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {}
   }
 }

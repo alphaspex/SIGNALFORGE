@@ -18,7 +18,7 @@
   .auth-label { font-size: .9rem; font-weight: 600; }
   .auth-input { width: 100%; padding: 12px 14px; font: inherit; font-size: 1rem; color: var(--sh-text, #17202a); background: var(--sh-surface, #ffffff); border: 1px solid var(--sh-border, #b8c4d1); border-radius: 10px; }
   .auth-input::placeholder { color: var(--sh-muted, #7a8a9a); }
-  .auth-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--sh-error-bg, #fdecec); border: 1px solid var(--sh-error-border, #f2b8b5); color: var(--sh-error, #b42318); font-size: .9rem; line-height: 1.45; }
+  .auth-error { display: block; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--sh-error-bg, #fdecec); border: 1px solid var(--sh-error-border, #f2b8b5); color: var(--sh-error, #b42318); font-size: .9rem; line-height: 1.45; }
   .auth-error[hidden] { display: none !important; }
   .auth-error:empty { display: none; }
   .auth-submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 13px 18px; font: inherit; font-size: 1rem; font-weight: 700; color: var(--sh-on-accent, #ffffff); background: var(--sh-accent, #2563eb); border: 1px solid var(--sh-accent, #2563eb); border-radius: 10px; cursor: pointer; margin-top: 2px; }
@@ -58,8 +58,8 @@
           <label class="auth-label" for="login-password">Password</label>
           <input class="auth-input" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
         </div>
-        <p class="auth-error" id="login-error" role="alert" hidden></p>
-        <button class="auth-submit" id="login-submit" type="submit">Sign in <span class="loading-indicator" hidden aria-hidden="true"></span></button>
+        <sh-error class="auth-error" id="login-error" title="" message="" hidden><span data-error-message></span></sh-error>
+        <sh-button class="auth-submit" id="login-submit" type="submit">Sign in <span class="loading-indicator" hidden aria-hidden="true"></span></sh-button>
       </form>
     </section>
     <section class="auth-panel" id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden>
@@ -76,10 +76,11 @@
           <label class="auth-label" for="register-password">Password</label>
           <input class="auth-input" id="register-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required>
         </div>
-        <p class="auth-error" id="register-error" role="alert" hidden></p>
-        <button class="auth-submit" id="register-submit" type="submit">Create account <span class="loading-indicator" hidden aria-hidden="true"></span></button>
+        <sh-error class="auth-error" id="register-error" title="" message="" hidden><span data-error-message></span></sh-error>
+        <sh-button class="auth-submit" id="register-submit" type="submit">Create account <span class="loading-indicator" hidden aria-hidden="true"></span></sh-button>
       </form>
     </section>
     <p class="auth-note">Use the tabs above to switch between signing in and creating an account.</p>
   </section>
+  <sh-toast-region position="top-right"></sh-toast-region>
 </main>

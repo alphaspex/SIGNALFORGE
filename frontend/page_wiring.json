@@ -386,5 +386,26 @@
         "signal": "projects:remove-member-requested"
       }
     ]
+  },
+  "shared": {
+    "endpoints": {
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {
+          "properties": {
+            "Authorization": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "url": "/api/me"
+      }
+    },
+    "routes": [],
+    "rules": []
   }
 }

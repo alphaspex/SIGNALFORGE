@@ -37,15 +37,14 @@
 @media(max-width:640px){.projects-main{padding:16px 12px 36px}.projects-header h1{font-size:24px}.projects-grid{grid-template-columns:1fr}.create-project-form,.members-add-row{flex-direction:column;align-items:stretch}.project-actions{flex-direction:column}.project-open-btn,.project-members-btn{width:100%}}
 </style>
 <div class="projects-page">
-  <header id="navbar" class="navbar">
-    <span class="navbar-brand">Projects</span>
-    <span class="navbar-user"><span id="navbar-user-name"></span><span id="navbar-user-role"></span></span>
-  </header>
-  <div id="toast-region" aria-live="polite"></div>
+  <sh-navbar id="navbar" title="Projects" current-page="projects">
+    <span id="navbar-user-name"></span><span id="navbar-user-role"></span>
+  </sh-navbar>
+  <sh-toast-region id="toast-region" aria-live="polite"></sh-toast-region>
   <main class="projects-main">
     <div class="projects-header">
       <h1>My Projects</h1>
-      <span id="projects-count" class="projects-count" aria-live="polite"></span>
+      <sh-badge id="projects-count" class="projects-count" variant="default" aria-live="polite"></sh-badge>
     </div>
     <section id="admin-create-section" class="admin-create-section" hidden aria-label="Create project">
       <h2>Create Project</h2>
@@ -54,21 +53,13 @@
           <label for="new-project-name">Project name</label>
           <input id="new-project-name" name="name" type="text" required autocomplete="off" placeholder="Enter project name">
         </div>
-        <button id="create-project-submit" class="primary-btn" type="submit">Create Project</button>
+        <sh-button id="create-project-submit" type="submit">Create Project</sh-button>
       </form>
-      <p id="create-project-error" class="form-error" role="alert" hidden></p>
+      <sh-error id="create-project-error" hidden></sh-error>
     </section>
-    <div id="projects-loading" class="state-box" role="status" aria-live="polite">
-      <div class="spinner" aria-hidden="true"></div>
-      <p>Loading projects\u2026</p>
-    </div>
-    <div id="projects-error" class="state-box" role="alert" hidden>
-      <p id="projects-error-message"></p>
-      <button id="projects-retry" class="projects-retry-btn" type="button">Retry</button>
-    </div>
-    <div id="projects-empty" class="state-box" hidden>
-      <p>No projects yet</p>
-    </div>
+    <sh-loading id="projects-loading" label="Loading projects" message="Loading projects…"></sh-loading>
+    <sh-error id="projects-error" title="Failed to load projects" hidden><span id="projects-error-message"></span><sh-button id="projects-retry" type="button">Retry</sh-button></sh-error>
+    <sh-empty id="projects-empty" title="No projects yet" message="No projects yet" hidden></sh-empty>
     <section id="projects-grid" class="projects-grid" aria-label="Projects list"></section>
     <template id="project-card-template">
       <article class="project-card" data-project-id="">
@@ -82,25 +73,19 @@
       </article>
     </template>
   </main>
-  <div id="members-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Manage Members">
-    <div class="modal-panel">
-      <h2>Manage Members</h2>
-      <div class="members-modal-body">
-        <input id="members-project-id" type="hidden">
-        <div class="members-add-row">
-          <div class="field">
-            <label for="member-user-select">User</label>
-            <select id="member-user-select"></select>
-          </div>
-          <button id="add-member-btn" class="primary-btn" type="button">Add Member</button>
+  <sh-modal id="members-modal" title="Manage Members" hidden>
+    <div class="members-modal-body">
+      <input id="members-project-id" type="hidden">
+      <div class="members-add-row">
+        <div class="field">
+          <label for="member-user-select">User</label>
+          <select id="member-user-select"></select>
         </div>
-        <p id="members-error" class="form-error" role="alert" hidden></p>
-        <div id="members-loading" class="state-box" role="status" hidden>
-          <div class="spinner" aria-hidden="true"></div>
-          <p>Loading members\u2026</p>
-        </div>
-        <ul id="members-list" class="members-list"></ul>
+        <sh-button id="add-member-btn" type="button">Add Member</sh-button>
       </div>
+      <sh-error id="members-error" hidden></sh-error>
+      <sh-loading id="members-loading" label="Loading members" message="Loading members…" hidden></sh-loading>
+      <ul id="members-list" class="members-list"></ul>
     </div>
-  </div>
+  </sh-modal>
 </div>
