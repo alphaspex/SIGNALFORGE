@@ -1,0 +1,12 @@
+{
+  "shared": {
+    "endpoints": {},
+    "routes": [],
+    "rules": []
+  },
+  "todos": {
+    "endpoints": {},
+    "routes": [],
+    "rules": []
+  }
+}

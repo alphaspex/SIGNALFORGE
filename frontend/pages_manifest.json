@@ -1,0 +1,11 @@
+{
+  "default_page": "todos",
+  "pages": {
+    "todos": {
+      "actions": "pages/todos/actions.js",
+      "bridge": "pages/todos/bridge.js",
+      "html": "pages/todos/todos.html",
+      "title": "Todo List"
+    }
+  }
+}
