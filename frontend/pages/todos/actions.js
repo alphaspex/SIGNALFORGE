@@ -4,10 +4,11 @@ const loadingState = document.getElementById('loading-state');
 const emptyState = document.getElementById('empty-state');
 const errorState = document.getElementById('error-state');
 const errorMessage = document.getElementById('error-message');
+const retryBtn = document.getElementById('retry-btn');
 const todoForm = document.getElementById('todo-form');
 const appToast = document.getElementById('app-toast');
 
-if (!todoList || !todoSection || !loadingState || !emptyState || !errorState || !errorMessage || !todoForm || !appToast) {
+if (!todoList || !todoSection || !loadingState || !emptyState || !errorState || !errorMessage || !retryBtn || !todoForm || !appToast) {
   console.error('Missing required DOM elements in todos/actions.js');
 }
 
@@ -84,15 +85,30 @@ async function fetchTodos() {
 }
 
 async function addTodo(title) {
-  await tk.request('create_todo_route', { title });
+  await tk.request('create_todo_route', { action: 'create_todo', title });
 }
 
 async function toggleTodo(id, done) {
-  await tk.request('update_todo_route', { id, done });
+  await tk.request('update_todo_route', { action: 'update_todo_done', id, done });
 }
 
 async function deleteTodo(id) {
-  await tk.request('delete_todo_route', { id });
+  await tk.request('delete_todo_route', { action: 'delete_todo', id });
+}
+
+if (todoForm) {
+  todoForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = todoForm.querySelector('input');
+    if (!input || !input.value.trim()) return;
+    await addTodo(input.value.trim());
+  });
+}
+
+if (retryBtn) {
+  retryBtn.addEventListener('click', () => {
+    fetchTodos();
+  });
 }
 
 tk.on('todos_loaded', handleTodosLoaded);
