@@ -1,4 +1,4 @@
-/* Testament: pages/home/bridge.js — Todo App home page bridge (light-DOM h1, no shadow). String-route_id fix: TodoBridge/tkBridge named methods list_todos()/create_todo()/update_todo()/delete_todo()/health() MUST call internal request with a PLAIN STRING LITERAL first argument — request('list_todos',{params:{},body:null}), request('health',{params:{},body:null}), request('create_todo',{params:{},body:{title}}), request('update_todo',{params:{id},body:{done}}), request('delete_todo',{params:{id},body:null}) — never an endpoint/ROUTES/object (fixes 'Unknown route_id: [object Object]'). Internal request(routeId,opts) maps string route_id via verbatim endpoint table to method/path (encodeURIComponent id), delegates to preExistingRequest/tk.request with string literal first arg, falls back to fetch on Unknown-route_id/[object Object] errors. api.request(routeId,opts) accepts only string route_id, never coerces objects. Endpoints verbatim from server_graph operations/todos: GET /health (health), GET /api/todos (list_todos), POST /api/todos (create_todo {title:string}), PATCH /api/todos/:id (update_todo {done:boolean,id}), DELETE /api/todos/:id (delete_todo {id}); id accepts string/int. Registers tk.registerEndpoint/registerRoute/registerValidator. API base via tk.getApiBaseUrl()/TK_API_BASE_URL/__API_BASE_URL__/__TITANKRON_API_BASE__/localStorage default '' trimmed, no hardcoded localhost. Fetch fallback JSON headers, !ok throws status+message, normalization array/todos/data/rows + todo unwrap. Preserves window.TodoBridge/window.tkBridge merging without overwriting fixed shared request with object-keyed one. Never touches pages/shared/*, never defines sh-* elements, never accesses .shadowRoot, never redefines --sh-* tokens. */
+/* Testament: pages/home/bridge.js — Todo App home page bridge (light-DOM h1, no shadow). String-route_id fix: TodoBridge/tkBridge named methods list_todos()/create_todo()/update_todo()/delete_todo()/health() MUST call internal request with a PLAIN STRING LITERAL first argument — request('list_todos',{params:{},body:null}), request('health',{params:{},body:null}), request('create_todo',{params:{},body:{title}}), request('update_todo',{params:{id:String(nid)},body:{done}}), request('delete_todo',{params:{id:String(nid)},body:null}) — never an endpoint/ROUTES/object (fixes 'Unknown route_id: [object Object]'). Internal request(routeId,opts) maps string route_id via verbatim endpoint table to method/path (encodeURIComponent(String(params.id))), delegates to preExistingRequest/tk.request with string literal first arg, falls back to fetch on Unknown-route_id/[object Object] errors. api.request(routeId,opts) accepts only string route_id, never coerces objects. Endpoints verbatim from server_graph operations/todos: health GET /health, list_todos GET /api/todos, create_todo POST /api/todos {title:string}, update_todo PATCH /api/todos/:id {id:string,done:boolean}, delete_todo DELETE /api/todos/:id {id:string}; id is string via String(id) coercion and non-empty String(id).trim() !== ''. Registers tk.registerEndpoint/registerRoute/registerValidator. API base via tk.getApiBaseUrl()/TK_API_BASE_URL/__API_BASE_URL__/__TITANKRON_API_BASE__/localStorage default '' trimmed, no hardcoded localhost. Fetch fallback JSON headers, !ok throws status+message, normalization array/todos/data/rows + todo unwrap. Preserves window.TodoBridge/window.tkBridge merging without overwriting fixed shared request with object-keyed one. Never touches pages/shared/*, never defines sh-* elements, never accesses .shadowRoot, never redefines --sh-* tokens. */
 (function () {
   'use strict';
 
@@ -127,9 +127,8 @@
   }
 
   function normalizeId(id) {
-    if (id === undefined || id === null || id === '') throw makeError('Todo id is required.', 400, null);
-    var n = Number(id);
-    if (!isNaN(n) && String(id).trim() !== '' && Number.isFinite(n)) return n;
+    if (id === undefined || id === null || String(id) === '') throw makeError('Todo id is required.', 400, null);
+    if (String(id).trim() === '') throw makeError('Todo id is required.', 400, null);
     return String(id);
   }
 
@@ -180,7 +179,7 @@
     if (doneVal && typeof doneVal === 'object' && !Array.isArray(doneVal)) doneVal = doneVal.done;
     var nid = normalizeId(id);
     if (typeof doneVal !== 'boolean') throw makeError('done must be a boolean.', 400, null);
-    var data = await request('update_todo', { params: { id: nid }, body: { done: doneVal } });
+    var data = await request('update_todo', { params: { id: String(nid) }, body: { done: doneVal } });
     if (data && typeof data === 'object' && 'todo' in data && data.todo) return data.todo;
     return data;
   }
@@ -189,7 +188,7 @@
     var id = idOrObj;
     if (idOrObj && typeof idOrObj === 'object' && !Array.isArray(idOrObj)) id = idOrObj.id;
     var nid = normalizeId(id);
-    var data = await request('delete_todo', { params: { id: nid }, body: null });
+    var data = await request('delete_todo', { params: { id: String(nid) }, body: null });
     return data;
   }
 
@@ -226,8 +225,8 @@
       tk.registerEndpoint('health', '/health', { status: 'string' }, 'health', { method: 'GET' });
       tk.registerEndpoint('list_todos', '/api/todos', { todos: 'array' }, 'list_todos', { method: 'GET' });
       tk.registerEndpoint('create_todo', '/api/todos', { title: 'string' }, 'create_todo', { method: 'POST' });
-      tk.registerEndpoint('update_todo', '/api/todos/:id', { done: 'boolean', id: 'int' }, 'update_todo', { method: 'PATCH' });
-      tk.registerEndpoint('delete_todo', '/api/todos/:id', { id: 'int' }, 'delete_todo', { method: 'DELETE' });
+      tk.registerEndpoint('update_todo', '/api/todos/:id', { id: 'string', done: 'boolean' }, 'update_todo', { method: 'PATCH' });
+      tk.registerEndpoint('delete_todo', '/api/todos/:id', { id: 'string' }, 'delete_todo', { method: 'DELETE' });
     }
   } catch (e) { /* ignore registration errors; direct bridge functions still work */ }
 
@@ -251,10 +250,10 @@
         }
         if (signal === 'update_todo') {
           if (typeof p.done !== 'boolean') return { ok: false, error: 'done must be a boolean.' };
-          if (p.id === undefined || p.id === null || p.id === '') return { ok: false, error: 'id is required.' };
+          if (p.id === undefined || p.id === null || String(p.id).trim() === '' || typeof String(p.id) !== 'string') return { ok: false, error: 'id must be a non-empty string.' };
         }
         if (signal === 'delete_todo') {
-          if (p.id === undefined || p.id === null || p.id === '') return { ok: false, error: 'id is required.' };
+          if (p.id === undefined || p.id === null || String(p.id).trim() === '' || typeof String(p.id) !== 'string') return { ok: false, error: 'id must be a non-empty string.' };
         }
         return { ok: true };
       });

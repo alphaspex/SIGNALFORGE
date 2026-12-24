@@ -17,7 +17,7 @@
         "method": "DELETE",
         "route_id": "delete_todo",
         "schema": {
-          "id": "int"
+          "id": "string"
         },
         "url": "/api/todos/:id"
       },
@@ -48,7 +48,7 @@
         "route_id": "update_todo",
         "schema": {
           "done": "boolean",
-          "id": "int"
+          "id": "string"
         },
         "url": "/api/todos/:id"
       }
@@ -81,11 +81,11 @@
         "signal": "create_todo"
       },
       {
-        "rule": "done boolean required and id required",
+        "rule": "done boolean required and id string non-empty after String() coercion",
         "signal": "update_todo"
       },
       {
-        "rule": "id required",
+        "rule": "id string non-empty after String() coercion",
         "signal": "delete_todo"
       },
       {
@@ -116,7 +116,7 @@
         "method": "DELETE",
         "route_id": "delete_todo",
         "schema": {
-          "id": "int"
+          "id": "string"
         },
         "url": "/api/todos/:id"
       },
@@ -147,7 +147,7 @@
         "route_id": "update_todo",
         "schema": {
           "done": "boolean",
-          "id": "int"
+          "id": "string"
         },
         "url": "/api/todos/:id"
       }
@@ -180,11 +180,11 @@
         "signal": "create_todo"
       },
       {
-        "rule": "done boolean required and id required",
+        "rule": "done boolean required and id required as non-empty string",
         "signal": "update_todo"
       },
       {
-        "rule": "id required",
+        "rule": "id required as non-empty string",
         "signal": "delete_todo"
       },
       {

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  /* Testament: String route_id fix - request(routeId, {params, body}) MUST receive a plain string route_id. Previously an endpoint/route object was coerced to '[object Object]' as a map key causing 'Unknown route_id: [object Object]'. Fix: normalizeRouteId() uses strings verbatim, defensively extracts route_id||id||from||to only when that extracted value is a string from a non-null object, never uses the object itself as a key, and throws a clear Error mentioning expected string route_id otherwise. Named helpers call request with STRING LITERALS only, never request(ROUTES.x) or request(endpointObject). Pre-existing window.tkBridge.request is preserved by wrapping/normalizing it the same way. */
+  /* Testament: String route_id fix - request(routeId, {params, body}) MUST receive a plain string route_id. Previously an endpoint/route object was coerced to '[object Object]' as a map key causing 'Unknown route_id: [object Object]'. Fix: normalizeRouteId() uses strings verbatim, defensively extracts route_id||id||from||to only when that extracted value is a string from a non-null object, never uses the object itself as a key, and throws a clear Error mentioning expected string route_id otherwise. Named helpers call request with STRING LITERALS only, never request(ROUTES.x) or request(endpointObject). Pre-existing window.tkBridge.request is preserved by wrapping/normalizing it the same way. Schema fix: update_todo id:string and delete_todo id:string (required non-empty string, coerced from number if needed, encodeURIComponent in buildUrl). */
   var host = null;
   try { if (typeof tk !== 'undefined' && tk) host = tk; } catch (e) {}
   try { if (!host && typeof window !== 'undefined' && window.tk) host = window.tk; } catch (e) {}
@@ -14,8 +14,8 @@
   var ROUTES = {
     list_todos: { method: 'GET', url: '/api/todos', route_id: 'list_todos', schema: { todos: 'array' } },
     create_todo: { method: 'POST', url: '/api/todos', route_id: 'create_todo', schema: { title: 'string' } },
-    update_todo: { method: 'PATCH', url: '/api/todos/:id', route_id: 'update_todo', schema: { done: 'boolean', id: 'int' } },
-    delete_todo: { method: 'DELETE', url: '/api/todos/:id', route_id: 'delete_todo', schema: { id: 'int' } },
+    update_todo: { method: 'PATCH', url: '/api/todos/:id', route_id: 'update_todo', schema: { done: 'boolean', id: 'string' } },
+    delete_todo: { method: 'DELETE', url: '/api/todos/:id', route_id: 'delete_todo', schema: { id: 'string' } },
     health: { method: 'GET', url: '/health', route_id: 'health', schema: { status: 'string' } }
   };
 
@@ -60,11 +60,13 @@
       if (typeof title !== 'string' || title.trim().length < 1 || title.trim().length > 100) return { ok: false, error: 'title trimmed length 1-100 required' };
     }
     if (routeId === 'update_todo') {
-      if (p.id === undefined || p.id === null || p.id === '') return { ok: false, error: 'id required' };
-      if (typeof b.done !== 'boolean') return { ok: false, error: 'done boolean required and id required' };
+      var uid = p.id; if (typeof uid === 'number') uid = String(uid);
+      if (typeof uid !== 'string' || uid.length < 1) return { ok: false, error: 'id required as non-empty string and done boolean required' };
+      if (typeof b.done !== 'boolean') return { ok: false, error: 'done boolean required and id required as non-empty string' };
     }
     if (routeId === 'delete_todo') {
-      if (p.id === undefined || p.id === null || p.id === '') return { ok: false, error: 'id required' };
+      var did = p.id; if (typeof did === 'number') did = String(did);
+      if (typeof did !== 'string' || did.length < 1) return { ok: false, error: 'id required as non-empty string' };
     }
     return { ok: true };
   }
@@ -130,8 +132,8 @@
 
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('list_todos', '/api/todos', { todos: 'array' }, 'list_todos', { method: 'GET' }); } } catch (e) {}
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('create_todo', '/api/todos', { title: 'string' }, 'create_todo', { method: 'POST' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('update_todo', '/api/todos/:id', { done: 'boolean', id: 'int' }, 'update_todo', { method: 'PATCH' }); } } catch (e) {}
-  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('delete_todo', '/api/todos/:id', { id: 'int' }, 'delete_todo', { method: 'DELETE' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('update_todo', '/api/todos/:id', { done: 'boolean', id: 'string' }, 'update_todo', { method: 'PATCH' }); } } catch (e) {}
+  try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('delete_todo', '/api/todos/:id', { id: 'string' }, 'delete_todo', { method: 'DELETE' }); } } catch (e) {}
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerEndpoint === 'function') { tk.registerEndpoint('health', '/health', { status: 'string' }, 'health', { method: 'GET' }); } } catch (e) {}
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('list_todos', 'list_todos'); } } catch (e) {}
   try { if (typeof tk !== 'undefined' && tk && typeof tk.registerRoute === 'function') { tk.registerRoute('create_todo', 'create_todo'); } } catch (e) {}
