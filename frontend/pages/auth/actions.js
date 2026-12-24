@@ -35,9 +35,11 @@
   function showError(id, message) {
     var node = el(id);
     if (!node) return;
-    node.textContent = message || '';
-    if (message) node.removeAttribute('hidden');
-    else node.setAttribute('hidden', '');
+    try { node.textContent = message || ''; } catch (e) {}
+    try {
+      if (message) node.removeAttribute('hidden');
+      else node.setAttribute('hidden', '');
+    } catch (e) {}
   }
 
   function clearErrors() {
@@ -49,16 +51,20 @@
     var submit = el(submitId);
     if (!submit) return;
     try { submit.disabled = !!loading; } catch (e) {}
-    if (loading) submit.setAttribute('disabled', '');
-    else submit.removeAttribute('disabled');
+    try {
+      if (loading) submit.setAttribute('disabled', '');
+      else submit.removeAttribute('disabled');
+    } catch (e) {}
     var indicator = null;
     try { indicator = submit.querySelector('sh-loading'); } catch (e) {}
     if (!indicator) {
       try { indicator = submit.querySelector('.loading-indicator'); } catch (e) {}
     }
     if (indicator) {
-      if (loading) indicator.removeAttribute('hidden');
-      else indicator.setAttribute('hidden', '');
+      try {
+        if (loading) indicator.removeAttribute('hidden');
+        else indicator.setAttribute('hidden', '');
+      } catch (e) {}
     }
   }
 
@@ -265,6 +271,34 @@
         }));
       });
     }
+
+    // Guarded light-DOM fallback (item 8): if <sh-button type="submit"> does not
+    // natively trigger form submission, forward its click via requestSubmit().
+    // Never dispatches auth:*-requested directly; the submit handler owns that.
+    // A capture-phase submit timestamp prevents double-dispatch if the host
+    // does natively submit. No shadowRoot access, no sh-* definitions.
+    function wireSubmitFallback(submitId, form) {
+      var host = el(submitId);
+      if (!host || !form) return;
+      var lastSubmitAt = 0;
+      try {
+        form.addEventListener('submit', function () { lastSubmitAt = Date.now(); }, true);
+      } catch (e) {}
+      host.addEventListener('click', function (event) {
+        try {
+          if (String(host.tagName || '').toLowerCase() !== 'sh-button') return;
+          var target = event ? event.target : null;
+          if (target !== host && !(target && host.contains && host.contains(target))) return;
+          if (host.disabled || host.hasAttribute('disabled')) return;
+          setTimeout(function () {
+            if (Date.now() - lastSubmitAt < 500) return;
+            try { form.requestSubmit(); } catch (e) {}
+          }, 0);
+        } catch (e) {}
+      });
+    }
+    wireSubmitFallback('login-submit', loginForm);
+    wireSubmitFallback('register-submit', registerForm);
 
     reEnableSubmits();
 

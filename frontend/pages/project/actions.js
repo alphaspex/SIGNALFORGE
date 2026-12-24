@@ -13,7 +13,7 @@
 
   function $(id) { return document.getElementById(id); }
   function val(id) { var el = $(id); return el ? el.value : ''; }
-  function setHidden(id, hidden) { var el = $(id); if (el) el.hidden = hidden; }
+  function setHidden(id, hidden) { var el = $(id); if (!el) return; el.hidden = hidden; try { if (hidden) el.setAttribute('hidden', ''); else el.removeAttribute('hidden'); } catch (e) {} }
   function bridge() { return window.ProjectBridge || null; }
 
   function toast(message, type) {
@@ -37,10 +37,22 @@
     else if (slug === 'projects') window.location.href = '../projects/projects.html';
   }
 
+  function isUnauthorized(err) {
+    if (!err) return false;
+    var s = err.status || err.statusCode || err.code;
+    return s === 401 || String(s) === '401' || String(err.message || '').indexOf('401') !== -1;
+  }
+
+  function handleUnauthorized() {
+    currentUser = null;
+    try { if (typeof tk !== 'undefined' && tk && typeof tk.setState === 'function') { tk.setState('token', null); tk.setState('currentUser', null); } } catch (e) {}
+    navigate('auth');
+  }
+
   function guard() {
     var token = null;
     try { token = tk.getState('token'); } catch (e) {}
-    if (!token) { navigate('auth'); return false; }
+    if (!token) { handleUnauthorized(); return false; }
     try { selectedProjectId = tk.getState('selectedProjectId'); } catch (e) {}
     if (!selectedProjectId) { toast('Please select a project first.', 'error'); navigate('projects'); return false; }
     return true;
@@ -172,10 +184,13 @@
       if (!items.length) setHidden('tasks-empty', false);
       refreshFallbackAssignees();
     } catch (err) {
+      if (isUnauthorized(err)) { handleUnauthorized(); return; }
       var errEl = $('tasks-error');
       if (errEl) {
         var msgEl = errEl.querySelector('[data-error-message]');
-        if (msgEl) msgEl.textContent = (err && err.message) || 'Failed to load tasks.';
+        var errMsg = (err && err.message) || 'Failed to load tasks.';
+        if (msgEl) msgEl.textContent = errMsg;
+        else { try { errEl.textContent = errMsg; } catch (e2) {} }
         errEl.hidden = false;
       }
     } finally { setHidden('tasks-loading', true); }
@@ -198,9 +213,8 @@
       badge.dataset.status = task.status || '';
       var variantMap = { todo: 'slate', doing: 'amber', done: 'green' };
       var variant = variantMap[task.status] || 'slate';
-      var existingBadge = document.querySelector('sh-badge');
-      if (existingBadge && existingBadge.hasAttribute('variant')) badge.setAttribute('variant', variant);
-      else badge.setAttribute('data-variant', variant);
+      badge.setAttribute('variant', variant);
+      badge.setAttribute('data-variant', variant);
       card.appendChild(badge);
       var meta = document.createElement('div'); meta.className = 'task-meta';
       var aSpan = document.createElement('span'); aSpan.setAttribute('data-assignee', '');
@@ -226,8 +240,8 @@
   function syncModal(id, open) {
     var m = $(id); if (!m) return;
     m.hidden = !open;
-    if (m.hasAttribute('open') || 'open' in m) {
-      try { m.open = open; } catch (e) {}
+    try { m.open = open; } catch (e) {}
+    if (m.tagName === 'SH-MODAL' || m.hasAttribute('open') || 'open' in m) {
       if (open) m.setAttribute('open', ''); else m.removeAttribute('open');
     }
   }
@@ -424,7 +438,12 @@
         var res = await b.authMe();
         currentUser = (res && (res.user || res.data || res)) || null;
         if (currentUser && typeof currentUser === 'object') { try { tk.setState('currentUser', currentUser); } catch (e) {} }
-      } catch (e) {}
+      } catch (e) {
+        if (isUnauthorized(e)) { handleUnauthorized(); return; }
+      }
+    }
+    if (!currentUser) {
+      try { var t = tk.getState('token'); if (!t) handleUnauthorized(); } catch (e) {}
     }
   }
 

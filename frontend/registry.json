@@ -105,7 +105,8 @@
       "comments-error",
       "comment-form",
       "comment-body",
-      "comment-submit"
+      "comment-submit",
+      "toast-region"
     ],
     "listens": [
       "auth-changed",
@@ -121,6 +122,8 @@
     "capabilities": {},
     "elements": [
       "navbar",
+      "navbar-user-name",
+      "navbar-user-role",
       "toast-region",
       "projects-count",
       "admin-create-section",
@@ -130,6 +133,7 @@
       "create-project-error",
       "projects-loading",
       "projects-error",
+      "projects-error-message",
       "projects-retry",
       "projects-empty",
       "projects-grid",
@@ -154,6 +158,7 @@
       "projects:loaded",
       "projects:member-error",
       "projects:remove-member-loaded",
+      "sh-logout",
       "users:load-error",
       "users:loaded"
     ],

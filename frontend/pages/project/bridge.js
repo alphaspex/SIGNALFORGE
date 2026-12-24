@@ -32,7 +32,7 @@
     try { text = await res.text(); } catch (e) { text = ''; }
     if (text) { try { parsed = JSON.parse(text); } catch (e) { parsed = text; } }
     if (!res.ok) {
-      if (res.status === 401) setState('token', null);
+      if (res.status === 401) { setState('token', null); setState('currentUser', null); }
       var msg = (parsed && typeof parsed === 'object' && parsed.error) ? String(parsed.error) : ('Request failed with status ' + res.status);
       var err = new Error(msg); err.status = res.status; err.body = parsed; err.data = parsed; throw err;
     }
@@ -84,7 +84,7 @@
       tk.registerEndpoint('usersList', '/api/users', { Authorization: 'string' }, 'users_list', { method: 'GET' });
       tk.registerEndpoint('tasksList', '/api/projects/:id/tasks', { id: 'int', project_id: 'int', status: 'string', assignee_id: 'int', search: 'string', page: 'int', limit: 'int' }, 'tasks_list', { method: 'GET' });
       tk.registerEndpoint('tasksCreate', '/api/projects/:id/tasks', { id: 'int', project_id: 'int', title: 'string', description: 'string', status: 'string', assignee_id: 'int', due_date: 'string' }, 'tasks_create', { method: 'POST' });
-      tk.registerEndpoint('tasksUpdate', '/api/tasks/:id', { id: 'int', version: 'int', title: 'string', description: 'string', status: 'string', assignee_id: 'int', due_date: 'string' }, 'tasks_update', { method: 'PATCH' });
+      tk.registerEndpoint('tasksUpdate', '/api/tasks/:id', { id: 'int', title: 'string', description: 'string', status: 'string', assignee_id: 'int', due_date: 'string', version: 'int' }, 'tasks_update', { method: 'PATCH' });
       tk.registerEndpoint('tasksDelete', '/api/tasks/:id', { id: 'int' }, 'tasks_delete', { method: 'DELETE' });
       tk.registerEndpoint('commentsList', '/api/tasks/:id/comments', { id: 'int', task_id: 'int', page: 'int', limit: 'int' }, 'comments_list', { method: 'GET' });
       tk.registerEndpoint('commentsCreate', '/api/tasks/:id/comments', { id: 'int', task_id: 'int', body: 'string' }, 'comments_create', { method: 'POST' });
@@ -103,7 +103,7 @@
     if (typeof tk.registerValidator === 'function') {
       tk.registerValidator(function (payload, signal) {
         if (signal === 'tasksCreate' || signal === 'tasks_create') { if (!payload || !payload.title || !String(payload.title).trim()) return { ok: false, error: 'title is required' }; }
-        if (signal === 'tasksUpdate' || signal === 'tasks_update') { if (!payload || typeof payload.version !== 'number') return { ok: false, error: 'version is required' }; }
+        if (signal === 'tasksUpdate' || signal === 'tasks_update') { if (!payload || typeof payload.version !== 'number' || !Number.isInteger(payload.version)) return { ok: false, error: 'version is required' }; }
         if (signal === 'commentsCreate' || signal === 'comments_create') { if (!payload || !payload.body || !String(payload.body).trim()) return { ok: false, error: 'body is required' }; }
         return { ok: true };
       });

@@ -24,7 +24,7 @@
       window.addEventListener(name, function (e) { handler((e && e.detail) || {}); });
     }
   }
-  function apiBaseUrl() { return getState('apiBaseUrl') || ''; }
+  function apiBaseUrl() { return String(getState('apiBaseUrl') || '').replace(/\/+$/, ''); }
   function buildHeaders(hasBody) {
     var headers = {};
     var token = getState('token');
@@ -55,12 +55,12 @@
 
   // Register endpoints verbatim from server_graph.json
   if (typeof tk.registerEndpoint === 'function') {
-    tk.registerEndpoint('auth_me', '/api/me', { type: 'object', properties: { Authorization: { type: 'string' } } }, 'auth_me', { method: 'GET' });
-    tk.registerEndpoint('projects_list', '/api/projects', { type: 'object', properties: {} }, 'projects_list', { method: 'GET' });
-    tk.registerEndpoint('projects_create', '/api/projects', { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }, 'projects_create', { method: 'POST' });
-    tk.registerEndpoint('users_list', '/api/users', { type: 'object', properties: {} }, 'users_list', { method: 'GET' });
-    tk.registerEndpoint('projects_add_member', '/api/projects/:id/members', { type: 'object', properties: { user_id: { type: 'integer' }, email: { type: 'string' } } }, 'projects_add_member', { method: 'POST' });
-    tk.registerEndpoint('projects_remove_member', '/api/projects/:id/members', { type: 'object', properties: { user_id: { type: 'integer' } }, required: ['user_id'] }, 'projects_remove_member', { method: 'DELETE' });
+    tk.registerEndpoint('auth_me', '/api/me', { Authorization: 'string' }, 'auth_me', { method: 'GET' });
+    tk.registerEndpoint('projects_list', '/api/projects', {}, 'projects_list', { method: 'GET' });
+    tk.registerEndpoint('projects_create', '/api/projects', { name: 'string' }, 'projects_create', { method: 'POST' });
+    tk.registerEndpoint('users_list', '/api/users', { Authorization: 'string' }, 'users_list', { method: 'GET' });
+    tk.registerEndpoint('projects_add_member', '/api/projects/:id/members', { id: 'int', user_id: 'int', email: 'string' }, 'projects_add_member', { method: 'POST' });
+    tk.registerEndpoint('projects_remove_member', '/api/projects/:id/members', { id: 'int', user_id: 'int' }, 'projects_remove_member', { method: 'DELETE' });
   }
   if (typeof tk.registerRoute === 'function') {
     tk.registerRoute('auth:me-requested', 'auth_me');
@@ -110,7 +110,7 @@
         setState('token', '');
         setState('currentUser', null);
         try { localStorage.removeItem('token'); } catch (e) {}
-        window.location.href = '../auth/auth.html';
+        emit('auth:me-error', { message: errMessage(res.data, res.status) });
         return;
       }
       if (!res.ok) throw new Error(errMessage(res.data, res.status));

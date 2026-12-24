@@ -36,20 +36,23 @@
   var cachedProjects = [];
   var cachedUsers = [];
   var currentMembersProjectId = null;
-  function toast(message) {
+  function toast(message, type) {
     if (!message) return;
     var region = $('toast-region') || document.querySelector('sh-toast-region');
     if (region) {
       try { if (typeof region.showToast === 'function') { region.showToast(message); return; } } catch (e) {}
       try { if (typeof region.toast === 'function') { region.toast(message); return; } } catch (e) {}
       try { if (typeof region.addToast === 'function') { region.addToast(message); return; } } catch (e) {}
+      try { if (typeof region.push === 'function') { region.push(message); return; } } catch (e) {}
       try { if (typeof region.show === 'function') { region.show(message); return; } } catch (e) {}
+      try { dispatch('sh-toast', { message: String(message), type: type || 'info' }); } catch (e) {}
       var div = document.createElement('div');
       div.className = 'toast'; div.setAttribute('role', 'status'); div.textContent = String(message);
       region.appendChild(div);
       setTimeout(function () { if (div.parentNode) div.parentNode.removeChild(div); }, 4000);
       return;
     }
+    try { dispatch('sh-toast', { message: String(message), type: type || 'info' }); } catch (e) {}
   }
   function applyUser(user) {
     if (!user) return;
@@ -144,7 +147,7 @@
           var id = p.id;
           setState('selectedProjectId', id);
           dispatch('project-selected', { projectId: id, id: id });
-          navigate('../project/project.html');
+          navigate('../project/project.html?id=' + encodeURIComponent(id));
         });
       }
       var membersBtn = card.querySelector('.project-members-btn');
@@ -196,16 +199,20 @@
     var input = $('members-project-id'); if (input) input.value = String(project.id);
     var modal = $('members-modal');
     if (modal) {
-      try { if (typeof modal.showModal === 'function') modal.showModal(); else if (typeof modal.open === 'function') modal.open(); else if (typeof modal.show === 'function') modal.show(); else { modal.hidden = false; modal.removeAttribute('hidden'); modal.setAttribute('open', ''); if ('open' in modal) modal.open = true; } } catch (e) { modal.hidden = false; modal.removeAttribute('hidden'); modal.setAttribute('open', ''); }
+      try { modal.hidden = false; } catch (e) {}
+      try { modal.removeAttribute('hidden'); } catch (e) {}
+      try { modal.setAttribute('open', ''); } catch (e) {}
+      try { if ('open' in modal) modal.open = true; } catch (e) {}
+      try { if (typeof modal.showModal === 'function') modal.showModal(); } catch (e) {}
+      try { if (typeof modal.open === 'function' && modal.open !== true) modal.open(); } catch (e) {}
+      try { if (typeof modal.show === 'function') modal.show(); } catch (e) {}
     }
     hide($('members-error')); setText('members-error', '');
     show($('members-loading'));
     renderMembersList(project);
     dispatch('users:load-requested', {});
-    // hide loading after brief if users already cached; users:loaded will hide
-    setTimeout(function () { /* keep until users:loaded or timeout */ }, 0);
   }
-  function closeMembersModal() { var m = $('members-modal'); if (m) { hide(m); m.removeAttribute('open'); try { if ('open' in m) m.open = false; } catch (e) {} } }
+  function closeMembersModal() { var m = $('members-modal'); if (!m) return; try { hide(m); } catch (e) {} try { m.removeAttribute('open'); } catch (e) {} try { if ('open' in m) m.open = false; } catch (e) {} try { if (typeof m.close === 'function') m.close(); } catch (e) {} try { if (typeof m.hide === 'function') m.hide(); } catch (e) {} }
   function reloadProjects() { setProjectsState('loading'); dispatch('auth:me-requested', {}); dispatch('projects:load-requested', {}); }
   function on(name, handler) {
     document.addEventListener(name, function (ev) { handler(ev && ev.detail ? ev.detail : {}, ev); });
@@ -214,6 +221,7 @@
   }
   // Auth guard
   function init() {
+    try { if (typeof bindDom === 'function') bindDom(); } catch (e) {}
     var user = getCurrentUser();
     if (user) applyUser(user);
     if (!getToken() && !user) { window.location.href = '../auth/auth.html'; return; }
@@ -226,6 +234,7 @@
     if (user) applyUser(user);
     if (!getToken() && !user) { window.location.href = '../auth/auth.html'; }
   });
+  on('sh-logout', function () { setState('token', null); setState('currentUser', null); try { localStorage.removeItem('token'); localStorage.removeItem('tk_token'); } catch (e) {} window.location.href = '../auth/auth.html'; });
   try { if (window.tk && typeof window.tk.onState === 'function') window.tk.onState('currentUser', function (u) { if (u) applyUser(u); }); } catch (e) {}
   on('auth:me-loaded', function (detail) {
     var user = detail && detail.user;
@@ -248,7 +257,7 @@
   on('projects:error', handleProjectsError);
   on('auth:me-error', function (detail) {
     var status = detail && (detail.status || detail.statusCode || detail.code);
-    if (status === 401 || status === '401') { window.location.href = '../auth/auth.html'; return; }
+    if (status === 401 || status === '401') { setState('token', null); setState('currentUser', null); try { localStorage.removeItem('token'); localStorage.removeItem('tk_token'); } catch (e) {} window.location.href = '../auth/auth.html'; return; }
     handleProjectsError(detail);
   });
   on('users:load-error', function (detail) {
@@ -300,20 +309,22 @@
   on('projects:create-error', function (detail) {
     var msg = (detail && detail.message) || 'Failed to create project';
     setText('create-project-error', msg); show($('create-project-error'));
-  });
-  var retry = $('projects-retry');
-  if (retry) retry.addEventListener('click', function () { reloadProjects(); });
-  var form = $('create-project-form');
-  if (form) form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
+  var lastReloadAt = 0;
+  function reloadOnce() { var now = Date.now(); if (now - lastReloadAt < 800) return; lastReloadAt = now; reloadProjects(); }
+  var domBound = false;
+  var lastCreateAt = 0;
+  var lastAddAt = 0;
+  function doCreate(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var now = Date.now(); if (now - lastCreateAt < 800) return; lastCreateAt = now;
     var input = $('new-project-name');
     var name = input ? input.value.trim() : '';
     if (!name) { setText('create-project-error', 'Project name is required'); show($('create-project-error')); if (input) input.focus(); return; }
     hide($('create-project-error')); setText('create-project-error', '');
     dispatch('projects:create-requested', { name: name });
-  });
-  var addBtn = $('add-member-btn');
-  if (addBtn) addBtn.addEventListener('click', function () {
+  }
+  function doAddMember() {
+    var now = Date.now(); if (now - lastAddAt < 800) return; lastAddAt = now;
     var pidRaw = $('members-project-id') ? $('members-project-id').value : currentMembersProjectId;
     var pid = parseInt(pidRaw, 10);
     var sel = $('member-user-select');
@@ -326,8 +337,34 @@
     }
     hide($('members-error')); setText('members-error', '');
     dispatch('projects:add-member-requested', { projectId: pid, userId: userId, email: email });
-  });
-  var modal = $('members-modal');
-  if (modal) modal.addEventListener('click', function (ev) { if (ev.target === modal) closeMembersModal(); });
+  }
+  function bindDom() {
+    if (domBound) return; domBound = true;
+    var retry = $('projects-retry');
+    if (retry) {
+      retry.addEventListener('click', reloadOnce);
+      try { retry.addEventListener('sh-retry', reloadOnce); } catch (e) {}
+      try { retry.addEventListener('sh-click', reloadOnce); } catch (e) {}
+    }
+    var form = $('create-project-form');
+    if (form) form.addEventListener('submit', doCreate);
+    var createBtn = $('create-project-submit');
+    if (createBtn) {
+      try { createBtn.addEventListener('sh-click', doCreate); } catch (e) {}
+    }
+    var addBtn = $('add-member-btn');
+    if (addBtn) {
+      addBtn.addEventListener('click', doAddMember);
+      try { addBtn.addEventListener('sh-click', doAddMember); } catch (e) {}
+    }
+    var modal = $('members-modal');
+    if (modal) modal.addEventListener('click', function (ev) { if (ev.target === modal) closeMembersModal(); });
+    var closeBtn = $('members-close-btn') || $('close-members-btn') || $('members-modal-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeMembersModal);
+      try { closeBtn.addEventListener('sh-click', closeMembersModal); } catch (e) {}
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

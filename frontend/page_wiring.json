@@ -71,7 +71,7 @@
         "signal": "auth:logout-requested"
       },
       {
-        "rule": "base URL from tk.getState('apiBaseUrl') prepended; Content-Type application/json for POST; Authorization Bearer token for GET /api/me; parseBody; non-2xx throws Error with .status/.body; network status 0 Network error. Please try again."
+        "rule": "base URL from tk.getState('apiBaseUrl') prepended; Content-Type application/json for POST; Authorization Bearer token for GET /api/me; parseBody try res.json() catch {}; non-2xx throws Error with .status/.body; network status 0 Network error. Please try again."
       }
     ]
   },
@@ -229,19 +229,19 @@
     ],
     "rules": [
       {
-        "rule": "title required non-empty",
+        "rule": "title required non-empty trimmed",
         "signal": "tasksCreate"
       },
       {
-        "rule": "version required int, preserve 409 status on error",
+        "rule": "version required typeof number int, preserve 409 status on error",
         "signal": "tasksUpdate"
       },
       {
-        "rule": "body required non-empty",
+        "rule": "body required non-empty trimmed",
         "signal": "commentsCreate"
       },
       {
-        "rule": "Authorization Bearer from tk.getState('token'), apiBaseUrl from tk.getState('apiBaseUrl') trimmed trailing slash, Content-Type application/json for bodies, on 401 clear token via tk.setState('token',null), on non-2xx throw Error with .status/.body/.data preserving 409 for tasks_update",
+        "rule": "Authorization Bearer from tk.getState('token'), apiBaseUrl from tk.getState('apiBaseUrl') trimmed trailing slash, Content-Type application/json for bodies, on 401 clear token and currentUser via tk.setState, on non-2xx throw Error with .status/.body/.data preserving 409, pickTaskBody version only for update and empty assignee_id/due_date to null",
         "signal": "all"
       }
     ]
@@ -254,12 +254,7 @@
         "method": "GET",
         "route_id": "auth_me",
         "schema": {
-          "properties": {
-            "Authorization": {
-              "type": "string"
-            }
-          },
-          "type": "object"
+          "Authorization": "string"
         },
         "url": "/api/me"
       },
@@ -269,15 +264,9 @@
         "method": "POST",
         "route_id": "projects_add_member",
         "schema": {
-          "properties": {
-            "email": {
-              "type": "string"
-            },
-            "user_id": {
-              "type": "integer"
-            }
-          },
-          "type": "object"
+          "email": "string",
+          "id": "int",
+          "user_id": "int"
         },
         "url": "/api/projects/:id/members"
       },
@@ -287,15 +276,7 @@
         "method": "POST",
         "route_id": "projects_create",
         "schema": {
-          "properties": {
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name"
-          ],
-          "type": "object"
+          "name": "string"
         },
         "url": "/api/projects"
       },
@@ -304,10 +285,7 @@
         "headers": null,
         "method": "GET",
         "route_id": "projects_list",
-        "schema": {
-          "properties": {},
-          "type": "object"
-        },
+        "schema": {},
         "url": "/api/projects"
       },
       "projects_remove_member": {
@@ -316,15 +294,8 @@
         "method": "DELETE",
         "route_id": "projects_remove_member",
         "schema": {
-          "properties": {
-            "user_id": {
-              "type": "integer"
-            }
-          },
-          "required": [
-            "user_id"
-          ],
-          "type": "object"
+          "id": "int",
+          "user_id": "int"
         },
         "url": "/api/projects/:id/members"
       },
@@ -334,8 +305,7 @@
         "method": "GET",
         "route_id": "users_list",
         "schema": {
-          "properties": {},
-          "type": "object"
+          "Authorization": "string"
         },
         "url": "/api/users"
       }
@@ -372,7 +342,7 @@
         "signal": "projects:create-requested"
       },
       {
-        "rule": "projectId required; userId int if present else email fallback required",
+        "rule": "projectId required; userId int if present else email fallback required; body {user_id:int,email:string} prefer user_id",
         "signal": "projects:add-member-requested"
       },
       {
@@ -384,11 +354,11 @@
         "signal": "users:load-requested"
       },
       {
-        "rule": "401 clears token/currentUser and redirects ../auth/auth.html",
+        "rule": "401 clears token/currentUser, no redirect in bridge; emits auth:me-error {message}",
         "signal": "auth:me-requested"
       },
       {
-        "rule": "Authorization Bearer from tk.getState('token'); Content-Type application/json where body present; apiBaseUrl from tk.getState('apiBaseUrl')||''",
+        "rule": "Authorization Bearer from tk.getState('token'); Content-Type application/json where body present; apiBaseUrl from tk.getState('apiBaseUrl')||'' trimmed trailing slash",
         "signal": "*"
       },
       {
@@ -402,6 +372,18 @@
       {
         "rule": "error dispatches users:load-error with detail {message}",
         "signal": "users:load-requested"
+      },
+      {
+        "rule": "error dispatches projects:create-error {message}",
+        "signal": "projects:create-requested"
+      },
+      {
+        "rule": "error dispatches projects:member-error {message}",
+        "signal": "projects:add-member-requested"
+      },
+      {
+        "rule": "error dispatches projects:member-error {message}",
+        "signal": "projects:remove-member-requested"
       }
     ]
   }
