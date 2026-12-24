@@ -157,14 +157,14 @@ ROUTES = [
 ]
 
 OUTBOUND_BRIDGES = [
-    'db/users.create_user',
-    'db/users.get_by_email',
-    'db/users.get_by_id',
-    'db/users.exists_by_email',
-    'db/users.set_role',
-    'db/sessions.create_session',
-    'db/sessions.get_by_token_hash',
-    'db/sessions.delete_expired',
+    'users.create_user',
+    'users.get_by_email',
+    'users.get_by_id',
+    'users.exists_by_email',
+    'users.set_role',
+    'sessions.create_session',
+    'sessions.get_by_token_hash',
+    'sessions.delete_expired',
 ]
 
 RULES = [

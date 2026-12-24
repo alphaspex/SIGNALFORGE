@@ -136,13 +136,29 @@ def _is_member_result(result):
         return False
     return bool(result)
 
+def _call_db(call_db, table, action, payload):
+    primary = table[3:] if isinstance(table, str) and table.startswith("db/") else table
+    alternate = "db/" + primary if isinstance(primary, str) else primary
+    try:
+        return call_db(primary, action, payload)
+    except TypeError:
+        return call_db(alternate, action, payload)
+    except RuntimeError as e:
+        if "is not loaded" in str(e):
+            return call_db(alternate, action, payload)
+        raise
+    except Exception as e:
+        if "is not loaded" in str(e):
+            return call_db(alternate, action, payload)
+        raise
+
 def _auth(inputs, transport, call_db):
     token = _get_token(inputs, transport)
     if not token:
         return None, None, _err(401, "unauthorized")
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     try:
-        res = call_db("db/sessions", "get_by_token_hash", {"token_hash": token_hash})
+        res = _call_db(call_db, "sessions", "get_by_token_hash", {"token_hash": token_hash})
     except Exception:
         return None, None, _err(401, "unauthorized")
     session = _unwrap(res, "session", "item", "row")
@@ -156,7 +172,7 @@ def _auth(inputs, transport, call_db):
     if user_id is None:
         return None, None, _err(401, "unauthorized")
     try:
-        ures = call_db("db/users", "get_by_id", {"id": user_id})
+        ures = _call_db(call_db, "users", "get_by_id", {"id": user_id})
     except Exception:
         return None, None, _err(401, "unauthorized")
     user = _unwrap(ures, "user", "item", "row")
@@ -168,7 +184,7 @@ def _authorized(call_db, user, project_id):
     if user.get("role") == "admin":
         return True
     try:
-        res = call_db("db/memberships", "is_member", {"user_id": user.get("id"), "project_id": project_id})
+        res = _call_db(call_db, "memberships", "is_member", {"user_id": user.get("id"), "project_id": project_id})
     except Exception:
         return False
     return _is_member_result(res)
@@ -239,7 +255,7 @@ def _valid_due_date(v):
 
 def _get_project(call_db, project_id):
     try:
-        res = call_db("db/projects", "get_by_id", {"id": project_id})
+        res = _call_db(call_db, "projects", "get_by_id", {"id": project_id})
     except Exception:
         return None
     proj = _unwrap(res, "project", "item", "row")
@@ -249,7 +265,7 @@ def _get_project(call_db, project_id):
 
 def _get_task(call_db, task_id):
     try:
-        res = call_db("db/tasks", "get_by_id", {"id": task_id})
+        res = _call_db(call_db, "tasks", "get_by_id", {"id": task_id})
     except Exception:
         return None
     task = _unwrap(res, "task", "item", "row")
@@ -417,7 +433,7 @@ def handle(inputs, transport):
         if search:
             payload["search"] = search
         try:
-            res = call_db("db/tasks", "list_by_project", payload)
+            res = _call_db(call_db, "tasks", "list_by_project", payload)
         except Exception as e:
             return _err(500, str(e) or "internal error")
         items = []
@@ -471,7 +487,7 @@ def handle(inputs, transport):
             return _err(403, "forbidden")
         if assignee_id is not None:
             try:
-                mres = call_db("db/memberships", "is_member", {"user_id": assignee_id, "project_id": project_id})
+                mres = _call_db(call_db, "memberships", "is_member", {"user_id": assignee_id, "project_id": project_id})
             except Exception:
                 return _err(400, "assignee is not a project member")
             if not _is_member_result(mres):
@@ -480,7 +496,7 @@ def handle(inputs, transport):
         if description is not None:
             payload["description"] = description
         try:
-            res = call_db("db/tasks", "create_task", payload)
+            res = _call_db(call_db, "tasks", "create_task", payload)
         except Exception as e:
             return _err(500, str(e) or "internal error")
         task = _unwrap(res, "task", "item", "row")
@@ -549,7 +565,7 @@ def handle(inputs, transport):
                     return _err(400, "invalid assignee_id")
                 payload["assignee_id"] = aid
                 try:
-                    mres = call_db("db/memberships", "is_member", {"user_id": aid, "project_id": project_id})
+                    mres = _call_db(call_db, "memberships", "is_member", {"user_id": aid, "project_id": project_id})
                 except Exception:
                     return _err(400, "assignee is not a project member")
                 if not _is_member_result(mres):
@@ -557,7 +573,7 @@ def handle(inputs, transport):
         else:
             payload["assignee_id"] = existing.get("assignee_id")
         try:
-            res = call_db("db/tasks", "update_with_version", payload)
+            res = _call_db(call_db, "tasks", "update_with_version", payload)
         except Exception as e:
             return _err(500, str(e) or "internal error")
         updated = _unwrap(res, "task", "item", "row")
@@ -590,8 +606,8 @@ def handle(inputs, transport):
         if not _authorized(call_db, user, project_id):
             return _err(403, "forbidden")
         try:
-            call_db("db/comments", "delete_by_task", {"task_id": task_id})
-            call_db("db/tasks", "delete_task", {"id": task_id})
+            _call_db(call_db, "comments", "delete_by_task", {"task_id": task_id})
+            _call_db(call_db, "tasks", "delete_task", {"id": task_id})
         except Exception as e:
             return _err(500, str(e) or "internal error")
         return _ok(200, {"deleted": True, "id": task_id})

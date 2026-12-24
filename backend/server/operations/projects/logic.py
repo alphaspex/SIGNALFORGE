@@ -14,6 +14,17 @@ def _err(status, msg):
     return _resp(status, {'error': msg})
 
 
+def _call_db(transport, table, action, payload):
+    bare = table[3:] if isinstance(table, str) and table.startswith('db/') else table
+    try:
+        return transport['call_db'](bare, action, payload)
+    except TypeError:
+        return transport['call_db']('db/' + bare, action, payload)
+    except RuntimeError as e:
+        if 'is not loaded' in str(e):
+            return transport['call_db']('db/' + bare, action, payload)
+        raise
+
 def _get_nested(inputs, key):
     if not isinstance(inputs, dict):
         return None
@@ -248,7 +259,7 @@ def _auth(inputs, transport):
         return None, _err(401, 'unauthorized')
     token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
     try:
-        res = transport['call_db']('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+        res = _call_db(transport, 'sessions', 'get_by_token_hash', {'token_hash': token_hash})
     except Exception as e:
         return None, _err(401, 'unauthorized')
     session = _extract_session(res)
@@ -263,7 +274,7 @@ def _auth(inputs, transport):
     if uid is None:
         return None, _err(401, 'unauthorized')
     try:
-        ures = transport['call_db']('db/users', 'get_by_id', {'id': uid})
+        ures = _call_db(transport, 'users', 'get_by_id', {'id': uid})
     except Exception:
         return None, _err(401, 'unauthorized')
     user = _extract_user(ures)
@@ -313,11 +324,11 @@ def handle(inputs, transport):
         if err:
             return err
         if _is_admin(user):
-            res = transport['call_db']('db/projects', 'list_all', {})
+            res = _call_db(transport, 'projects', 'list_all', {})
             rows = _extract_list(res, 'projects', 'items', 'rows')
         else:
             uid = _current_id(user)
-            res = transport['call_db']('db/memberships', 'list_project_ids_for_user', {'user_id': uid})
+            res = _call_db(transport, 'memberships', 'list_project_ids_for_user', {'user_id': uid})
             ids_raw = _extract_list(res, 'project_ids', 'ids', 'items', 'rows')
             project_ids = []
             for x in ids_raw:
@@ -331,7 +342,7 @@ def handle(inputs, transport):
             if not project_ids:
                 rows = []
             else:
-                res2 = transport['call_db']('db/projects', 'get_many_by_ids', {'ids': project_ids})
+                res2 = _call_db(transport, 'projects', 'get_many_by_ids', {'ids': project_ids})
                 rows = _extract_list(res2, 'projects', 'items', 'rows')
         items = []
         for r in rows:
@@ -351,7 +362,7 @@ def handle(inputs, transport):
         if not isinstance(name_raw, str) or not name_raw.strip():
             return _err(400, 'name is required')
         name = name_raw.strip()
-        res = transport['call_db']('db/projects', 'create_project', {'name': name})
+        res = _call_db(transport, 'projects', 'create_project', {'name': name})
         project = _extract_project(res)
         new_id = None
         if project:
@@ -362,7 +373,7 @@ def handle(inputs, transport):
             return _err(500, 'failed to create project')
         uid = _current_id(user)
         try:
-            transport['call_db']('db/memberships', 'add_membership', {'user_id': uid, 'project_id': new_id})
+            _call_db(transport, 'memberships', 'add_membership', {'user_id': uid, 'project_id': new_id})
         except Exception:
             pass
         proj_out = _normalize_project(project) if project else {'id': new_id, 'name': name}
@@ -383,7 +394,7 @@ def handle(inputs, transport):
             return _err(403, 'forbidden')
         if pid is None or pid <= 0:
             return _err(400, 'invalid project id')
-        res = transport['call_db']('db/projects', 'get_by_id', {'id': pid})
+        res = _call_db(transport, 'projects', 'get_by_id', {'id': pid})
         project = _extract_project(res)
         if not project:
             return _err(404, 'project not found')
@@ -393,7 +404,7 @@ def handle(inputs, transport):
             target_id = _to_int(body.get('user_id'))
             if target_id is None or target_id <= 0:
                 return _err(400, 'invalid user_id')
-            ures = transport['call_db']('db/users', 'get_by_id', {'id': target_id})
+            ures = _call_db(transport, 'users', 'get_by_id', {'id': target_id})
             tuser = _extract_user(ures)
             if not tuser:
                 return _err(404, 'user not found')
@@ -402,7 +413,7 @@ def handle(inputs, transport):
             target_id = _to_int(inputs.get('user_id'))
             if target_id is None or target_id <= 0:
                 return _err(400, 'invalid user_id')
-            ures = transport['call_db']('db/users', 'get_by_id', {'id': target_id})
+            ures = _call_db(transport, 'users', 'get_by_id', {'id': target_id})
             tuser = _extract_user(ures)
             if not tuser:
                 return _err(404, 'user not found')
@@ -411,7 +422,7 @@ def handle(inputs, transport):
             email = body.get('email') or inputs.get('email')
             if not isinstance(email, str) or not email.strip():
                 return _err(400, 'invalid email')
-            ures = transport['call_db']('db/users', 'get_by_email', {'email': email.strip()})
+            ures = _call_db(transport, 'users', 'get_by_email', {'email': email.strip()})
             tuser = _extract_user(ures)
             if not tuser:
                 return _err(404, 'user not found')
@@ -420,7 +431,7 @@ def handle(inputs, transport):
                 return _err(404, 'user not found')
         else:
             return _err(400, 'user_id or email is required')
-        transport['call_db']('db/memberships', 'add_membership', {'project_id': pid, 'user_id': target_id})
+        _call_db(transport, 'memberships', 'add_membership', {'project_id': pid, 'user_id': target_id})
         return _resp(200, {'project_id': pid, 'user_id': target_id})
 
     if action == 'projects_remove_member':
@@ -433,7 +444,7 @@ def handle(inputs, transport):
             return _err(403, 'forbidden')
         if pid is None or pid <= 0:
             return _err(400, 'invalid project id')
-        res = transport['call_db']('db/projects', 'get_by_id', {'id': pid})
+        res = _call_db(transport, 'projects', 'get_by_id', {'id': pid})
         project = _extract_project(res)
         if not project:
             return _err(404, 'project not found')
@@ -455,13 +466,13 @@ def handle(inputs, transport):
         target_id = _to_int(raw_uid) if raw_uid is not None else None
         if target_id is None or target_id <= 0:
             return _err(400, 'invalid user_id')
-        ures = transport['call_db']('db/users', 'get_by_id', {'id': target_id})
+        ures = _call_db(transport, 'users', 'get_by_id', {'id': target_id})
         tuser = _extract_user(ures)
         if not tuser:
             return _err(404, 'user not found')
-        transport['call_db']('db/memberships', 'remove_membership', {'project_id': pid, 'user_id': target_id})
+        _call_db(transport, 'memberships', 'remove_membership', {'project_id': pid, 'user_id': target_id})
         try:
-            transport['call_db']('db/tasks', 'unassign_by_user_in_project', {'project_id': pid, 'user_id': target_id})
+            _call_db(transport, 'tasks', 'unassign_by_user_in_project', {'project_id': pid, 'user_id': target_id})
         except Exception:
             pass
         return _resp(200, {'project_id': pid, 'user_id': target_id})

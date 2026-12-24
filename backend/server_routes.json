@@ -1151,11 +1151,12 @@
       },
       "data": [],
       "db_calls": [
-        "db/sessions",
-        "db/users"
+        "sessions",
+        "users"
       ],
       "inputs": {
         "Authorization": "string?",
+        "access_token": "string?",
         "action": "string?",
         "authorization": "string?",
         "body": "dict?",
@@ -1325,13 +1326,13 @@
       },
       "data": [],
       "db_calls": [
-        "db/comments.create_comment",
-        "db/comments.get_by_id",
-        "db/comments.list_by_task",
-        "db/memberships.is_member",
-        "db/sessions.get_by_token_hash",
-        "db/tasks.get_by_id",
-        "db/users.get_by_id"
+        "comments.create_comment",
+        "comments.get_by_id",
+        "comments.list_by_task",
+        "memberships.is_member",
+        "sessions.get_by_token_hash",
+        "tasks.get_by_id",
+        "users.get_by_id"
       ],
       "inputs": {
         "Authorization": "string?",
@@ -1554,17 +1555,17 @@
       },
       "data": [],
       "db_calls": [
-        "db/memberships.add_membership",
-        "db/memberships.list_project_ids_for_user",
-        "db/memberships.remove_membership",
-        "db/projects.create_project",
-        "db/projects.get_by_id",
-        "db/projects.get_many_by_ids",
-        "db/projects.list_all",
-        "db/sessions.get_by_token_hash",
-        "db/tasks.unassign_by_user_in_project",
-        "db/users.get_by_email",
-        "db/users.get_by_id"
+        "memberships.add_membership",
+        "memberships.list_project_ids_for_user",
+        "memberships.remove_membership",
+        "projects.create_project",
+        "projects.get_by_id",
+        "projects.get_many_by_ids",
+        "projects.list_all",
+        "sessions.get_by_token_hash",
+        "tasks.unassign_by_user_in_project",
+        "users.get_by_email",
+        "users.get_by_id"
       ],
       "inputs": {
         "Authorization": "string?",
@@ -1862,12 +1863,16 @@
       },
       "data": [],
       "db_calls": [
-        "db/comments",
-        "db/memberships",
-        "db/projects",
-        "db/sessions",
-        "db/tasks",
-        "db/users"
+        "comments.delete_by_task",
+        "memberships.is_member",
+        "projects.get_by_id",
+        "sessions.get_by_token_hash",
+        "tasks.create_task",
+        "tasks.delete_task",
+        "tasks.get_by_id",
+        "tasks.list_by_project",
+        "tasks.update_with_version",
+        "users.get_by_id"
       ],
       "inputs": {
         "Authorization": "string?",
@@ -1969,9 +1974,9 @@
       },
       "data": [],
       "db_calls": [
-        "db/sessions.get_by_token_hash",
-        "db/users.get_by_id",
-        "db/users.list_users"
+        "sessions.get_by_token_hash",
+        "users.get_by_id",
+        "users.list_users"
       ],
       "inputs": {
         "Authorization": "string?",

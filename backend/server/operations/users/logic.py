@@ -91,6 +91,24 @@ def _err(status, message):
     return {'error': message, '_response': {'status': status, 'body': {'error': message}}}
 
 
+def _call_db(transport, table, action, payload):
+    # Canonical bare name first ('sessions'/'users'); framework dispatcher
+    # prefixes 'db/' again (live doubled 'db/db/' error), so bare is canonical.
+    # On TypeError or RuntimeError containing 'is not loaded', try audited
+    # alternate prefixed shape 'db/<table>'. Other errors propagate unchanged
+    # so callers preserve existing 401/500 mapping; do not swallow into success.
+    try:
+        return transport['call_db'](table, action, payload)
+    except TypeError:
+        alt = table if table.startswith('db/') else 'db/' + table
+        return transport['call_db'](alt, action, payload)
+    except RuntimeError as e:
+        if 'is not loaded' not in str(e):
+            raise
+        alt = table if table.startswith('db/') else 'db/' + table
+        return transport['call_db'](alt, action, payload)
+
+
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
         inputs = {}
@@ -105,7 +123,7 @@ def handle(inputs, transport):
             return _err(401, 'unauthorized')
         token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
         try:
-            sess_res = transport['call_db']('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+            sess_res = _call_db(transport, 'sessions', 'get_by_token_hash', {'token_hash': token_hash})
         except Exception:
             return _err(401, 'unauthorized')
         if not isinstance(sess_res, dict):
@@ -119,7 +137,7 @@ def handle(inputs, transport):
         if user_id is None:
             return _err(401, 'unauthorized')
         try:
-            user_res = transport['call_db']('db/users', 'get_by_id', {'id': user_id})
+            user_res = _call_db(transport, 'users', 'get_by_id', {'id': user_id})
         except Exception:
             return _err(401, 'unauthorized')
         if not isinstance(user_res, dict):
@@ -130,7 +148,7 @@ def handle(inputs, transport):
         if user.get('role') != 'admin':
             return _err(403, 'forbidden')
         try:
-            list_res = transport['call_db']('db/users', 'list_users', {})
+            list_res = _call_db(transport, 'users', 'list_users', {})
         except Exception:
             return _err(500, 'internal server error')
         if not isinstance(list_res, dict):

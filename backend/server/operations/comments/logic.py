@@ -35,11 +35,27 @@ def _ok(status, payload):
     return result
 
 
-def _call(transport, table, action, payload):
+def _call_db(transport, table, action, payload):
     fn = transport.get('call_db') if isinstance(transport, dict) else None
     if fn is None:
         raise RuntimeError('call_db unavailable')
-    return fn(table, action, payload)
+    canonical = str(table).strip().lstrip('/')
+    while canonical.startswith('db/'):
+        canonical = canonical[3:].lstrip('/')
+    try:
+        return fn(canonical, action, payload)
+    except (TypeError, RuntimeError) as e:
+        msg = str(e)
+        if isinstance(e, TypeError) or 'is not loaded' in msg:
+            try:
+                return fn('db/' + canonical, action, payload)
+            except Exception:
+                raise e
+        raise
+
+
+def _call(transport, table, action, payload):
+    return _call_db(transport, table, action, payload)
 
 
 def _unwrap(result, *keys):
@@ -199,7 +215,7 @@ def _authenticate(inputs, transport):
         return None, None, _err(401, 'unauthorized')
     token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
     try:
-        sess_result = _call(transport, 'db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+        sess_result = _call(transport, 'sessions', 'get_by_token_hash', {'token_hash': token_hash})
     except Exception:
         return None, None, _err(401, 'unauthorized')
     session = _unwrap(sess_result, 'session', 'item', 'row')
@@ -218,7 +234,7 @@ def _authenticate(inputs, transport):
     if user_id is None:
         return None, None, _err(401, 'unauthorized')
     try:
-        user_result = _call(transport, 'db/users', 'get_by_id', {'id': user_id})
+        user_result = _call(transport, 'users', 'get_by_id', {'id': user_id})
     except Exception:
         return None, None, _err(401, 'unauthorized')
     user = _unwrap(user_result, 'user', 'item', 'row')
@@ -239,7 +255,7 @@ def _authorize_task(inputs, transport, user, effective_task_id=None):
     if task_id is None:
         return None, None, _err(404, 'task not found')
     try:
-        task_result = _call(transport, 'db/tasks', 'get_by_id', {'id': task_id})
+        task_result = _call(transport, 'tasks', 'get_by_id', {'id': task_id})
     except Exception:
         return None, None, _err(404, 'task not found')
     task = _unwrap(task_result, 'task', 'item', 'row')
@@ -248,7 +264,7 @@ def _authorize_task(inputs, transport, user, effective_task_id=None):
     if user.get('role') != 'admin':
         project_id = task.get('project_id')
         try:
-            member_result = _call(transport, 'db/memberships', 'is_member', {'user_id': user.get('id'), 'project_id': project_id})
+            member_result = _call(transport, 'memberships', 'is_member', {'user_id': user.get('id'), 'project_id': project_id})
         except Exception:
             return None, None, _err(403, 'forbidden')
         is_member = False
@@ -289,7 +305,7 @@ def _comments_list(inputs, transport):
         limit = 100
     offset = (page - 1) * limit
     try:
-        result = _call(transport, 'db/comments', 'list_by_task', {'task_id': task_id, 'limit': limit, 'offset': offset})
+        result = _call(transport, 'comments', 'list_by_task', {'task_id': task_id, 'limit': limit, 'offset': offset})
     except Exception as e:
         return _err(500, str(e) or 'internal error')
     items_raw = []
@@ -337,7 +353,7 @@ def _comments_create(inputs, transport):
         return _err(400, 'body is required')
     stripped = body_raw.strip()
     try:
-        result = _call(transport, 'db/comments', 'create_comment', {'task_id': task_id, 'user_id': user.get('id'), 'body': stripped})
+        result = _call(transport, 'comments', 'create_comment', {'task_id': task_id, 'user_id': user.get('id'), 'body': stripped})
     except Exception as e:
         return _err(500, str(e) or 'internal error')
     item = None
@@ -357,7 +373,7 @@ def _comments_create(inputs, transport):
             fetch_id = item.get('id')
         if fetch_id is not None:
             try:
-                fetched = _call(transport, 'db/comments', 'get_by_id', {'id': fetch_id})
+                fetched = _call(transport, 'comments', 'get_by_id', {'id': fetch_id})
                 fetched_item = _unwrap(fetched, 'item', 'comment', 'row')
                 if isinstance(fetched_item, dict):
                     item = fetched_item

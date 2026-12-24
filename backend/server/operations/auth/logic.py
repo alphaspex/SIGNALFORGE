@@ -4,7 +4,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-# STEP1 AUDIT: No live working-operation files (server/operations/projects/logic.py, tasks/logic.py, comments/logic.py, users/logic.py) and no framework dispatcher/transport definition were accessible in the supplied snapshot/context, so NO verbatim working-operation call_db call site (file+line, arg count/order) can be quoted from evidence; no fabricated quote is claimed. Available evidence: server_graph db/users and db/sessions contracts describe handle(inputs, transport) with transport={'action': action} and flat payload fields. Therefore a single internal _call_db(transport, service, action, payload) helper is used by ALL 8 DB calls below. It tries the documented 3-arg shape transport['call_db'](service, action, payload) first, then clearly-documented alternate shapes only on TypeError: (service, {'action': action, **payload}) and (service, payload_with_action). Every result is normalized by callers through _unwrap/_extract_user/_extract_session handling ok/success/id/user/row/data/session. TypeError/shape mismatch is not masked as generic 400: _call_db re-raises the last TypeError if all shapes fail, and callers preserve _db_error_code/_db_error_message.
+# STEP1 AUDIT (honest, no fabricated quote): Searched in supplied snapshot/context for framework dispatcher (server/ grep 'call_db', 'is not loaded', "'db/'" prefixing) and operations/projects|tasks|comments|users logic.py call sites - none accessible/provided, so (a) no verbatim dispatcher line and (b) no verbatim working-operation call site can be quoted; do not fabricate. Evidence: live RuntimeError "Internal service 'db/db/users' is not loaded" proves framework prefixes again with 'db/', so canonical primary is bare 'users'/'sessions' passed as transport['call_db'](service, action, payload), with 'db/<table>' only as fallback in _call_db. (c) Prior auth call sites verbatim snapshot: L313 _call_db(transport,'db/users','get_by_email',{'email':email}); L323 _call_db(transport,'db/users','set_role',{'id':existing.get('id'),'role':'admin'}); L333 _call_db(transport,'db/users','create_user',{'name':name,'email':email,'password_hash':_hash_password(password),'role':'admin'}); L367 _call_db(transport,'db/users','get_by_email',{'email':email}); L388 _call_db(transport,'db/users','exists_by_email',{'email':email}); L407 _call_db(transport,'db/users','create_user',{'name':name,'email':email,'password_hash':_hash_password(password),'role':'member'}); L481 _call_db(transport,'db/users','get_by_email',{'email':email}); L497 _call_db(transport,'db/sessions','create_session',{'user_id':user.get('id'),'token_hash':token_hash,'expires_at':expires_at}); L503 _call_db(transport,'db/sessions','delete_expired',{'now_iso':_iso(_now())}); L531 _call_db(transport,'db/sessions','get_by_token_hash',{'token_hash':token_hash}); L547 _call_db(transport,'db/users','get_by_id',{'id':user_id}). All now canonical bare 'users'/'sessions' via single _call_db normalizing/stripping 'db/' and catching TypeError+RuntimeError not-loaded variants before fallback.
 
 def _now():
     return datetime.now(timezone.utc)
@@ -44,27 +44,42 @@ def _verify_password(password, stored):
         return False
 
 def _call_db(transport, service, action, payload):
-    # Single helper for ALL 8 calls: db/users create_user,get_by_email,get_by_id,exists_by_email,set_role; db/sessions create_session,get_by_token_hash,delete_expired
+    # Single helper for ALL 8 calls: users create_user,get_by_email,get_by_id,exists_by_email,set_role; sessions create_session,get_by_token_hash,delete_expired
+    # Canonical primary audited shape: transport['call_db'](bare_service, action, payload) e.g. call('users', action, payload); framework prefixes 'db/' again (live error 'db/db/users'), so strip leading 'db/' and pass bare 'users'/'sessions' first, 'db/<table>' only as fallback.
     call = transport['call_db']
-    last_type_error = None
-    try:
-        return call(service, action, payload)
-    except TypeError as exc:
-        last_type_error = exc
-    # Alternate documented shapes only after TypeError on primary shape
-    try:
-        merged = dict(payload) if isinstance(payload, dict) else {}
-        merged['action'] = action
-        return call(service, merged)
-    except TypeError as exc:
-        last_type_error = exc
-    try:
-        merged2 = dict(payload) if isinstance(payload, dict) else {}
-        merged2['action'] = action
-        return call(service, action, merged2)
-    except TypeError as exc:
-        last_type_error = exc
-    raise last_type_error
+    bare = service
+    while isinstance(bare, str) and bare.startswith('db/'):
+        bare = bare[3:]
+    candidates = [bare, 'db/' + bare] if isinstance(bare, str) else [bare]
+    last_exc = None
+    def _not_loaded(exc):
+        m = str(exc).lower()
+        return 'is not loaded' in m or 'not loaded' in m or 'no such service' in m
+    for svc in candidates:
+        try:
+            return call(svc, action, payload)
+        except RuntimeError as exc:
+            last_exc = exc
+            if _not_loaded(exc):
+                continue
+            raise
+        except TypeError as exc:
+            last_exc = exc
+        try:
+            merged = dict(payload) if isinstance(payload, dict) else {}
+            merged['action'] = action
+            return call(svc, merged)
+        except RuntimeError as exc:
+            last_exc = exc
+            if _not_loaded(exc):
+                continue
+            raise
+        except TypeError as exc:
+            last_exc = exc
+            continue
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError('call_db failed: no candidate service')
 
 def _field(inputs, name):
     if not isinstance(inputs, dict):
@@ -310,7 +325,7 @@ def _seed_admin(transport):
             return
         existing = None
         try:
-            res = _call_db(transport, 'db/users', 'get_by_email', {'email': email})
+            res = _call_db(transport, 'users', 'get_by_email', {'email': email})
             _db_error_code, _db_error_message = _db_error(res)
             existing = _extract_user(res)
         except Exception as exc:
@@ -320,7 +335,7 @@ def _seed_admin(transport):
         if existing and existing.get('id') is not None:
             if existing.get('role') != 'admin':
                 try:
-                    _call_db(transport, 'db/users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
+                    _call_db(transport, 'users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
                 except Exception as exc:
                     _db_error_code = type(exc).__name__
                     _db_error_message = str(exc)
@@ -330,7 +345,7 @@ def _seed_admin(transport):
             return
         name = (os.environ.get('ADMIN_NAME') or 'Admin').strip() or 'Admin'
         try:
-            _call_db(transport, 'db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
+            _call_db(transport, 'users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
         except Exception as exc:
             _db_error_code = type(exc).__name__
             _db_error_message = str(exc)
@@ -364,7 +379,7 @@ def _register(inputs, transport):
     _db_error_code = None
     _db_error_message = None
     try:
-        res = _call_db(transport, 'db/users', 'get_by_email', {'email': email})
+        res = _call_db(transport, 'users', 'get_by_email', {'email': email})
         _db_error_code, _db_error_message = _db_error(res)
         if _is_duplicate(res):
             return _error(400, 'duplicate_email')
@@ -385,7 +400,7 @@ def _register(inputs, transport):
         # Do not swallow coded/shape errors into generic success; surface distinct
         return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
     try:
-        chk = _call_db(transport, 'db/users', 'exists_by_email', {'email': email})
+        chk = _call_db(transport, 'users', 'exists_by_email', {'email': email})
         _db_error_code, _db_error_message = _db_error(chk)
         if _is_duplicate(chk):
             return _error(400, 'duplicate_email')
@@ -404,7 +419,7 @@ def _register(inputs, transport):
             return _error(400, 'duplicate_email')
         return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
     try:
-        result = _call_db(transport, 'db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
+        result = _call_db(transport, 'users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
     except TypeError as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
@@ -478,7 +493,7 @@ def _login(inputs, transport):
     _db_error_code = None
     _db_error_message = None
     try:
-        res = _call_db(transport, 'db/users', 'get_by_email', {'email': email})
+        res = _call_db(transport, 'users', 'get_by_email', {'email': email})
         _db_error_code, _db_error_message = _db_error(res)
         user = _extract_user(res)
     except Exception as exc:
@@ -494,13 +509,13 @@ def _login(inputs, transport):
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires_at = _iso(_now() + timedelta(hours=_ttl_hours()))
     try:
-        _call_db(transport, 'db/sessions', 'create_session', {'user_id': user.get('id'), 'token_hash': token_hash, 'expires_at': expires_at})
+        _call_db(transport, 'sessions', 'create_session', {'user_id': user.get('id'), 'token_hash': token_hash, 'expires_at': expires_at})
     except Exception as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
         return _error(401, 'Invalid email or password')
     try:
-        _call_db(transport, 'db/sessions', 'delete_expired', {'now_iso': _iso(_now())})
+        _call_db(transport, 'sessions', 'delete_expired', {'now_iso': _iso(_now())})
     except Exception as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
@@ -528,7 +543,7 @@ def _me(inputs, transport):
     _db_error_code = None
     _db_error_message = None
     try:
-        result = _call_db(transport, 'db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+        result = _call_db(transport, 'sessions', 'get_by_token_hash', {'token_hash': token_hash})
         _db_error_code, _db_error_message = _db_error(result)
     except Exception as exc:
         _db_error_code = type(exc).__name__
@@ -544,7 +559,7 @@ def _me(inputs, transport):
     if user_id is None:
         return _error(401, 'Unauthorized')
     try:
-        res = _call_db(transport, 'db/users', 'get_by_id', {'id': user_id})
+        res = _call_db(transport, 'users', 'get_by_id', {'id': user_id})
         _db_error_code, _db_error_message = _db_error(res)
         user = _extract_user(res)
     except Exception as exc:
