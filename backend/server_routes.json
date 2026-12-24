@@ -844,12 +844,13 @@
           "inputs": {},
           "outputs": {
             "count": "int",
+            "data": "int?",
             "ok": "boolean",
             "result": "int"
           }
         },
         "create_user": {
-          "description": "Insert user with pre-hashed password_hash; returns sanitized {id,name,email,role} as user/row/data plus top-level id; duplicate email returns error/code duplicate_email distinct from other errors",
+          "description": "Insert user with pre-hashed password_hash; success {ok:true,success:true,id:int,user:{id,name,email,role},row:same,data:same} no password_hash; failures {ok:false,success:false,error/code distinct,id:None,user:None,row:None,data:None} for duplicate_email,invalid_role,invalid_name,invalid_email,invalid_password_hash; role omitted/None/'' defaults member",
           "inputs": {
             "email": "string",
             "name": "string",
@@ -863,6 +864,7 @@
             "id": "int?",
             "ok": "boolean",
             "row": "dict?",
+            "success": "boolean",
             "user": "dict?"
           }
         },
@@ -878,22 +880,33 @@
           }
         },
         "get_by_email": {
-          "description": "Return row by email case-insensitive via COLLATE NOCASE or None",
+          "description": "Return full internal row incl password_hash by email COLLATE NOCASE for auth only; found:true on hit {ok:true,success:true,found:true,user,row,data}; not-found {ok:true,success:true,found:false,user:None,row:None,data:None} no error/code; invalid_email {ok:false,success:false,error/code invalid_email,user/row/data None}",
           "inputs": {
             "email": "string"
           },
           "outputs": {
+            "code": "string?",
+            "data": "dict?",
+            "error": "string?",
+            "found": "boolean",
             "ok": "boolean",
+            "row": "dict?",
+            "success": "boolean",
             "user": "dict?"
           }
         },
         "get_by_id": {
-          "description": "Return row by id or None",
+          "description": "Return full internal row incl password_hash by id; success and failure include ok,success,user,row,data; failures error/code distinct user/row/data None",
           "inputs": {
             "id": "int"
           },
           "outputs": {
+            "code": "string?",
+            "data": "dict?",
+            "error": "string?",
             "ok": "boolean",
+            "row": "dict?",
+            "success": "boolean",
             "user": "dict?"
           }
         },
@@ -901,7 +914,9 @@
           "description": "Idempotent CREATE TABLE IF NOT EXISTS users and CREATE INDEX IF NOT EXISTS idx_users_role; called on startup/every handle",
           "inputs": {},
           "outputs": {
+            "data": "dict?",
             "ok": "boolean",
+            "success": "boolean",
             "table": "string"
           }
         },
@@ -909,20 +924,25 @@
           "description": "Return all rows ordered by id ASC",
           "inputs": {},
           "outputs": {
+            "data": "any?",
             "ok": "boolean",
+            "rows": "list?",
             "users": "list"
           }
         },
         "set_role": {
-          "description": "Update role validated by DB CHECK; return updated row or None",
+          "description": "Update role; sanitized {id,name,email,role} only no password_hash; success/failure include ok,success,user,row,data; failures error/code distinct user/row/data None",
           "inputs": {
             "id": "int",
             "role": "string"
           },
           "outputs": {
             "code": "string?",
+            "data": "dict?",
             "error": "string?",
             "ok": "boolean",
+            "row": "dict?",
+            "success": "boolean",
             "user": "dict?"
           }
         }
@@ -944,11 +964,13 @@
         "data": "any?",
         "error": "string?",
         "exists": "boolean?",
+        "found": "boolean?",
         "id": "int?",
         "ok": "boolean",
         "result": "any?",
         "row": "dict?",
         "rows": "list?",
+        "success": "boolean?",
         "user": "dict?",
         "users": "list?"
       }

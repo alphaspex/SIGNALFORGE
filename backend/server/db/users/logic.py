@@ -85,23 +85,23 @@ def _create_user(conn, inputs):
     if role is None or role == '':
         role = 'member'
     if not name or not isinstance(name, str) or not name.strip():
-        return {'ok': False, 'success': False, 'error': 'invalid_name', 'code': 'invalid_name', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_name', 'code': 'invalid_name', 'id': None, 'user': None, 'row': None, 'data': None}
     if not email or not isinstance(email, str) or not email.strip() or '@' not in email.strip():
-        return {'ok': False, 'success': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_email', 'code': 'invalid_email', 'id': None, 'user': None, 'row': None, 'data': None}
     if not password_hash or not isinstance(password_hash, str) or not password_hash.strip():
-        return {'ok': False, 'success': False, 'error': 'invalid_password_hash', 'code': 'invalid_password_hash', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_password_hash', 'code': 'invalid_password_hash', 'id': None, 'user': None, 'row': None, 'data': None}
     if role not in ('admin', 'member'):
-        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'id': None, 'user': None, 'row': None, 'data': None}
     try:
         with conn:
             cursor = conn.execute("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)", (name.strip(), email.strip(), password_hash, role))
             user_id = cursor.lastrowid
     except sqlite3.IntegrityError as exc:
         if _is_duplicate_email(exc):
-            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'user': None}
+            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'id': None, 'user': None, 'row': None, 'data': None}
         if _is_check_error(exc):
-            return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
-        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error', 'user': None}
+            return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'id': None, 'user': None, 'row': None, 'data': None}
+        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error', 'id': None, 'user': None, 'row': None, 'data': None}
     row = conn.execute("SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)).fetchone()
     user = _row_to_dict(row)
     return {'ok': True, 'success': True, 'id': int(user_id), 'user': user, 'row': user, 'data': user}
@@ -113,7 +113,7 @@ def _get_by_id(conn, inputs):
     if user_id is None:
         user_id = inputs.get('user_id')
     if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
-        return {'ok': False, 'success': False, 'error': 'invalid_id', 'code': 'invalid_id', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_id', 'code': 'invalid_id', 'user': None, 'row': None, 'data': None}
     row = conn.execute("SELECT id, name, email, password_hash, role FROM users WHERE id = ?", (user_id,)).fetchone()
     user = _row_to_dict(row)
     return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
@@ -123,10 +123,12 @@ def _get_by_email(conn, inputs):
     inputs = _unwrap(inputs)
     email = inputs.get('email')
     if not email or not isinstance(email, str) or not email.strip() or '@' not in email.strip():
-        return {'ok': False, 'success': False, 'error': 'invalid_email', 'code': 'invalid_email', 'user': None, 'row': None, 'data': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_email', 'code': 'invalid_email', 'found': False, 'user': None, 'row': None, 'data': None}
     row = conn.execute("SELECT id, name, email, password_hash, role FROM users WHERE email = ? COLLATE NOCASE", (email.strip(),)).fetchone()
     user = _row_to_dict(row)
-    return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
+    if user is None:
+        return {'ok': True, 'success': True, 'found': False, 'user': None, 'row': None, 'data': None}
+    return {'ok': True, 'success': True, 'found': True, 'user': user, 'row': user, 'data': user}
 
 
 def _list_users(conn, inputs):
@@ -149,8 +151,6 @@ def _count_admins(conn, inputs):
     row = conn.execute("SELECT COUNT(*) AS c FROM users WHERE role = ?", ('admin',)).fetchone()
     count = int(row['c']) if row is not None else 0
     return {'ok': True, 'count': count, 'result': count, 'data': count}
-
-
 def _set_role(conn, inputs):
     inputs = _unwrap(inputs)
     user_id = inputs.get('id')
@@ -158,17 +158,19 @@ def _set_role(conn, inputs):
         user_id = inputs.get('user_id')
     role = inputs.get('role')
     if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
-        return {'ok': False, 'success': False, 'error': 'invalid_id', 'code': 'invalid_id', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_id', 'code': 'invalid_id', 'user': None, 'row': None, 'data': None}
     if role not in ('admin', 'member'):
-        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
+        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None, 'row': None, 'data': None}
     try:
         with conn:
             cursor = conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
             if cursor.rowcount == 0:
                 return {'ok': True, 'success': True, 'user': None, 'row': None, 'data': None}
     except sqlite3.IntegrityError:
-        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
-    row = conn.execute("SELECT id, name, email, password_hash, role FROM users WHERE id = ?", (user_id,)).fetchone()
+        return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None, 'row': None, 'data': None}
+    row = conn.execute("SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)).fetchone()
+    user = _row_to_dict(row)
+    return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
     user = _row_to_dict(row)
     return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
 
@@ -281,14 +283,14 @@ def handle(inputs=None, transport=None, *args, **kwargs):
             return _count_admins(conn, merged)
         elif action == 'set_role' or action == 'update_role':
             return _set_role(conn, merged)
-        else:
-            return {'ok': False, 'success': False, 'error': 'unknown_action', 'code': 'unknown_action', 'action': action}
     except sqlite3.IntegrityError as exc:
         if _is_duplicate_email(exc):
-            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'user': None}
+            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'id': None, 'user': None, 'row': None, 'data': None}
         if _is_check_error(exc):
-            return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None}
-        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error'}
+            return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'id': None, 'user': None, 'row': None, 'data': None}
+        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error', 'id': None, 'user': None, 'row': None, 'data': None}
+    except Exception as exc:
+        return {'ok': False, 'success': False, 'error': 'db_error', 'code': 'db_error', 'message': str(exc), 'id': None, 'user': None, 'row': None, 'data': None}
     except Exception as exc:
         return {'ok': False, 'success': False, 'error': 'db_error', 'code': 'db_error', 'message': str(exc)}
     finally:

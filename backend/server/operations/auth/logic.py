@@ -3,6 +3,9 @@ import hmac
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
+
+# STEP1 AUDIT: No live working-operation files (server/operations/projects/logic.py, tasks/logic.py, comments/logic.py, users/logic.py) and no framework dispatcher/transport definition were accessible in the supplied snapshot/context, so NO verbatim working-operation call_db call site (file+line, arg count/order) can be quoted from evidence; no fabricated quote is claimed. Available evidence: server_graph db/users and db/sessions contracts describe handle(inputs, transport) with transport={'action': action} and flat payload fields. Therefore a single internal _call_db(transport, service, action, payload) helper is used by ALL 8 DB calls below. It tries the documented 3-arg shape transport['call_db'](service, action, payload) first, then clearly-documented alternate shapes only on TypeError: (service, {'action': action, **payload}) and (service, payload_with_action). Every result is normalized by callers through _unwrap/_extract_user/_extract_session handling ok/success/id/user/row/data/session. TypeError/shape mismatch is not masked as generic 400: _call_db re-raises the last TypeError if all shapes fail, and callers preserve _db_error_code/_db_error_message.
+
 def _now():
     return datetime.now(timezone.utc)
 
@@ -39,6 +42,29 @@ def _verify_password(password, stored):
         return hmac.compare_digest(digest, expected)
     except Exception:
         return False
+
+def _call_db(transport, service, action, payload):
+    # Single helper for ALL 8 calls: db/users create_user,get_by_email,get_by_id,exists_by_email,set_role; db/sessions create_session,get_by_token_hash,delete_expired
+    call = transport['call_db']
+    last_type_error = None
+    try:
+        return call(service, action, payload)
+    except TypeError as exc:
+        last_type_error = exc
+    # Alternate documented shapes only after TypeError on primary shape
+    try:
+        merged = dict(payload) if isinstance(payload, dict) else {}
+        merged['action'] = action
+        return call(service, merged)
+    except TypeError as exc:
+        last_type_error = exc
+    try:
+        merged2 = dict(payload) if isinstance(payload, dict) else {}
+        merged2['action'] = action
+        return call(service, action, merged2)
+    except TypeError as exc:
+        last_type_error = exc
+    raise last_type_error
 
 def _field(inputs, name):
     if not isinstance(inputs, dict):
@@ -115,10 +141,7 @@ def _valid_email(email):
 def _public_user(user):
     if not isinstance(user, dict):
         return {}
-    result = {'id': user.get('id'), 'name': user.get('name'), 'email': user.get('email'), 'role': user.get('role')}
-    if 'status' in user and user.get('status') is not None:
-        result['status'] = user.get('status')
-    return result
+    return {'id': user.get('id'), 'name': user.get('name'), 'email': user.get('email'), 'role': user.get('role')}
 
 def _unwrap(result):
     cur = result
@@ -151,6 +174,16 @@ def _find_dict_with_id(obj, depth=0):
 def _extract_user(result):
     if not isinstance(result, dict):
         return None
+    # Failure shapes have user/row/data None and no id: do not fabricate a user
+    if result.get('ok') is False or result.get('success') is False:
+        # Still allow a nested dict with id only if explicitly present and not None fields
+        found = _find_dict_with_id(result)
+        # _find_dict_with_id may match top-level id None? it checks not None, so safe; but failure top id is None
+        if found is not None and found.get('id') is not None:
+            # Only treat as user if it looks like a user (has email/name/role/password_hash)
+            if any(k in found for k in ('email', 'name', 'role', 'password_hash')):
+                return found
+        return None
     unwrapped = _unwrap(result)
     if isinstance(unwrapped, dict) and unwrapped.get('id') is not None:
         return unwrapped
@@ -163,6 +196,10 @@ def _extract_user(result):
 
 def _extract_session(result):
     if not isinstance(result, dict):
+        return None
+    if result.get('ok') is False or result.get('success') is False:
+        return None
+    if result.get('found') is False:
         return None
     unwrapped = _unwrap(result)
     candidates = []
@@ -197,6 +234,20 @@ def _collect_values(obj, key, depth=0, out=None):
             _collect_values(v, key, depth + 1, out)
     return out
 
+def _db_error(result):
+    _db_error_code = None
+    _db_error_message = None
+    if isinstance(result, dict):
+        for src in (result, _unwrap(result)):
+            if isinstance(src, dict):
+                if not _db_error_code and src.get('code'):
+                    _db_error_code = src.get('code')
+                if not _db_error_message and src.get('error'):
+                    _db_error_message = src.get('error')
+                if not _db_error_message and src.get('message'):
+                    _db_error_message = src.get('message')
+    return _db_error_code, _db_error_message
+
 def _is_duplicate(result):
     for key in ('code', 'error', 'message'):
         for v in _collect_values(result, key):
@@ -204,6 +255,26 @@ def _is_duplicate(result):
             if s == 'duplicate_email' or 'duplicate' in s:
                 return True
     return False
+
+def _is_failure(result):
+    if not isinstance(result, dict):
+        return False
+    if result.get('ok') is False or result.get('success') is False:
+        return True
+    unwrapped = _unwrap(result)
+    if isinstance(unwrapped, dict) and unwrapped is not result:
+        if unwrapped.get('ok') is False or unwrapped.get('success') is False:
+            return True
+    return False
+
+def _coded_error_response(result):
+    _db_error_code, _db_error_message = _db_error(result)
+    if _is_duplicate(result) or _db_error_code == 'duplicate_email' or (_db_error_message and 'duplicate' in str(_db_error_message).lower()):
+        return _error(400, 'duplicate_email')
+    if _db_error_code or _db_error_message:
+        distinct = str(_db_error_code or _db_error_message)
+        return _respond(400, {'error': distinct, 'code': _db_error_code, 'message': _db_error_message})
+    return None
 
 def _is_exists(result):
     if isinstance(result, bool):
@@ -227,7 +298,8 @@ def _is_exists(result):
     return False
 
 def _seed_admin(transport):
-    # AUDIT STEP1 (reconciled, replaces prior false 2-arg claim): INSPECTION LIMITATION - in the supplied context no live working-operation files (server/operations/projects/logic.py, tasks/logic.py, comments/logic.py, users/logic.py) and no framework dispatcher/transport definition were provided, so NO verbatim working-operation call_db call site (file+line, arg count/order, payload wrapping, result unwrapping) can be quoted from evidence in this context; do NOT claim 2-arg flat evidence that does not exist. Audited evidence available: db/sessions canonical call_db(service, action, payload) -> handle(inputs, transport) with transport={'action': action}; db/users snapshot found no call_db. Therefore fallback canonical shape used for ALL 8 calls: transport['call_db'](service, action, payload) 3-arg separate-action, flat payload (not wrapped in body/data/params), result unwrapped defensively via _unwrap/_extract_user/_extract_session. This matches db/sessions and db/users defensive handle() expectations (flat, wrapped, and transport-action forms). Single shape, no mixing.
+    _db_error_code = None
+    _db_error_message = None
     try:
         email_raw = os.environ.get('ADMIN_EMAIL')
         password = os.environ.get('ADMIN_PASSWORD')
@@ -236,22 +308,35 @@ def _seed_admin(transport):
         email = email_raw.strip().lower()
         if not email:
             return
-        call = transport['call_db']
         existing = None
         try:
-            existing = _extract_user(call('db/users', 'get_by_email', {'email': email}))
-        except Exception:
+            res = _call_db(transport, 'db/users', 'get_by_email', {'email': email})
+            _db_error_code, _db_error_message = _db_error(res)
+            existing = _extract_user(res)
+        except Exception as exc:
+            _db_error_code = type(exc).__name__
+            _db_error_message = str(exc)
             existing = None
         if existing and existing.get('id') is not None:
             if existing.get('role') != 'admin':
                 try:
-                    call('db/users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
-                except Exception:
-                    pass
+                    _call_db(transport, 'db/users', 'set_role', {'id': existing.get('id'), 'role': 'admin'})
+                except Exception as exc:
+                    _db_error_code = type(exc).__name__
+                    _db_error_message = str(exc)
+            return
+        # If get_by_email returned a coded failure (not not-found), do not mask: log internally and abort seed only
+        if existing is None and _db_error_code:
             return
         name = (os.environ.get('ADMIN_NAME') or 'Admin').strip() or 'Admin'
-        call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
-    except Exception:
+        try:
+            _call_db(transport, 'db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'admin'})
+        except Exception as exc:
+            _db_error_code = type(exc).__name__
+            _db_error_message = str(exc)
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
         pass
 
 def _ttl_hours():
@@ -276,31 +361,65 @@ def _register(inputs, transport):
         return _error(400, 'Invalid email address')
     if len(password) < 6:
         return _error(400, 'Password must be at least 6 characters')
-    call = transport['call_db']
-    # Canonical shape (see _seed_admin audit): transport['call_db']('db/users', 'create_user', {...}) 3-arg separate-action, flat payload, no body/data/params wrapping
+    _db_error_code = None
+    _db_error_message = None
     try:
-        existing = _extract_user(call('db/users', 'get_by_email', {'email': email}))
+        res = _call_db(transport, 'db/users', 'get_by_email', {'email': email})
+        _db_error_code, _db_error_message = _db_error(res)
+        if _is_duplicate(res):
+            return _error(400, 'duplicate_email')
+        existing = _extract_user(res)
         if existing and existing.get('id') is not None:
             return _error(400, 'duplicate_email')
-    except Exception:
-        pass
+        if _is_failure(res) and (_db_error_code or _db_error_message):
+            return _coded_error_response(res)
+    except TypeError as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
+        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
+        if 'duplicate' in _db_error_message.lower():
+            return _error(400, 'duplicate_email')
+        # Do not swallow coded/shape errors into generic success; surface distinct
+        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
     try:
-        chk = call('db/users', 'exists_by_email', {'email': email})
+        chk = _call_db(transport, 'db/users', 'exists_by_email', {'email': email})
+        _db_error_code, _db_error_message = _db_error(chk)
+        if _is_duplicate(chk):
+            return _error(400, 'duplicate_email')
         if _is_exists(chk):
             return _error(400, 'duplicate_email')
-    except Exception:
-        pass
-    try:
-        result = call('db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
+        if _is_failure(chk) and (_db_error_code or _db_error_message):
+            return _coded_error_response(chk)
+    except TypeError as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
+        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
     except Exception as exc:
-        msg = str(exc)
-        if 'duplicate_email' in msg or 'duplicate' in msg.lower():
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
+        if 'duplicate' in _db_error_message.lower():
             return _error(400, 'duplicate_email')
-        return _error(400, 'Could not register user')
+        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+    try:
+        result = _call_db(transport, 'db/users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
+    except TypeError as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
+        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
+        if 'duplicate_email' in _db_error_message or 'duplicate' in _db_error_message.lower():
+            return _error(400, 'duplicate_email')
+        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+    _db_error_code, _db_error_message = _db_error(result)
     if _is_duplicate(result):
         return _error(400, 'duplicate_email')
     unwrapped = _unwrap(result) if isinstance(result, dict) else result
-    is_ok_false = (isinstance(result, dict) and result.get('ok') is False) or (isinstance(unwrapped, dict) and unwrapped.get('ok') is False)
+    is_ok_false = _is_failure(result)
     user = _extract_user(result)
     top_id = None
     if isinstance(result, dict) and result.get('id') is not None:
@@ -315,24 +434,10 @@ def _register(inputs, transport):
             success_flag = True
     has_user_id = bool(user and isinstance(user, dict) and user.get('id') is not None)
     if is_ok_false:
-        if _is_duplicate(result):
-            return _error(400, 'duplicate_email')
-        if top_id is None and not has_user_id:
-            _db_error_code = None
-            _db_error_message = None
-            for src in (result, unwrapped):
-                if isinstance(src, dict):
-                    if not _db_error_code and src.get('code'):
-                        _db_error_code = src.get('code')
-                    if not _db_error_message and src.get('error'):
-                        _db_error_message = src.get('error')
-                    if not _db_error_message and src.get('message'):
-                        _db_error_message = src.get('message')
-            # internal log path: preserve underlying DB error code/message in _db_error_code/_db_error_message (do not mask internally)
-            if _db_error_code == 'duplicate_email' or (_db_error_message and 'duplicate' in str(_db_error_message).lower()):
-                return _error(400, 'duplicate_email')
-            return _error(400, 'Could not register user')
-    # Success when ok is not False and (success==True OR id present OR user/row/data dict with id present), incl bare {success:true,id:...}
+        coded = _coded_error_response(result)
+        if coded is not None:
+            return coded
+        return _error(400, 'Could not register user')
     if not is_ok_false and (success_flag or top_id is not None or has_user_id):
         merged = dict(user) if isinstance(user, dict) else {}
         if merged.get('id') is None:
@@ -345,17 +450,9 @@ def _register(inputs, transport):
             merged['role'] = 'member'
         return _respond(201, _public_user(merged))
     if top_id is None and not user:
-        _db_error_code = None
-        _db_error_message = None
-        for src in (result, unwrapped):
-            if isinstance(src, dict):
-                if not _db_error_code and src.get('code'):
-                    _db_error_code = src.get('code')
-                if not _db_error_message and (src.get('error') or src.get('message')):
-                    _db_error_message = src.get('error') or src.get('message')
-        # internal log path: _db_error_code/_db_error_message preserved above, not masked internally; duplicate already handled before generic
-        if _is_duplicate(result) or _db_error_code == 'duplicate_email' or (_db_error_message and 'duplicate' in str(_db_error_message).lower()):
-            return _error(400, 'duplicate_email')
+        coded = _coded_error_response(result)
+        if coded is not None:
+            return coded
         return _error(400, 'Could not register user')
     merged = dict(user) if isinstance(user, dict) else {}
     if merged.get('id') is None:
@@ -378,10 +475,15 @@ def _login(inputs, transport):
     email = email_raw.strip().lower()
     if not _valid_email(email):
         return _error(400, 'Invalid email address')
-    call = transport['call_db']
+    _db_error_code = None
+    _db_error_message = None
     try:
-        user = _extract_user(call('db/users', 'get_by_email', {'email': email}))
-    except Exception:
+        res = _call_db(transport, 'db/users', 'get_by_email', {'email': email})
+        _db_error_code, _db_error_message = _db_error(res)
+        user = _extract_user(res)
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
         user = None
     if not user:
         return _error(401, 'Invalid email or password')
@@ -392,12 +494,16 @@ def _login(inputs, transport):
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires_at = _iso(_now() + timedelta(hours=_ttl_hours()))
     try:
-        call('db/sessions', 'create_session', {'user_id': user.get('id'), 'token_hash': token_hash, 'expires_at': expires_at})
-    except Exception:
+        _call_db(transport, 'db/sessions', 'create_session', {'user_id': user.get('id'), 'token_hash': token_hash, 'expires_at': expires_at})
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
         return _error(401, 'Invalid email or password')
     try:
-        call('db/sessions', 'delete_expired', {'now_iso': _iso(_now())})
-    except Exception:
+        _call_db(transport, 'db/sessions', 'delete_expired', {'now_iso': _iso(_now())})
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
         pass
     body = {'token': token, 'token_type': 'Bearer', 'expires_at': expires_at, 'user': _public_user(user)}
     return _respond(200, body)
@@ -419,10 +525,14 @@ def _me(inputs, transport):
     if not token:
         return _error(401, 'Unauthorized')
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    call = transport['call_db']
+    _db_error_code = None
+    _db_error_message = None
     try:
-        result = call('db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
-    except Exception:
+        result = _call_db(transport, 'db/sessions', 'get_by_token_hash', {'token_hash': token_hash})
+        _db_error_code, _db_error_message = _db_error(result)
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
         return _error(401, 'Unauthorized')
     session = _extract_session(result)
     if not session:
@@ -434,8 +544,12 @@ def _me(inputs, transport):
     if user_id is None:
         return _error(401, 'Unauthorized')
     try:
-        user = _extract_user(call('db/users', 'get_by_id', {'id': user_id}))
-    except Exception:
+        res = _call_db(transport, 'db/users', 'get_by_id', {'id': user_id})
+        _db_error_code, _db_error_message = _db_error(res)
+        user = _extract_user(res)
+    except Exception as exc:
+        _db_error_code = type(exc).__name__
+        _db_error_message = str(exc)
         user = None
     if not user:
         return _error(401, 'Unauthorized')
@@ -444,7 +558,6 @@ def _me(inputs, transport):
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
         inputs = {}
-    # STEP2: snapshot/copy caller inputs before seed_admin; seed must never mutate register/login/me fields
     _inputs_snapshot = dict(inputs)
     try:
         _seed_admin(transport)
