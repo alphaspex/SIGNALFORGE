@@ -1,1 +1,158 @@
-{}
+{
+  "db/todos": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/todos"
+      ],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "field": "title",
+          "max_length": 100,
+          "min_length": 1,
+          "not_empty": true
+        },
+        {
+          "field": "id",
+          "not_empty": true
+        },
+        {
+          "field": "done",
+          "not_empty": true
+        }
+      ]
+    },
+    "dir": "server/db/todos",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_todo": "Insert new todo and return new row",
+        "delete_todo": "Delete todo by id, return deleted row or null",
+        "get_todo_by_id": "Return todo row by id or null",
+        "init_table": "Create table and index idempotently",
+        "list_todos": "Return all todos ordered by created_at DESC",
+        "update_todo_done": "Update done boolean by id, return updated row or null"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string",
+        "done": "boolean",
+        "id": "string",
+        "title": "string"
+      },
+      "outputs": {
+        "error": "string",
+        "message": "string",
+        "status": "string",
+        "todo": "dict",
+        "todos": "list"
+      }
+    },
+    "name": "todos"
+  },
+  "operations/todos": {
+    "bridge": {
+      "allowed_callers": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "health",
+          "auth": "none",
+          "method": "GET",
+          "path": "/health",
+          "route_id": "health_check",
+          "rules": []
+        },
+        {
+          "action": "list_todos",
+          "auth": "none",
+          "method": "GET",
+          "path": "/api/todos",
+          "route_id": "list_todos_route",
+          "rules": []
+        },
+        {
+          "action": "create_todo",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/todos",
+          "route_id": "create_todo_route",
+          "rules": [
+            {
+              "field": "title",
+              "max_length": 100,
+              "min_length": 1,
+              "not_empty": true
+            }
+          ]
+        },
+        {
+          "action": "update_todo_done",
+          "auth": "none",
+          "method": "PATCH",
+          "path": "/api/todos/:id",
+          "route_id": "update_todo_route",
+          "rules": [
+            {
+              "field": "done",
+              "not_empty": true
+            },
+            {
+              "field": "id",
+              "not_empty": true
+            }
+          ]
+        },
+        {
+          "action": "delete_todo",
+          "auth": "none",
+          "method": "DELETE",
+          "path": "/api/todos/:id",
+          "route_id": "delete_todo_route",
+          "rules": [
+            {
+              "field": "id",
+              "not_empty": true
+            }
+          ]
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/todos",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_todo": "POST /api/todos creates a todo with validated title",
+        "delete_todo": "DELETE /api/todos/:id deletes a todo",
+        "health": "GET /health returns {status: ok}",
+        "list_todos": "GET /api/todos returns todos newest first",
+        "options": "CORS preflight",
+        "update_todo_done": "PATCH /api/todos/:id updates done boolean"
+      },
+      "data": [],
+      "db_calls": [
+        "todos.create_todo",
+        "todos.delete_todo",
+        "todos.get_todo_by_id",
+        "todos.list_todos",
+        "todos.update_todo_done"
+      ],
+      "inputs": {
+        "action": "string",
+        "done": "boolean",
+        "id": "string",
+        "title": "string"
+      },
+      "outputs": {
+        "error": "string",
+        "status": "string",
+        "todo": "dict",
+        "todos": "list"
+      }
+    },
+    "name": "todos"
+  }
+}
