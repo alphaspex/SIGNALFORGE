@@ -96,6 +96,10 @@ async function deleteTodo(id) {
   await tk.request('delete_todo_route', { action: 'delete_todo', id });
 }
 
+async function healthCheck() {
+  await tk.request('health_check', { action: 'health' });
+}
+
 if (todoForm) {
   todoForm.addEventListener('submit', async (event) => {
     event.preventDefault();
