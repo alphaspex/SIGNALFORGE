@@ -41,42 +41,49 @@ def _b64url_decode(s):
     padding = '=' * (-len(s) % 4)
     return base64.urlsafe_b64decode(s + padding)
 
-_EPHEMERAL_SECRET = None
-
 def _secret():
-    global _EPHEMERAL_SECRET
-    env_secret = os.environ.get('TOKEN_SECRET')
-    if isinstance(env_secret, str) and env_secret.strip():
-        _EPHEMERAL_SECRET = env_secret.strip()
-        return _EPHEMERAL_SECRET
-    if isinstance(_EPHEMERAL_SECRET, str) and _EPHEMERAL_SECRET.strip():
-        os.environ['TOKEN_SECRET'] = _EPHEMERAL_SECRET.strip()
-        return _EPHEMERAL_SECRET.strip()
+    s = (os.environ.get('TOKEN_SECRET') or '').strip()
+    if s:
+        return s
     generated = secrets.token_hex(32)
-    _EPHEMERAL_SECRET = generated
     os.environ['TOKEN_SECRET'] = generated
     return generated
 
 def _make_token(user):
-    payload = {'sub': user.get('id'), 'email': user.get('email'), 'role': user.get('role'), 'exp': int(time.time()) + 86400}
-    payload_b64 = _b64url_encode(json.dumps(payload, separators=(',', ':')).encode('utf-8'))
-    sig = hmac.new(str(_secret()).encode('utf-8'), payload_b64.encode('utf-8'), hashlib.sha256).digest()
-    sig_b64 = _b64url_encode(sig)
-    return payload_b64 + '.' + sig_b64
+    payload = {'sub': int(user.get('id')), 'email': str(user.get('email')), 'role': str(user.get('role')), 'exp': int(time.time()) + 86400}
+    payload_b64 = base64.urlsafe_b64encode(json.dumps(payload, separators=(',', ':'), sort_keys=True).encode()).decode().rstrip('=')
+    signing_input = payload_b64
+    sig_b64 = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), signing_input.encode(), hashlib.sha256).digest()).decode().rstrip('=')
+    token = payload_b64 + '.' + sig_b64
+    return token
 
 def _verify_token(token):
     try:
-        if not token or '.' not in str(token):
+        if not token:
             return None
-        payload_b64, sig_b64 = str(token).strip().split('.', 1)
+        token_str = str(token).strip()
+        if not token_str:
+            return None
+        parts = token_str.split('.')
+        if len(parts) != 2:
+            return None
+        payload_b64 = parts[0].strip()
+        sig_b64 = parts[1].strip()
         if not payload_b64 or not sig_b64:
             return None
-        expected_sig = hmac.new(str(_secret()).encode('utf-8'), payload_b64.encode('utf-8'), hashlib.sha256).digest()
-        expected_b64 = _b64url_encode(expected_sig)
-        if not hmac.compare_digest(expected_b64, sig_b64.strip()):
+        expected_sig_b64 = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()).decode().rstrip('=')
+        if not hmac.compare_digest(expected_sig_b64, sig_b64):
             return None
-        payload = json.loads(_b64url_decode(payload_b64).decode('utf-8'))
-        if int(payload.get('exp', 0)) <= int(time.time()):
+        pad = payload_b64 + '=' * (-len(payload_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(pad.encode()))
+        if not isinstance(payload, dict):
+            return None
+        if 'sub' not in payload or 'email' not in payload or 'role' not in payload:
+            return None
+        exp = payload.get('exp')
+        if type(exp) is not int:
+            return None
+        if exp <= int(time.time()):
             return None
         return payload
     except Exception:
@@ -126,13 +133,22 @@ def _get_token(inputs):
                 break
     if auth:
         auth_str = str(auth).strip()
+        if not auth_str:
+            return None
         if auth_str.lower().startswith('bearer '):
             token_val = auth_str[7:].strip()
             return token_val or None
         return auth_str or None
     token = inputs.get('token')
+    if not token and isinstance(headers, dict):
+        for k, v in headers.items():
+            if isinstance(k, str) and k.lower() == 'token' and v:
+                token = v
+                break
     if token:
         token_str = str(token).strip()
+        if not token_str:
+            return None
         if token_str.lower().startswith('bearer '):
             token_str = token_str[7:].strip()
         return token_str or None
@@ -149,7 +165,8 @@ def handle(inputs, transport):
         transport = {}
     action = transport.get('action') or inputs.get('action')
     call_db = transport.get('call_db')
-    _ensure_admin_seed(transport)
+    if action in ('register', 'login', 'init'):
+        _ensure_admin_seed(transport)
     if action == 'handle_cors_preflight':
         return handle_cors_preflight(inputs)
     if action == 'init':
@@ -158,7 +175,6 @@ def handle(inputs, transport):
                 call_db('users', 'init_table', {})
         except Exception:
             pass
-        _ensure_admin_seed(transport)
         return {'_response': {'status': 200}}
     if action == 'register':
         body = _get_body(inputs)

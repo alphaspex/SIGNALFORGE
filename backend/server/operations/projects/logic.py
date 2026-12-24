@@ -58,16 +58,20 @@ def _get_header(inputs, name):
     # direct keys
     for k in ('authorization', 'Authorization', 'token', 'access_token'):
         if k in inputs and inputs.get(k):
-            v = str(inputs.get(k))
-            if k.lower() == 'authorization':
+            v = str(inputs.get(k)).strip()
+            if v.lower().startswith('bearer '):
+                v = v[7:].strip()
+            if v:
                 return v
-            return v
     for hk in ('headers', '_headers', 'request_headers'):
         hdrs = inputs.get(hk)
         if isinstance(hdrs, dict):
             for k, v in hdrs.items():
                 if str(k).lower() == name.lower() and v:
-                    return str(v)
+                    val = str(v).strip()
+                    if val.lower().startswith('bearer '):
+                        val = val[7:].strip()
+                    return val
     # nested request
     req = inputs.get('_request') or inputs.get('request')
     if isinstance(req, dict):
@@ -85,12 +89,11 @@ def _verify_token(inputs):
     if not token:
         return None, 'unauthorized'
     parts = token.split('.')
-    if len(parts) != 3:
+    if len(parts) != 2:
         return None, 'unauthorized'
-    header_b64, payload_b64, sig_b64 = parts
+    payload_b64, sig_b64 = parts
     try:
-        signing_input = (header_b64 + '.' + payload_b64).encode()
-        expected = hmac.new(_secret().encode(), signing_input, hashlib.sha256).digest()
+        expected = hmac.new(str(_secret()).encode(), parts[0].encode(), hashlib.sha256).digest()
         actual = base64.urlsafe_b64decode(sig_b64 + '=' * (-len(sig_b64) % 4))
         if not hmac.compare_digest(expected, actual):
             return None, 'unauthorized'
@@ -99,8 +102,10 @@ def _verify_token(inputs):
         return None, 'unauthorized'
     if not isinstance(payload, dict):
         return None, 'unauthorized'
+    if not all(k in payload and payload.get(k) not in (None, '') for k in ('sub', 'email', 'role')):
+        return None, 'unauthorized'
     try:
-        if int(payload.get('exp')) < int(time.time()):
+        if int(payload.get('exp')) <= int(time.time()):
             return None, 'unauthorized'
     except Exception:
         return None, 'unauthorized'

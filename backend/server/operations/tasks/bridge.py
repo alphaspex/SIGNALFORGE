@@ -12,14 +12,27 @@ STATUS_ENUM = ["todo", "doing", "done"]
 def _get_authorization(inputs):
     if not isinstance(inputs, dict):
         return ""
-    auth = inputs.get("authorization") or ""
-    if auth:
-        return str(auth)
-    headers = inputs.get("headers") or {}
+    for key, value in inputs.items():
+        if isinstance(key, str) and key.lower() == "authorization" and value:
+            return str(value).strip()
+    headers = None
+    for key, value in inputs.items():
+        if isinstance(key, str) and key.lower() == "headers" and isinstance(value, dict):
+            headers = value
+            break
     if isinstance(headers, dict):
-        for key in ("authorization", "Authorization"):
-            if headers.get(key):
-                return str(headers.get(key))
+        for key, value in headers.items():
+            if isinstance(key, str) and key.lower() == "authorization" and value:
+                return str(value).strip()
+    for key, value in inputs.items():
+        if isinstance(key, str) and key.lower() == "token" and value:
+            token = str(value).strip()
+            return token if token.lower().startswith("bearer ") else "Bearer " + token
+    if isinstance(headers, dict):
+        for key, value in headers.items():
+            if isinstance(key, str) and key.lower() == "token" and value:
+                token = str(value).strip()
+                return token if token.lower().startswith("bearer ") else "Bearer " + token
     return ""
 
 

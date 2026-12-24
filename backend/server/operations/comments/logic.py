@@ -66,40 +66,52 @@ def _verify_token(inputs, transport):
     token = _extract_token(inputs, transport)
     if not token:
         return None, 'missing token'
-    secret = _secret()
     parts = token.split('.')
-    if len(parts) != 3:
+    if len(parts) != 2:
+        return None, 'invalid token'
+    payload_b64, sig_b64 = parts
+    if not payload_b64 or not sig_b64:
         return None, 'invalid token'
     try:
-        header = json.loads(_b64url_decode(parts[0]))
-        payload = json.loads(_b64url_decode(parts[1]))
-        signature = _b64url_decode(parts[2])
+        expected_sig_b64 = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()).decode().rstrip('=')
     except Exception:
         return None, 'invalid token'
-    if not isinstance(header, dict) or header.get('alg') not in (None, 'HS256'):
+    try:
+        sig_ok = hmac.compare_digest(expected_sig_b64, sig_b64)
+        if not sig_ok:
+            sig_ok = hmac.compare_digest(_b64url_decode(expected_sig_b64), _b64url_decode(sig_b64))
+    except Exception:
         return None, 'invalid token'
-    signing_input = parts[0] + '.' + parts[1]
-    expected = hmac.new(_secret().encode(), signing_input.encode(), hashlib.sha256).digest()
-    if not hmac.compare_digest(expected, signature):
+    if not sig_ok:
         return None, 'invalid token'
-    exp = payload.get('exp') if isinstance(payload, dict) else None
-    if exp is not None:
-        try:
-            if int(exp) <= int(time.time()):
-                return None, 'token expired'
-        except Exception:
-            return None, 'invalid token'
+    try:
+        payload = json.loads(_b64url_decode(payload_b64))
+    except Exception:
+        return None, 'invalid token'
     if not isinstance(payload, dict):
+        return None, 'invalid token'
+    if 'exp' not in payload or payload.get('exp') is None:
+        return None, 'invalid token'
+    try:
+        if isinstance(payload.get('exp'), bool) or int(payload.get('exp')) <= int(time.time()):
+            return None, 'token expired'
+    except Exception:
         return None, 'invalid token'
     sub = payload.get('sub')
     if sub is None:
-        sub = payload.get('user_id') or payload.get('id')
+        sub = payload.get('user_id')
+    if sub is None:
+        sub = payload.get('id')
+    if isinstance(sub, bool):
+        return None, 'invalid token'
     try:
         user_id = int(sub)
     except Exception:
         return None, 'invalid token'
-    role = payload.get('role') or ''
-    return {'user_id': user_id, 'role': str(role), 'payload': payload}, None
+    role = payload.get('role')
+    if not isinstance(role, str):
+        return None, 'invalid token'
+    return {'user_id': user_id, 'role': role, 'payload': payload}, None
 
 
 def _err(status, message):

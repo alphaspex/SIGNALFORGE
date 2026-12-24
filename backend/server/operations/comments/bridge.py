@@ -6,14 +6,24 @@ OUTBOUND_BRIDGES = ["db/comments", "db/tasks", "db/projects", "db/memberships"]
 
 
 def _has_bearer_token(inputs):
-    headers = inputs.get("headers") or {}
-    if not isinstance(headers, dict):
-        headers = {}
-    authorization = inputs.get("authorization") or headers.get("authorization") or headers.get("Authorization") or ""
-    if not isinstance(authorization, str):
+    if not isinstance(inputs, dict):
         return False
-    stripped = authorization.strip()
-    return stripped.lower().startswith("bearer ") and bool(stripped[7:].strip())
+    candidates = []
+    for key in ("authorization", "Authorization", "token", "access_token"):
+        if key in inputs:
+            candidates.append(inputs.get(key))
+    headers = inputs.get("headers") or {}
+    if isinstance(headers, dict):
+        for k, v in headers.items():
+            if isinstance(k, str) and k.lower() == "authorization":
+                candidates.append(v)
+    for authorization in candidates:
+        if not isinstance(authorization, str):
+            continue
+        stripped = authorization.strip()
+        if stripped.lower().startswith("bearer ") and bool(stripped[7:].strip()):
+            return True
+    return False
 
 
 def require_auth(inputs, transport):

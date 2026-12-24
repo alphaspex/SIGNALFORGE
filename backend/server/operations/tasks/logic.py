@@ -26,11 +26,11 @@ def _b64url_decode(s):
 
 def _secret():
     v = os.environ.get('TOKEN_SECRET')
-    if v and v.strip():
+    if isinstance(v, str) and v.strip():
         return v.strip()
     generated = secrets.token_hex(32)
     os.environ['TOKEN_SECRET'] = generated
-    return generated
+    return str(generated)
 
 def _verify_token(inputs, transport):
     auth = None
@@ -40,23 +40,26 @@ def _verify_token(inputs, transport):
             headers_list.append(inputs.get('headers'))
         if isinstance(inputs.get('header'), dict):
             headers_list.append(inputs.get('header'))
-    if isinstance(transport, dict) and isinstance(transport.get('headers'), dict):
-        headers_list.append(transport.get('headers'))
+    if isinstance(transport, dict):
+        if isinstance(transport.get('headers'), dict):
+            headers_list.append(transport.get('headers'))
+        if isinstance(transport.get('header'), dict):
+            headers_list.append(transport.get('header'))
     for headers in headers_list:
         for k, v in headers.items():
-            if isinstance(k, str) and k.lower() == 'authorization':
+            if isinstance(k, str) and k.lower() in ('authorization', 'token'):
                 auth = v
                 break
         if auth:
             break
     if not auth and isinstance(inputs, dict):
         for k, v in inputs.items():
-            if isinstance(k, str) and k.lower() == 'authorization':
+            if isinstance(k, str) and k.lower() in ('authorization', 'token'):
                 auth = v
                 break
     if not auth and isinstance(transport, dict):
         for k, v in transport.items():
-            if isinstance(k, str) and k.lower() == 'authorization':
+            if isinstance(k, str) and k.lower() in ('authorization', 'token'):
                 auth = v
                 break
     if not isinstance(auth, str) or not auth.strip():
@@ -69,24 +72,17 @@ def _verify_token(inputs, transport):
     if not token:
         return None
     parts = token.split('.')
-    if len(parts) < 2:
+    if len(parts) != 2:
         return None
-    sig_b64 = parts[-1].strip()
-    payload_b64 = parts[-2].strip()
-    if not sig_b64 or not payload_b64:
+    payload_b64 = parts[0].strip()
+    sig_b64 = parts[1].strip()
+    if not payload_b64 or not sig_b64:
         return None
-    try:
-        sig = base64.urlsafe_b64decode(sig_b64 + '=' * (-len(sig_b64) % 4))
-    except Exception:
+    expected_sig = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()).decode().rstrip('=')
+    if not hmac.compare_digest(expected_sig, sig_b64):
         return None
-    expected = hmac.new(_secret().encode(), payload_b64.encode(), hashlib.sha256).digest()
-    signing_input = '.'.join(parts[:-1])
-    expected_full = hmac.new(_secret().encode(), signing_input.encode(), hashlib.sha256).digest()
-    if not (hmac.compare_digest(expected, sig) or hmac.compare_digest(expected_full, sig)):
-        return None
-    try:
-        payload_raw = base64.urlsafe_b64decode(payload_b64 + '=' * (-len(payload_b64) % 4))
-    except Exception:
+    payload_raw = _b64url_decode(payload_b64)
+    if payload_raw is None:
         return None
     try:
         payload = json.loads(payload_raw.decode())
@@ -105,8 +101,8 @@ def _verify_token(inputs, transport):
         uid = payload.get('user_id')
     if uid is None:
         uid = payload.get('id')
-    if uid is None:
-        uid = payload.get('userId')
+    if isinstance(uid, bool):
+        return None
     try:
         uid_int = int(uid)
     except Exception:
