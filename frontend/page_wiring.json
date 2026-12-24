@@ -398,6 +398,14 @@
           "Authorization": "string"
         },
         "url": "/api/me"
+      },
+      "health_check": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "health_check",
+        "schema": {},
+        "url": "/health"
       }
     },
     "routes": [],
