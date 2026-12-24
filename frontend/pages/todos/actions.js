@@ -81,19 +81,19 @@ function handleApiError(message) {
 }
 
 async function fetchTodos() {
-await tk.request('list_todos_route', { action: 'list_todos' });
+  await tk.request('list_todos_route', { action: 'list_todos' });
 }
 
 async function addTodo(title) {
-await tk.request('create_todo_route', { action: 'create_todo', title });
+  await tk.request('create_todo_route', { action: 'create_todo', title });
 }
 
 async function toggleTodo(id, done) {
-await tk.request('update_todo_route', { action: 'update_todo_done', id, done });
+  await tk.request('update_todo_route', { action: 'update_todo_done', id, done });
 }
 
 async function deleteTodo(id) {
-await tk.request('delete_todo_route', { action: 'delete_todo', id });
+  await tk.request('delete_todo_route', { action: 'delete_todo', id });
 }
 
 if (todoForm) {
