@@ -831,7 +831,7 @@ def is_safe_slug(name):
 import queue as _tk_queue
 import urllib.request as _tk_urlreq
 _TK_DEFAULT_LOG_INGEST_URL = 'https://titankron-platform-production.up.railway.app/api/projects/17c392d4-95a4-4957-ac30-483853b5d43e/runtime-logs'
-_TK_DEFAULT_BUILD_ROUND = 17
+_TK_DEFAULT_BUILD_ROUND = 21
 _TK_BOOT_PASSTHROUGH_EVENTS = frozenset(("boot_error", "boot_contract_mismatch"))
 _tk_log_q = _tk_queue.Queue(maxsize=256)
 _tk_worker_started = False

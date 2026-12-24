@@ -117,6 +117,22 @@
               "not_empty": true
             }
           ]
+        },
+        {
+          "action": "options",
+          "auth": "none",
+          "method": "OPTIONS",
+          "path": "/api/todos",
+          "route_id": "cors_preflight_todos",
+          "rules": []
+        },
+        {
+          "action": "options",
+          "auth": "none",
+          "method": "OPTIONS",
+          "path": "/health",
+          "route_id": "cors_preflight_health",
+          "rules": []
         }
       ],
       "rules": []
