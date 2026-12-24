@@ -59,7 +59,7 @@
       const pendingLogPosts = [];
 
       const TK_VERIFIER_STORAGE_KEY = "titankron_verifier_session";
-      const TK_BUILD_ROUND = 12;
+      const TK_BUILD_ROUND = 16;
       const TK_ORIG_FETCH = window.fetch ? window.fetch.bind(window) : null;
 
       function normalizeApiBase(raw) {
@@ -238,7 +238,6 @@
           clean === "/pages_manifest.json" ||
           clean === "/page_wiring.json" ||
           clean === "/design_system.json" ||
-          clean === "/placement_graph.json" ||
           clean === "/registry.json" ||
           clean === "/assets.json" ||
           clean === "/config.js" ||
