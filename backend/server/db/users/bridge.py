@@ -2,6 +2,8 @@ ALLOWED_CALLERS = ['operations/auth', 'operations/comments', 'operations/project
 
 ROUTES = []
 
+outbound_bridges = []
+
 
 def _merged(inputs, transport=None):
     merged = {}

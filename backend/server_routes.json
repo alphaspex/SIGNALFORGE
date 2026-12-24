@@ -1151,29 +1151,27 @@
       },
       "data": [],
       "db_calls": [
-        "sessions",
-        "users"
+        "db/sessions",
+        "db/users"
       ],
       "inputs": {
         "Authorization": "string?",
         "access_token": "string?",
         "action": "string?",
         "authorization": "string?",
-        "body": "dict?",
-        "email": "string",
+        "email": "string?",
         "headers": "dict?",
-        "name": "string",
-        "password": "string",
+        "name": "string?",
+        "password": "string?",
         "token": "string?"
       },
       "outputs": {
-        "_response": "dict?",
-        "body": "dict",
         "email": "string?",
         "error": "string?",
         "expires_at": "string?",
         "id": "int?",
         "name": "string?",
+        "ok": "boolean?",
         "role": "string?",
         "status": "int",
         "token": "string?",

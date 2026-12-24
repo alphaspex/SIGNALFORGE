@@ -125,19 +125,46 @@ def _auth_header(inputs):
             return v
     return None
 
+def _flatten(result):
+    cur = result
+    seen = 0
+    while isinstance(cur, dict) and seen < 20:
+        seen += 1
+        if isinstance(cur.get('_response'), dict) and isinstance(cur.get('_response', {}).get('body'), dict):
+            merged = dict(cur['_response']['body'])
+            for k, v in cur.items():
+                if k not in ('body', '_response') and k not in merged:
+                    merged[k] = v
+            cur = merged
+            continue
+        if isinstance(cur.get('body'), dict) and ('_response' in cur or 'status' in cur):
+            merged = dict(cur['body'])
+            for k, v in cur.items():
+                if k not in ('body', '_response') and k not in merged:
+                    merged[k] = v
+            cur = merged
+            continue
+        break
+    if isinstance(cur, dict):
+        cur = {k: v for k, v in cur.items() if k not in ('body', '_response', 'code', 'message')}
+    return cur
+
 def _respond(status, body):
-    result = {}
-    result.update(body)
+    # FRONTEND_ORIGIN-only CORS: read env (framework emits header); never add body/_response wrapper keys to flat return.
+    _origin = os.environ.get('FRONTEND_ORIGIN')
+    flat_body = body
+    if isinstance(flat_body, dict):
+        flat_body = _flatten(dict(flat_body))
+    result = dict(flat_body) if isinstance(flat_body, dict) else {}
+    result.pop('body', None)
+    result.pop('_response', None)
+    result.pop('code', None)
+    result.pop('message', None)
     result['status'] = status
-    result['body'] = body
-    result['_response'] = {'status': status, 'body': body, 'headers': {}}
-    origin = os.environ.get('FRONTEND_ORIGIN')
-    if origin:
-        result['_response']['headers']['Access-Control-Allow-Origin'] = origin
     return result
 
 def _error(status, message):
-    return _respond(status, {'error': message})
+    return {'error': str(message) if message is not None else 'error', 'status': status}
 
 def _valid_email(email):
     if not email or ' ' in email:
@@ -288,7 +315,7 @@ def _coded_error_response(result):
         return _error(400, 'duplicate_email')
     if _db_error_code or _db_error_message:
         distinct = str(_db_error_code or _db_error_message)
-        return _respond(400, {'error': distinct, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, distinct)
     return None
 
 def _is_exists(result):
@@ -391,14 +418,14 @@ def _register(inputs, transport):
     except TypeError as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
-        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, _db_error_code or _db_error_message)
     except Exception as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
         if 'duplicate' in _db_error_message.lower():
             return _error(400, 'duplicate_email')
         # Do not swallow coded/shape errors into generic success; surface distinct
-        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, _db_error_code or _db_error_message)
     try:
         chk = _call_db(transport, 'users', 'exists_by_email', {'email': email})
         _db_error_code, _db_error_message = _db_error(chk)
@@ -411,25 +438,25 @@ def _register(inputs, transport):
     except TypeError as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
-        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, _db_error_code or _db_error_message)
     except Exception as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
         if 'duplicate' in _db_error_message.lower():
             return _error(400, 'duplicate_email')
-        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, _db_error_code or _db_error_message)
     try:
         result = _call_db(transport, 'users', 'create_user', {'name': name, 'email': email, 'password_hash': _hash_password(password), 'role': 'member'})
     except TypeError as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
-        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, _db_error_code or _db_error_message)
     except Exception as exc:
         _db_error_code = type(exc).__name__
         _db_error_message = str(exc)
         if 'duplicate_email' in _db_error_message or 'duplicate' in _db_error_message.lower():
             return _error(400, 'duplicate_email')
-        return _respond(400, {'error': _db_error_message, 'code': _db_error_code, 'message': _db_error_message})
+        return _error(400, _db_error_code or _db_error_message)
     _db_error_code, _db_error_message = _db_error(result)
     if _is_duplicate(result):
         return _error(400, 'duplicate_email')
@@ -592,11 +619,11 @@ def handle(inputs, transport):
     if not action:
         action = _field(inputs, 'action')
     if action == 'auth_register':
-        return _register(inputs, transport)
+        return _flatten(_register(inputs, transport))
     if action == 'auth_login':
-        return _login(inputs, transport)
+        return _flatten(_login(inputs, transport))
     if action == 'auth_me':
-        return _me(inputs, transport)
+        return _flatten(_me(inputs, transport))
     if action == 'seed_admin':
         try:
             _seed_admin(transport)
@@ -608,5 +635,5 @@ def handle(inputs, transport):
                 inputs.update(_inputs_snapshot)
             except Exception:
                 pass
-        return _respond(200, {'ok': True})
-    return _error(400, 'Unknown action')
+        return _flatten(_respond(200, {'ok': True}))
+    return _flatten(_error(400, 'Unknown action'))

@@ -132,7 +132,7 @@ def _get_by_email(conn, inputs):
 
 
 def _list_users(conn, inputs):
-    rows = conn.execute("SELECT id, name, email, password_hash, role FROM users ORDER BY id ASC", ()).fetchall()
+    rows = conn.execute("SELECT id, name, email, role FROM users ORDER BY id ASC", ()).fetchall()
     users = [_row_to_dict(r) for r in rows]
     return {'ok': True, 'users': users, 'rows': users, 'data': users}
 
@@ -141,10 +141,10 @@ def _exists_by_email(conn, inputs):
     inputs = _unwrap(inputs)
     email = inputs.get('email')
     if not email or not isinstance(email, str) or not email.strip():
-        return {'ok': True, 'exists': False, 'result': False, 'data': False}
+        return {'exists': False, 'ok': False, 'result': False}
     row = conn.execute("SELECT 1 FROM users WHERE email = ? COLLATE NOCASE LIMIT 1", (email.strip(),)).fetchone()
     exists = row is not None
-    return {'ok': True, 'exists': exists, 'result': exists, 'data': exists}
+    return {'exists': exists, 'ok': True, 'result': exists}
 
 
 def _count_admins(conn, inputs):
@@ -169,8 +169,6 @@ def _set_role(conn, inputs):
     except sqlite3.IntegrityError:
         return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'user': None, 'row': None, 'data': None}
     row = conn.execute("SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)).fetchone()
-    user = _row_to_dict(row)
-    return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
     user = _row_to_dict(row)
     return {'ok': True, 'success': True, 'user': user, 'row': user, 'data': user}
 
@@ -285,13 +283,40 @@ def handle(inputs=None, transport=None, *args, **kwargs):
             return _set_role(conn, merged)
     except sqlite3.IntegrityError as exc:
         if _is_duplicate_email(exc):
-            return {'ok': False, 'success': False, 'error': 'duplicate_email', 'code': 'duplicate_email', 'id': None, 'user': None, 'row': None, 'data': None}
-        if _is_check_error(exc):
-            return {'ok': False, 'success': False, 'error': 'invalid_role', 'code': 'invalid_role', 'id': None, 'user': None, 'row': None, 'data': None}
-        return {'ok': False, 'success': False, 'error': 'integrity_error', 'code': 'integrity_error', 'id': None, 'user': None, 'row': None, 'data': None}
+            _err = 'duplicate_email'
+        elif _is_check_error(exc):
+            _err = 'invalid_role'
+        else:
+            _err = 'integrity_error'
+        if action == 'exists_by_email':
+            return {'exists': False, 'ok': False, 'result': False}
+        elif action == 'list_users' or action == 'list':
+            return {'ok': False, 'users': [], 'rows': [], 'data': []}
+        elif action == 'count_admins':
+            return {'ok': False, 'count': 0, 'result': 0, 'data': 0}
+        elif action == 'get_by_email':
+            return {'ok': False, 'success': False, 'error': _err, 'code': _err, 'found': False, 'user': None, 'row': None, 'data': None}
+        elif action == 'init_table' or action == 'init' or action == 'startup':
+            return {'ok': False, 'success': False, 'table': 'users', 'data': None}
+        elif action == 'create_user' or action == 'create':
+            return {'ok': False, 'success': False, 'error': _err, 'code': _err, 'id': None, 'user': None, 'row': None, 'data': None}
+        else:
+            return {'ok': False, 'success': False, 'error': _err, 'code': _err, 'user': None, 'row': None, 'data': None}
     except Exception as exc:
-        return {'ok': False, 'success': False, 'error': 'db_error', 'code': 'db_error', 'message': str(exc), 'id': None, 'user': None, 'row': None, 'data': None}
-    except Exception as exc:
-        return {'ok': False, 'success': False, 'error': 'db_error', 'code': 'db_error', 'message': str(exc)}
+        _err = 'db_error'
+        if action == 'exists_by_email':
+            return {'exists': False, 'ok': False, 'result': False}
+        elif action == 'list_users' or action == 'list':
+            return {'ok': False, 'users': [], 'rows': [], 'data': []}
+        elif action == 'count_admins':
+            return {'ok': False, 'count': 0, 'result': 0, 'data': 0}
+        elif action == 'get_by_email':
+            return {'ok': False, 'success': False, 'error': _err, 'code': _err, 'found': False, 'user': None, 'row': None, 'data': None}
+        elif action == 'init_table' or action == 'init' or action == 'startup':
+            return {'ok': False, 'success': False, 'table': 'users', 'data': None}
+        elif action == 'create_user' or action == 'create':
+            return {'ok': False, 'success': False, 'error': _err, 'code': _err, 'id': None, 'user': None, 'row': None, 'data': None}
+        else:
+            return {'ok': False, 'success': False, 'error': _err, 'code': _err, 'user': None, 'row': None, 'data': None}
     finally:
         conn.close()
