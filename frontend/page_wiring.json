@@ -5,8 +5,98 @@
     "rules": []
   },
   "todos": {
-    "endpoints": {},
-    "routes": [],
-    "rules": []
+    "endpoints": {
+      "create_todo_route": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_todo_route",
+        "schema": {
+          "title": {
+            "max_length": 100,
+            "min_length": 1,
+            "not_empty": true
+          }
+        },
+        "url": "/api/todos"
+      },
+      "delete_todo_route": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "delete_todo_route",
+        "schema": {
+          "id": {
+            "not_empty": true
+          }
+        },
+        "url": "/api/todos/:id"
+      },
+      "health_check": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "health_check",
+        "schema": {},
+        "url": "/health"
+      },
+      "list_todos_route": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "list_todos_route",
+        "schema": {},
+        "url": "/api/todos"
+      },
+      "update_todo_route": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "update_todo_route",
+        "schema": {
+          "done": {
+            "not_empty": true
+          },
+          "id": {
+            "not_empty": true
+          }
+        },
+        "url": "/api/todos/:id"
+      }
+    },
+    "routes": [
+      {
+        "from": "todos_loaded",
+        "to": "list_todos_route"
+      },
+      {
+        "from": "todo_added",
+        "to": "create_todo_route"
+      },
+      {
+        "from": "todo_toggled",
+        "to": "update_todo_route"
+      },
+      {
+        "from": "todo_deleted",
+        "to": "delete_todo_route"
+      }
+    ],
+    "rules": [
+      {
+        "field": "title",
+        "max_length": 100,
+        "min_length": 1,
+        "not_empty": true
+      },
+      {
+        "field": "id",
+        "not_empty": true
+      },
+      {
+        "field": "done",
+        "not_empty": true
+      }
+    ]
   }
 }

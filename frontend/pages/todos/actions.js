@@ -79,6 +79,22 @@ function handleApiError(message) {
   showSection(errorState);
 }
 
+async function fetchTodos() {
+  await tk.request('list_todos_route', {});
+}
+
+async function addTodo(title) {
+  await tk.request('create_todo_route', { title });
+}
+
+async function toggleTodo(id, done) {
+  await tk.request('update_todo_route', { id, done });
+}
+
+async function deleteTodo(id) {
+  await tk.request('delete_todo_route', { id });
+}
+
 tk.on('todos_loaded', handleTodosLoaded);
 tk.on('todo_added', handleTodoAdded);
 tk.on('todo_toggled', handleTodoToggled);
