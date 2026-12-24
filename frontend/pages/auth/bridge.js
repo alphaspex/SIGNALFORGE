@@ -4,7 +4,7 @@
 
   function getBase() {
     try {
-      if (window.tk && tk.getState) return tk.getState('apiBaseUrl') || '';
+      if (window.tk && tk.getState) return (tk.getState('apiBaseUrl') || '').replace(/\/+$/, '');
     } catch (e) {}
     return '';
   }

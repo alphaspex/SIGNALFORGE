@@ -71,7 +71,7 @@
         "signal": "auth:logout-requested"
       },
       {
-        "rule": "base URL from tk.getState('apiBaseUrl') prepended; Content-Type application/json for POST; Authorization Bearer token for GET /api/me; parseBody try res.json() catch {}; non-2xx throws Error with .status/.body; network status 0 Network error. Please try again."
+        "rule": "base URL from tk.getState('apiBaseUrl') with trailing slash trimmed via replace(/\\/+$/,'') prepended; Content-Type application/json for POST; Authorization Bearer token for GET /api/me; parseBody try res.json() catch {}; non-2xx throws Error with .status/.body; network status 0 Network error. Please try again."
       }
     ]
   },

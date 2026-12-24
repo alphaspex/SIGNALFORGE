@@ -35,7 +35,13 @@
   function showError(id, message) {
     var node = el(id);
     if (!node) return;
-    try { node.textContent = message || ''; } catch (e) {}
+    try {
+      var inner = null;
+      try { inner = node.querySelector('[data-error-message]'); } catch (e) {}
+      if (inner) inner.textContent = message || '';
+      else node.textContent = message || '';
+    } catch (e) {}
+    try { node.hidden = !message; } catch (e) {}
     try {
       if (message) node.removeAttribute('hidden');
       else node.setAttribute('hidden', '');
@@ -61,6 +67,7 @@
       try { indicator = submit.querySelector('.loading-indicator'); } catch (e) {}
     }
     if (indicator) {
+      try { indicator.hidden = !loading; } catch (e) {}
       try {
         if (loading) indicator.removeAttribute('hidden');
         else indicator.setAttribute('hidden', '');

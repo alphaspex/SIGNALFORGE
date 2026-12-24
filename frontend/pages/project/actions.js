@@ -187,11 +187,9 @@
       if (isUnauthorized(err)) { handleUnauthorized(); return; }
       var errEl = $('tasks-error');
       if (errEl) {
-        var msgEl = errEl.querySelector('[data-error-message]');
         var errMsg = (err && err.message) || 'Failed to load tasks.';
-        if (msgEl) msgEl.textContent = errMsg;
-        else { try { errEl.textContent = errMsg; } catch (e2) {} }
-        errEl.hidden = false;
+        setErrorMessage('tasks-error', errMsg);
+        setHidden('tasks-error', false);
       }
     } finally { setHidden('tasks-loading', true); }
   }
@@ -253,7 +251,7 @@
     var idEl = $('task-id'); if (idEl) idEl.value = '';
     var vEl = $('task-version'); if (vEl) vEl.value = '';
     setHidden('task-form-error', true);
-    var e = $('task-form-error'); if (e) e.textContent = '';
+    setErrorMessage('task-form-error', '');
     setHidden('task-reload-btn', true);
   }
 
@@ -270,9 +268,17 @@
     if ($('task-due-date')) $('task-due-date').value = task.due_date ? String(task.due_date).slice(0, 10) : '';
   }
 
+  function setErrorMessage(id, msg) {
+    var host = $(id); if (!host) return;
+    var msgEl = host.querySelector ? host.querySelector('[data-error-message]') : null;
+    if (msgEl) msgEl.textContent = msg || '';
+    else { try { host.textContent = msg || ''; } catch (e) {} }
+  }
+
   function showFormError(msg) {
     var e = $('task-form-error'); if (!e) return;
-    e.textContent = msg; e.hidden = false;
+    setErrorMessage('task-form-error', msg);
+    setHidden('task-form-error', false);
   }
 
   async function loadComments(taskId) {

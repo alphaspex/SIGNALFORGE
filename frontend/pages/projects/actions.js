@@ -1,9 +1,10 @@
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
-  function show(el) { if (el) { el.hidden = false; el.removeAttribute('hidden'); } }
-  function hide(el) { if (el) { el.hidden = true; el.setAttribute('hidden', ''); } }
-  function setText(id, text) { var el = $(id); if (el) el.textContent = text == null ? '' : String(text); }
+  function show(el) { if (!el) return; try { el.hidden = false; } catch (e) {} try { el.removeAttribute('hidden'); } catch (e) {} }
+  function hide(el) { if (!el) return; try { el.hidden = true; } catch (e) {} try { el.setAttribute('hidden', ''); } catch (e) {} }
+  function setText(id, text) { var el = $(id); if (!el) return; try { el.textContent = text == null ? '' : String(text); } catch (e) {} }
+  function setDisabled(id, val) { var el = $(id); if (!el) return; try { el.disabled = !!val; } catch (e) {} try { if (val) el.setAttribute('disabled', ''); else el.removeAttribute('disabled'); } catch (e) {} }
   function dispatch(name, detail) {
     try { document.dispatchEvent(new CustomEvent(name, { detail: detail || {}, bubbles: true, composed: true })); } catch (e) {}
     try { window.dispatchEvent(new CustomEvent(name, { detail: detail || {}, bubbles: true, composed: true })); } catch (e) {}
@@ -89,10 +90,10 @@
   }
   function setProjectsState(state) {
     var loading = $('projects-loading'), err = $('projects-error'), empty = $('projects-empty'), grid = $('projects-grid');
-    if (state === 'loading') { show(loading); hide(err); hide(empty); if (grid) grid.hidden = true; }
-    else if (state === 'error') { hide(loading); show(err); hide(empty); if (grid) grid.hidden = true; }
-    else if (state === 'empty') { hide(loading); hide(err); show(empty); if (grid) grid.hidden = true; }
-    else if (state === 'ready') { hide(loading); hide(err); hide(empty); if (grid) { grid.hidden = false; grid.removeAttribute('hidden'); } }
+    if (state === 'loading') { show(loading); hide(err); hide(empty); hide(grid); }
+    else if (state === 'error') { hide(loading); show(err); hide(empty); hide(grid); }
+    else if (state === 'empty') { hide(loading); hide(err); show(empty); hide(grid); }
+    else if (state === 'ready') { hide(loading); hide(err); hide(empty); show(grid); }
   }
   function renderProjects(items) {
     cachedProjects = Array.isArray(items) ? items : [];
@@ -100,6 +101,7 @@
     var user = getCurrentUser();
     var admin = isAdmin(user);
     setText('projects-count', cachedProjects.length + (cachedProjects.length === 1 ? ' project' : ' projects'));
+    try { var badge = document.querySelector('sh-badge'); if (badge) badge.textContent = String(cachedProjects.length); } catch (e) {}
     if (!grid) return;
     while (grid.firstChild) grid.removeChild(grid.firstChild);
     if (!cachedProjects.length) { setProjectsState('empty'); return; }
@@ -203,16 +205,13 @@
       try { modal.removeAttribute('hidden'); } catch (e) {}
       try { modal.setAttribute('open', ''); } catch (e) {}
       try { if ('open' in modal) modal.open = true; } catch (e) {}
-      try { if (typeof modal.showModal === 'function') modal.showModal(); } catch (e) {}
-      try { if (typeof modal.open === 'function' && modal.open !== true) modal.open(); } catch (e) {}
-      try { if (typeof modal.show === 'function') modal.show(); } catch (e) {}
     }
     hide($('members-error')); setText('members-error', '');
     show($('members-loading'));
     renderMembersList(project);
     dispatch('users:load-requested', {});
   }
-  function closeMembersModal() { var m = $('members-modal'); if (!m) return; try { hide(m); } catch (e) {} try { m.removeAttribute('open'); } catch (e) {} try { if ('open' in m) m.open = false; } catch (e) {} try { if (typeof m.close === 'function') m.close(); } catch (e) {} try { if (typeof m.hide === 'function') m.hide(); } catch (e) {} }
+  function closeMembersModal() { var m = $('members-modal'); if (!m) return; try { hide(m); } catch (e) {} try { m.removeAttribute('open'); } catch (e) {} try { if ('open' in m) m.open = false; } catch (e) {} }
   function reloadProjects() { setProjectsState('loading'); dispatch('auth:me-requested', {}); dispatch('projects:load-requested', {}); }
   function on(name, handler) {
     document.addEventListener(name, function (ev) { handler(ev && ev.detail ? ev.detail : {}, ev); });
@@ -244,6 +243,7 @@
   on('projects:loaded', function (detail) {
     var items = [];
     if (detail) items = detail.items || detail.projects || (Array.isArray(detail) ? detail : []);
+    setDisabled('projects-retry', false);
     renderProjects(items);
     if (currentMembersProjectId != null) { var p = findProject(currentMembersProjectId); if (p) renderMembersList(p); }
   });
@@ -252,6 +252,7 @@
     setProjectsState('error');
     setText('projects-error-message', msg);
     hide($('projects-loading')); hide($('projects-empty')); hide($('projects-grid')); show($('projects-error'));
+    setDisabled('projects-retry', false);
   }
   on('projects:load-error', handleProjectsError);
   on('projects:error', handleProjectsError);
@@ -264,6 +265,7 @@
     var msg = (detail && (detail.message || detail.error)) || 'Failed to load users';
     hide($('members-loading'));
     setText('members-error', msg); show($('members-error'));
+    setDisabled('add-member-btn', false);
   });
   on('users:loaded', function (detail) {
     hide($('members-loading'));
@@ -284,6 +286,7 @@
   });
   on('projects:add-member-loaded', function (detail) {
     hide($('members-error')); setText('members-error', '');
+    setDisabled('add-member-btn', false);
     toast('Member added');
     dispatch('projects:load-requested', {});
     dispatch('users:load-requested', {});
@@ -292,9 +295,11 @@
   on('projects:member-error', function (detail) {
     var msg = (detail && detail.message) || 'Failed to update members';
     setText('members-error', msg); show($('members-error')); toast(msg);
+    setDisabled('add-member-btn', false);
   });
   on('projects:remove-member-loaded', function (detail) {
     hide($('members-error')); setText('members-error', '');
+    setDisabled('add-member-btn', false);
     toast('Member removed');
     dispatch('projects:load-requested', {});
     dispatch('users:load-requested', {});
@@ -303,27 +308,32 @@
   on('projects:create-loaded', function (detail) {
     var input = $('new-project-name'); if (input) input.value = '';
     hide($('create-project-error')); setText('create-project-error', '');
+    setDisabled('create-project-submit', false);
     toast('Project created');
     dispatch('projects:load-requested', {});
   });
   on('projects:create-error', function (detail) {
     var msg = (detail && detail.message) || 'Failed to create project';
     setText('create-project-error', msg); show($('create-project-error'));
+    setDisabled('create-project-submit', false);
+  });
   var lastReloadAt = 0;
-  function reloadOnce() { var now = Date.now(); if (now - lastReloadAt < 800) return; lastReloadAt = now; reloadProjects(); }
+  function reloadOnce(ev) { if (ev && ev.preventDefault) { try { ev.preventDefault(); } catch (e) {} } var now = Date.now(); if (now - lastReloadAt < 800) return; lastReloadAt = now; setDisabled('projects-retry', true); reloadProjects(); }
   var domBound = false;
   var lastCreateAt = 0;
   var lastAddAt = 0;
   function doCreate(ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
+    if (ev && ev.preventDefault) { try { ev.preventDefault(); } catch (e) {} }
     var now = Date.now(); if (now - lastCreateAt < 800) return; lastCreateAt = now;
     var input = $('new-project-name');
     var name = input ? input.value.trim() : '';
-    if (!name) { setText('create-project-error', 'Project name is required'); show($('create-project-error')); if (input) input.focus(); return; }
+    if (!name) { setText('create-project-error', 'Project name is required'); show($('create-project-error')); if (input) { try { input.focus(); } catch (e) {} } return; }
     hide($('create-project-error')); setText('create-project-error', '');
+    setDisabled('create-project-submit', true);
     dispatch('projects:create-requested', { name: name });
   }
-  function doAddMember() {
+  function doAddMember(ev) {
+    if (ev && ev.preventDefault) { try { ev.preventDefault(); } catch (e) {} }
     var now = Date.now(); if (now - lastAddAt < 800) return; lastAddAt = now;
     var pidRaw = $('members-project-id') ? $('members-project-id').value : currentMembersProjectId;
     var pid = parseInt(pidRaw, 10);
@@ -336,6 +346,7 @@
       if (!email && sel.selectedOptions && sel.selectedOptions[0]) email = sel.selectedOptions[0].textContent || null;
     }
     hide($('members-error')); setText('members-error', '');
+    setDisabled('add-member-btn', true);
     dispatch('projects:add-member-requested', { projectId: pid, userId: userId, email: email });
   }
   function bindDom() {
@@ -350,6 +361,7 @@
     if (form) form.addEventListener('submit', doCreate);
     var createBtn = $('create-project-submit');
     if (createBtn) {
+      createBtn.addEventListener('click', doCreate);
       try { createBtn.addEventListener('sh-click', doCreate); } catch (e) {}
     }
     var addBtn = $('add-member-btn');
@@ -365,6 +377,5 @@
       try { closeBtn.addEventListener('sh-click', closeMembersModal); } catch (e) {}
     }
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
