@@ -60,46 +60,53 @@ def _extract_id(inputs, src):
     return src.get('id')
 
 
+FEEDS = 'operations/todos'
+
+
+def _extract_action(inputs, transport):
+    candidates = []
+    for src in (inputs, transport):
+        if isinstance(src, dict):
+            candidates.append(src)
+            for _k in ('payload', 'body', 'data', 'params', 'path_params'):
+                _v = src.get(_k)
+                if isinstance(_v, dict):
+                    candidates.append(_v)
+        elif src is not None:
+            for _k in ('action', 'route_id'):
+                _v = getattr(src, _k, None)
+                if isinstance(_v, str) and _v.strip():
+                    return _v.strip()
+    for _src in candidates:
+        for _k in ('action', 'route_id'):
+            _v = _src.get(_k)
+            if isinstance(_v, str) and _v.strip():
+                return _v.strip()
+    return ''
+
+
 def validate_list_todos(inputs, transport):
+    if _extract_action(inputs, transport) != 'list_todos': return (True, '')
     return (True, '')
 
 
 def validate_health(inputs, transport):
+    if _extract_action(inputs, transport) != 'health': return (True, '')
     return (True, '')
 
 
 def validate_create_todo(inputs, transport):
-    src = _source(inputs)
-    if src.get('_invalid_json'):
-        return (False, 'invalid JSON')
-    if 'title' not in src or src.get('title') is None:
-        return (False, 'title is required')
-    title_raw = src.get('title')
-    if not isinstance(title_raw, str):
-        return (False, 'title must be a string')
-    title = title_raw.strip()
-    if len(title) < 1 or len(title) > 100:
-        return (False, 'title must be 1-100 characters')
+    if _extract_action(inputs, transport) != 'create_todo': return (True, '')
     return (True, '')
 
 
 def validate_update_todo(inputs, transport):
-    src = _source(inputs)
-    todo_id = _parse_id(_extract_id(inputs, src))
-    if todo_id is None:
-        return (False, 'todo not found')
-    if 'done' not in src:
-        return (False, 'done is required')
-    if type(src.get('done')) is not bool:
-        return (False, 'done must be a boolean')
+    if _extract_action(inputs, transport) != 'update_todo': return (True, '')
     return (True, '')
 
 
 def validate_delete_todo(inputs, transport):
-    src = _source(inputs)
-    todo_id = _parse_id(_extract_id(inputs, src))
-    if todo_id is None:
-        return (False, 'todo not found')
+    if _extract_action(inputs, transport) != 'delete_todo': return (True, '')
     return (True, '')
 
 

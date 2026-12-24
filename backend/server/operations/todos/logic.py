@@ -39,24 +39,19 @@ def _source(inputs):
 
 
 def _parse_id(value):
-    if value is None or isinstance(value, bool):
+    if isinstance(value, bool) or value is None:
         return None
-    if isinstance(value, int):
-        return value if value > 0 else None
     if isinstance(value, float):
-        if value.is_integer() and value > 0:
-            return int(value)
-        return None
-    if isinstance(value, str):
-        s = value.strip()
-        if not s:
+        if not value.is_integer():
             return None
-        # allow only digits (positive int)
-        if s.isdigit():
-            iv = int(s)
-            return iv if iv > 0 else None
+        value = int(value)
+    try:
+        id_int = int(value.strip() if isinstance(value, str) else value)
+    except (TypeError, ValueError):
         return None
-    return None
+    if id_int <= 0:
+        return None
+    return id_int
 
 
 def _normalize_todo(todo):
@@ -133,14 +128,12 @@ def handle(inputs, transport):
             if src.get("_invalid_json"):
                 return _error(400, "invalid JSON")
             # title required from src (body/payload/direct)
-            if "title" not in src or src.get("title") is None:
-                return _error(400, "title is required")
             title_raw = src.get("title")
             if not isinstance(title_raw, str):
-                return _error(400, "title must be a string")
+                return _error(400, "title is required")
             title = title_raw.strip()
             if len(title) < 1 or len(title) > 100:
-                return _error(400, "title must be 1-100 characters")
+                return _error(400, "title is required")
             try:
                 result = _call_db(transport, "create_todo", {"title": title})
             except Exception as e:

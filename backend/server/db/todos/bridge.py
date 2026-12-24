@@ -34,18 +34,27 @@ def _valid_id(value):
 
 
 def validate_list_todos(inputs, transport):
+    action = transport.get('action') if isinstance(transport, dict) else inputs.get('action') if isinstance(inputs, dict) else None
+    if action is not None and action != 'list_todos':
+        return (True, '')
     return (True, "")
 
 
 def validate_create_todo(inputs, transport):
+    action = transport.get('action') if isinstance(transport, dict) else inputs.get('action') if isinstance(inputs, dict) else None
+    if action is not None and action != 'create_todo':
+        return (True, '')
     data = _payload(inputs)
     title = data.get("title")
-    if not isinstance(title, str) or not title.strip():
-        return (False, "title must be a non-empty string")
+    if not isinstance(title, str) or not title.strip() or len(title.strip()) > 100:
+        return (False, "title must be a non-empty string with stripped length 1-100")
     return (True, "")
 
 
 def validate_get_todo(inputs, transport):
+    action = transport.get('action') if isinstance(transport, dict) else inputs.get('action') if isinstance(inputs, dict) else None
+    if action is not None and action != 'get_todo':
+        return (True, '')
     data = _payload(inputs)
     if not _valid_id(data.get("id")):
         return (False, "id must be a positive int")
@@ -53,6 +62,9 @@ def validate_get_todo(inputs, transport):
 
 
 def validate_update_todo(inputs, transport):
+    action = transport.get('action') if isinstance(transport, dict) else inputs.get('action') if isinstance(inputs, dict) else None
+    if action is not None and action != 'update_todo':
+        return (True, '')
     data = _payload(inputs)
     if "title" in data or "created_at" in data:
         return (False, "title/created_at updates not allowed")
@@ -64,6 +76,9 @@ def validate_update_todo(inputs, transport):
 
 
 def validate_delete_todo(inputs, transport):
+    action = transport.get('action') if isinstance(transport, dict) else inputs.get('action') if isinstance(inputs, dict) else None
+    if action is not None and action != 'delete_todo':
+        return (True, '')
     data = _payload(inputs)
     if not _valid_id(data.get("id")):
         return (False, "id must be a positive int")
