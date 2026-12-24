@@ -55,27 +55,15 @@ def _b64decode(s):
 def _get_header(inputs, name):
     if not isinstance(inputs, dict):
         return None
-    # direct authorization field only (canonical); no token/access_token fallback
-    for k in ('authorization', 'Authorization'):
-        if k in inputs and inputs.get(k):
-            v = str(inputs.get(k)).strip()
-            if v.lower().startswith('bearer '):
-                v = v[7:].strip()
-            if v:
-                return v
-    for hk in ('headers', '_headers', 'request_headers'):
-        hdrs = inputs.get(hk)
-        if isinstance(hdrs, dict):
-            for k, v in hdrs.items():
-                if str(k).lower() == name.lower() and v:
-                    val = str(v).strip()
-                    if val.lower().startswith('bearer '):
-                        val = val[7:].strip()
-                    return val
-    # nested request
-    req = inputs.get('_request') or inputs.get('request')
-    if isinstance(req, dict):
-        return _get_header(req, name)
+    target = str(name).lower()
+    for k, v in inputs.items():
+        if str(k).lower() == target and v:
+            return str(v)
+    hdrs = inputs.get('headers')
+    if isinstance(hdrs, dict):
+        for k, v in hdrs.items():
+            if str(k).lower() == target and v:
+                return str(v)
     return None
 
 
@@ -83,17 +71,20 @@ def _verify_token(inputs):
     auth = _get_header(inputs, 'authorization')
     if not auth:
         return None, 'unauthorized'
-    token = str(auth).strip()
-    if token.lower().startswith('bearer '):
-        token = token[7:].strip()
-    if not token:
+    auth = str(auth).strip()
+    if not auth.lower().startswith('bearer '):
+        return None, 'unauthorized'
+    token = auth[7:].strip()
+    if not token or len(token.split()) != 1:
         return None, 'unauthorized'
     parts = token.split('.')
     if len(parts) != 2:
         return None, 'unauthorized'
     payload_b64, sig_b64 = parts
+    if not payload_b64 or not sig_b64:
+        return None, 'unauthorized'
     try:
-        expected = hmac.new(str(_secret()).encode(), parts[0].encode(), hashlib.sha256).digest()
+        expected = hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()
         actual = base64.urlsafe_b64decode(sig_b64 + '=' * (-len(sig_b64) % 4))
         if not hmac.compare_digest(expected, actual):
             return None, 'unauthorized'

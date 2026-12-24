@@ -67,16 +67,9 @@ def _verify_token(inputs, transport):
     if not payload_b64 or not sig_b64:
         return None, 'invalid token'
     try:
-        expected_sig_b64 = base64.urlsafe_b64encode(hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()).decode().rstrip('=')
+        expected_digest = hmac.new(str(_secret()).encode(), payload_b64.encode(), hashlib.sha256).digest()
+        sig_ok = hmac.compare_digest(expected_digest, _b64url_decode(sig_b64))
     except Exception:
-        return None, 'invalid token'
-    try:
-        sig_ok = hmac.compare_digest(expected_sig_b64, sig_b64)
-        if not sig_ok:
-            sig_ok = hmac.compare_digest(_b64url_decode(expected_sig_b64), _b64url_decode(sig_b64))
-    except Exception:
-        return None, 'invalid token'
-    if not sig_ok:
         return None, 'invalid token'
     try:
         payload = json.loads(_b64url_decode(payload_b64))
