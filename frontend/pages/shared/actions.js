@@ -50,24 +50,19 @@
   try { var _p = lsGet('tk_selected_project_id'); if (_p != null && _p !== '') state.selected_project_id = _p; } catch (e) {}
   try { var _b = lsGet('tk_api_base_url'); if (_b) state.api_base_url = _b; } catch (e) {}
 
-  // Preserve values already readable from an existing tk.getState (except hydrated auth keys already set).
   try {
     if (host && typeof host.getState === 'function') {
       Object.keys(state).forEach(function (key) {
         try {
           var v = host.getState(key);
           if (typeof v !== 'undefined' && v !== null && v !== '') {
-            // Don't overwrite hydrated token/project with empty-ish; non-empty preserved values win.
             if (key === 'auth_token' && state.auth_token && !v) return;
             state[key] = v;
-          } else if (typeof v !== 'undefined' && key !== 'auth_token' && key !== 'selected_project_id' && key !== 'api_base_url') {
-            // Preserve explicit false/0/[]/null for non-hydrated keys only if host had them set intentionally is ambiguous; keep defaults.
           }
         } catch (e) {}
       });
     }
   } catch (e) {}
-  // Re-apply hydration if preserved value was empty
   try { if (!state.auth_token) { var _t2 = lsGet('tk_auth_token'); if (_t2) state.auth_token = _t2; } } catch (e) {}
   try { if (state.selected_project_id == null) { var _p2 = lsGet('tk_selected_project_id'); if (_p2 != null && _p2 !== '') state.selected_project_id = _p2; } } catch (e) {}
 
@@ -248,7 +243,6 @@
     return null;
   }
 
-  // Listen for unauthorized: clear auth and redirect to auth (except on auth page).
   try {
     if (!host.__tkUnauthorizedListenerInstalled && typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
       host.__tkUnauthorizedListenerInstalled = true;
@@ -262,7 +256,6 @@
     }
   } catch (e) {}
 
-  // Preserve existing members; overwrite only the ones this rebuild owns.
   function assign(name, value) { try { host[name] = value; } catch (e) {} }
   assign('getState', getState);
   assign('setState', setState);

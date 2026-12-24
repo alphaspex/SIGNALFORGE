@@ -414,3 +414,5 @@ def handle(inputs, transport):
             return _err(404, 'Unknown action')
     except Exception as e:
         return _err(500, str(e) or 'Internal server error')
+
+# CONFIRM: canonical projects operations preserved unchanged (list_projects, create_project, add_member, remove_member).

@@ -23,7 +23,6 @@ def _get_secret():
 
 
 def _extract_token(inputs, transport):
-    # Search common locations for Authorization header / token
     candidates = []
     if isinstance(inputs, dict):
         candidates.append(inputs.get('authorization'))
@@ -35,7 +34,6 @@ def _extract_token(inputs, transport):
             for k, v in headers.items():
                 if isinstance(k, str) and k.lower() == 'authorization':
                     candidates.append(v)
-        # nested params/headers containers
         for container_key in ('_headers', 'request', 'meta'):
             c = inputs.get(container_key)
             if isinstance(c, dict):
@@ -108,20 +106,6 @@ def _err(status, message):
     return {'error': message, '_response': {'status': status, 'body': {'error': message}}}
 
 
-def _call_db(transport, table, action, payload):
-    call = transport.get('call_db') if isinstance(transport, dict) else None
-    if call is None:
-        raise RuntimeError('call_db unavailable')
-    try:
-        return call(table, action, payload)
-    except Exception:
-        # Fallback to db/<table> naming if short name rejected
-        alt = table if table.startswith('db/') else 'db/' + table
-        if alt != table:
-            return call(alt, action, payload)
-        raise
-
-
 def _parse_task_id(inputs):
     raw = None
     if isinstance(inputs, dict):
@@ -133,7 +117,6 @@ def _parse_task_id(inputs):
         if raw is None and isinstance(inputs.get('path_params'), dict):
             raw = inputs['path_params'].get('id') or inputs['path_params'].get('task_id')
     try:
-        # Reject floats/bools and non-integer strings
         if isinstance(raw, bool):
             return None
         if isinstance(raw, float) and not raw.is_integer():
@@ -147,9 +130,8 @@ def _parse_task_id(inputs):
 
 
 def _check_membership(transport, task_id, auth):
-    # Returns (task, error_response_or_None)
     try:
-        res = _call_db(transport, 'tasks', 'get_task_by_id', {'id': task_id})
+        res = transport['call_db']('db/tasks', 'get_task_by_id', {'id': task_id})
     except Exception:
         return None, _err(404, 'task not found')
     if not isinstance(res, dict) or not res.get('found') or not isinstance(res.get('task'), dict):
@@ -163,7 +145,7 @@ def _check_membership(transport, task_id, auth):
     except Exception:
         return None, _err(403, 'forbidden')
     try:
-        mres = _call_db(transport, 'memberships', 'get_membership', {'project_id': project_id, 'user_id': auth['user_id']})
+        mres = transport['call_db']('db/memberships', 'get_membership', {'project_id': project_id, 'user_id': auth['user_id']})
     except Exception:
         return None, _err(403, 'forbidden')
     if not isinstance(mres, dict) or not mres.get('found'):
@@ -175,13 +157,7 @@ def _shape_comment(c, fallback=None):
     fallback = fallback or {}
     if not isinstance(c, dict):
         c = {}
-    return {
-        'id': c.get('id', fallback.get('id')),
-        'task_id': c.get('task_id', fallback.get('task_id')),
-        'user_id': c.get('user_id', fallback.get('user_id')),
-        'body': c.get('body', fallback.get('body')),
-        'created_at': c.get('created_at', fallback.get('created_at')),
-    }
+    return {'id': c.get('id', fallback.get('id')), 'task_id': c.get('task_id', fallback.get('task_id')), 'user_id': c.get('user_id', fallback.get('user_id')), 'body': c.get('body', fallback.get('body')), 'created_at': c.get('created_at', fallback.get('created_at'))}
 
 
 def handle(inputs, transport):
@@ -190,7 +166,6 @@ def handle(inputs, transport):
     if not isinstance(transport, dict):
         transport = {}
     action = transport.get('action') or inputs.get('action')
-    # Infer action from method/path if not explicit (best effort, explicit takes precedence)
     if not action:
         method = str(inputs.get('method') or '').upper()
         path = str(inputs.get('path') or inputs.get('route') or '')
@@ -209,7 +184,7 @@ def handle(inputs, transport):
         if err:
             return err
         try:
-            res = _call_db(transport, 'comments', 'list_comments_by_task', {'task_id': task_id})
+            res = transport['call_db']('db/comments', 'list_comments_by_task', {'task_id': task_id})
         except Exception:
             return _err(500, 'internal error')
         comments = []
@@ -238,10 +213,8 @@ def handle(inputs, transport):
         body = inputs.get('body')
         if not isinstance(body, str) or not body.strip():
             return _err(400, 'body is required')
-        body = body.strip() if False else body
-        # Preserve original body but ensure non-empty after strip check above
         try:
-            res = _call_db(transport, 'comments', 'create_comment', {'task_id': task_id, 'user_id': auth['user_id'], 'body': body})
+            res = transport['call_db']('db/comments', 'create_comment', {'task_id': task_id, 'user_id': auth['user_id'], 'body': body})
         except Exception:
             return _err(500, 'internal error')
         if isinstance(res, dict) and res.get('error'):
@@ -257,7 +230,6 @@ def handle(inputs, transport):
                 shaped['id'] = res['id']
         else:
             shaped = _shape_comment({}, fallback)
-        # Fill missing fields from request/auth
         if shaped.get('task_id') is None:
             shaped['task_id'] = task_id
         if shaped.get('user_id') is None:

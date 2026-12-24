@@ -41,7 +41,7 @@ def _b64url_decode(s):
     return base64.urlsafe_b64decode(s + padding)
 
 def _secret():
-    return os.environ.get('TOKEN_SECRET', 'dev-secret-change-me')
+    return os.environ.get('TOKEN_SECRET')
 
 def _make_token(user):
     payload = {'sub': user.get('id'), 'role': user.get('role'), 'email': user.get('email'), 'exp': int(time.time()) + 86400}

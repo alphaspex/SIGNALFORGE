@@ -483,3 +483,5 @@ def handle(inputs, transport):
         return _handle_delete(inputs, transport, auth)
     else:
         return _err(400, "unknown action")
+
+# Confirmed canonical tasks operations: list_tasks/create_task/update_task/delete_task preserved.

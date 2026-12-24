@@ -605,9 +605,7 @@
           }
         }
       },
-      "data": [
-        "users"
-      ],
+      "data": [],
       "db_calls": [],
       "inputs": {
         "email": "string?",
@@ -848,7 +846,7 @@
         "create_comment": {
           "inputs": {
             "authorization": "string?",
-            "body": "string",
+            "body": "string?",
             "id": "string"
           },
           "outputs": {
@@ -870,6 +868,7 @@
         "list_comments": {
           "inputs": {
             "authorization": "string?",
+            "body": "string?",
             "id": "string"
           },
           "outputs": {
@@ -885,12 +884,9 @@
         "db/tasks"
       ],
       "inputs": {
-        "action": "string?",
         "authorization": "string?",
         "body": "string?",
-        "headers": "dict?",
-        "id": "string?",
-        "task_id": "int?"
+        "id": "string?"
       },
       "outputs": {
         "body": "string?",
@@ -1212,9 +1208,9 @@
           "inputs": {
             "authorization": "string?",
             "body": "dict?",
-            "headers": "dict?",
             "id": "string?",
-            "project_id": "string?"
+            "project_id": "string?",
+            "query": "dict?"
           },
           "outputs": {
             "assignee_id": "int?",
@@ -1231,7 +1227,7 @@
         "delete_task": {
           "inputs": {
             "authorization": "string?",
-            "headers": "dict?",
+            "body": "dict?",
             "id": "string?",
             "task_id": "string?"
           },
@@ -1245,7 +1241,7 @@
         "list_tasks": {
           "inputs": {
             "authorization": "string?",
-            "headers": "dict?",
+            "body": "dict?",
             "id": "string?",
             "project_id": "string?",
             "query": "dict?"
@@ -1262,7 +1258,6 @@
           "inputs": {
             "authorization": "string?",
             "body": "dict?",
-            "headers": "dict?",
             "id": "string?",
             "task_id": "string?"
           },
@@ -1288,10 +1283,8 @@
         "db/users"
       ],
       "inputs": {
-        "action": "string?",
         "authorization": "string?",
         "body": "dict?",
-        "headers": "dict?",
         "id": "string?",
         "project_id": "string?",
         "query": "dict?",
