@@ -108,10 +108,13 @@ def _verify_token(inputs, transport):
         user_id = int(sub)
     except Exception:
         return None, 'invalid token'
-    role = payload.get('role')
-    if not isinstance(role, str):
+    email = payload.get('email')
+    if not isinstance(email, str) or not email.strip():
         return None, 'invalid token'
-    return {'user_id': user_id, 'role': role, 'payload': payload}, None
+    role = payload.get('role')
+    if not isinstance(role, str) or not role.strip():
+        return None, 'invalid token'
+    return {'user_id': user_id, 'email': email, 'role': role, 'payload': payload}, None
 
 
 def _err(status, message):

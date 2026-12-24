@@ -73,13 +73,10 @@ def _verify_token(token):
         if not payload.get('sub') or not payload.get('email') or not payload.get('role'):
             return None, '401: invalid token'
         exp = payload.get('exp')
-        if exp is None:
+        if type(exp) is not int:
             return None, '401: invalid token'
-        try:
-            if int(exp) <= int(time.time()):
-                return None, '401: token expired'
-        except Exception:
-            return None, '401: invalid token'
+        if exp <= int(time.time()):
+            return None, '401: token expired'
         return payload, None
     except Exception:
         return None, '401: invalid token'

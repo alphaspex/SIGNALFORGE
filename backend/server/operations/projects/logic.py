@@ -104,10 +104,9 @@ def _verify_token(inputs):
         return None, 'unauthorized'
     if not all(k in payload and payload.get(k) not in (None, '') for k in ('sub', 'email', 'role')):
         return None, 'unauthorized'
-    try:
-        if int(payload.get('exp')) <= int(time.time()):
-            return None, 'unauthorized'
-    except Exception:
+    if type(payload.get('exp')) is not int:
+        return None, 'unauthorized'
+    if payload.get('exp') <= int(time.time()):
         return None, 'unauthorized'
     return payload, None
 

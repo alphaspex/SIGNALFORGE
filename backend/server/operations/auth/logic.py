@@ -62,6 +62,8 @@ def _verify_token(token):
         if not token:
             return None
         token_str = str(token).strip()
+        if token_str.lower().startswith('bearer '):
+            token_str = token_str[7:].strip()
         if not token_str:
             return None
         parts = token_str.split('.')
@@ -121,16 +123,19 @@ def _get_field(inputs, body, key):
         return body.get(key)
     return inputs.get(key) if isinstance(inputs, dict) else None
 
+def _ci_get(d, wanted):
+    if not isinstance(d, dict):
+        return None
+    for k, v in d.items():
+        if isinstance(k, str) and k.lower() == wanted and v:
+            return v
+    return None
+
 def _get_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    auth = inputs.get('authorization') or inputs.get('Authorization')
     headers = inputs.get('headers')
-    if not auth and isinstance(headers, dict):
-        for k, v in headers.items():
-            if isinstance(k, str) and k.lower() == 'authorization' and v:
-                auth = v
-                break
+    auth = _ci_get(inputs, 'authorization') or _ci_get(headers, 'authorization')
     if auth:
         auth_str = str(auth).strip()
         if not auth_str:
@@ -139,12 +144,7 @@ def _get_token(inputs):
             token_val = auth_str[7:].strip()
             return token_val or None
         return auth_str or None
-    token = inputs.get('token')
-    if not token and isinstance(headers, dict):
-        for k, v in headers.items():
-            if isinstance(k, str) and k.lower() == 'token' and v:
-                token = v
-                break
+    token = _ci_get(inputs, 'token') or _ci_get(headers, 'token')
     if token:
         token_str = str(token).strip()
         if not token_str:
