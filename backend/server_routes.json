@@ -5,48 +5,7 @@
         "operations/todos"
       ],
       "response_format": "json",
-      "routes": [
-        {
-          "action": "list_todos",
-          "auth": "public",
-          "method": "POST",
-          "path": "/list_todos",
-          "route_id": "list_todos",
-          "rules": []
-        },
-        {
-          "action": "create_todo",
-          "auth": "public",
-          "method": "POST",
-          "path": "/create_todo",
-          "route_id": "create_todo",
-          "rules": []
-        },
-        {
-          "action": "get_todo",
-          "auth": "public",
-          "method": "POST",
-          "path": "/get_todo",
-          "route_id": "get_todo",
-          "rules": []
-        },
-        {
-          "action": "update_todo",
-          "auth": "public",
-          "method": "POST",
-          "path": "/update_todo",
-          "route_id": "update_todo",
-          "rules": []
-        },
-        {
-          "action": "delete_todo",
-          "auth": "public",
-          "method": "POST",
-          "path": "/delete_todo",
-          "route_id": "delete_todo",
-          "rules": []
-        }
-      ],
+      "routes": [],
       "rules": [
         {
           "action": "list_todos",
@@ -126,9 +85,7 @@
           }
         }
       },
-      "data": [
-        "todos"
-      ],
+      "data": [],
       "db_calls": [],
       "inputs": {
         "action": "string?",
@@ -295,9 +252,7 @@
           }
         }
       },
-      "data": [
-        "todos"
-      ],
+      "data": [],
       "db_calls": [
         "todos"
       ],

@@ -92,7 +92,7 @@ def _call_db(transport, action, payload):
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
         inputs = {}
-    # PORT read only if needed, never hardcoded
+    # PORT read only if needed, never hardcoded (via os.environ)
     _port = os.environ.get("PORT")
     action = None
     if isinstance(transport, dict):

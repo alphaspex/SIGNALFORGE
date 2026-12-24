@@ -1,14 +1,12 @@
-# Testament: Bridge for db/todos - ALLOWED_CALLERS=['operations/todos'] only via transport call_db, no public HTTP routes. ROUTES have non-empty route_id and path starting with '/' for list_todos/create_todo/get_todo/update_todo/delete_todo mapping to logic.py handlers. RULES per-action: list_todos allow empty/None; create_todo title:str non-empty after strip; get_todo id:int reject bool/non-int/<=0; update_todo id:int and done:bool (reject int 0/1, reject title/created_at updates); delete_todo id:int. Reject disallowed callers, unknown actions, invalid payloads without executing SQL. done preserved as bool by logic.py. No SQL, no DB drivers, no server.* imports in bridge.
+# Testament: Bridge for db/todos - ALLOWED_CALLERS=['operations/todos'] only via transport call_db, no public HTTP routes. ROUTES=[] empty. RULES per-action: list_todos allow empty/None; create_todo title:str non-empty after strip; get_todo id:int reject bool/non-int/<=0; update_todo id:int and done:bool (reject int 0/1, reject title/created_at updates); delete_todo id:int. Reject disallowed callers, unknown actions, invalid payloads without executing SQL. done preserved as bool by logic.py. No SQL, no DB drivers, no server.* imports in bridge.
+
+FEEDS = "db/todos"
 
 ALLOWED_CALLERS = ["operations/todos"]
 
-ROUTES = [
-    {"route_id": "list_todos", "path": "/list_todos", "action": "list_todos", "handler": "list_todos"},
-    {"route_id": "create_todo", "path": "/create_todo", "action": "create_todo", "handler": "create_todo"},
-    {"route_id": "get_todo", "path": "/get_todo", "action": "get_todo", "handler": "get_todo"},
-    {"route_id": "update_todo", "path": "/update_todo", "action": "update_todo", "handler": "update_todo"},
-    {"route_id": "delete_todo", "path": "/delete_todo", "action": "delete_todo", "handler": "delete_todo"},
-]
+OUTBOUND_BRIDGES = []
+
+ROUTES = []
 
 RULES = [
     {"action": "list_todos", "fn": "validate_list_todos"},
