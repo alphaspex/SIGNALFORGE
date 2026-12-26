@@ -13,7 +13,7 @@ services:
       PORT: "${PORT:-8080}"
       DATABASE_PATH: "/tmp/ephemeral_auction.db"
       PYTHONUNBUFFERED: "1"
-      TITANKRON_FRONTEND_DIR: "/app/"
+      TITANKRON_FRONTEND_DIR: "/app/frontend/"
     restart: "no"
     healthcheck:
       test: ["CMD", "sh", "-c", "python -c \"import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/health',timeout=2)\" || python -c \"import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/_framework/health',timeout=2)\""]

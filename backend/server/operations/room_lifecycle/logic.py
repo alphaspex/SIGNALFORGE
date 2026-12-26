@@ -59,8 +59,35 @@ def _now_iso():
 def _is_int(v):
     return type(v) is int
 
+def _full_result(status_code=200, status='ok', error='', message='', room=None, participant=None, participants=None, items=None, bids=None, votes=None, finalization=None, session_token='', server_time=None):
+    try:
+        _sc = int(status_code)
+    except Exception:
+        _sc = 200
+    if server_time is None:
+        _st = _now_iso()
+    elif isinstance(server_time, str):
+        _st = server_time
+    else:
+        _st = ''
+    return {
+        'bids': bids if isinstance(bids, list) else [],
+        'error': error if isinstance(error, str) else '',
+        'finalization': finalization,
+        'items': items if isinstance(items, list) else [],
+        'message': message if isinstance(message, str) else '',
+        'participant': participant if isinstance(participant, dict) else {},
+        'participants': participants if isinstance(participants, list) else [],
+        'room': room if isinstance(room, dict) else {},
+        'server_time': _st,
+        'session_token': session_token if isinstance(session_token, str) else '',
+        'status': status,
+        'status_code': _sc,
+        'votes': votes if isinstance(votes, list) else [],
+    }
+
 def _err(status, error, message):
-    return {"status": status, "status_code": status, "error": error, "message": str(message)}
+    return _full_result(status_code=status, status=status, error=str(error), message=str(message))
 
 def _trim_str(v):
     if not isinstance(v, str):
@@ -217,12 +244,13 @@ def _participant_out(p, fallback=None):
         'room_id': p.get('room_id') or fb.get('room_id'),
         'display_name': p.get('display_name') or fb.get('display_name'),
         'role': p.get('role') or fb.get('role'),
+        'session_token': p.get('session_token') or fb.get('session_token') or '',
         'created_at': p.get('created_at') or fb.get('created_at'),
     }
 
 def _room_out(room):
     if not isinstance(room, dict):
-        return room
+        return {}
     phase = room.get('phase')
     vl = room.get('voting_locked')
     if isinstance(vl, bool):
@@ -357,7 +385,10 @@ def _handle_create_room(inputs, transport):
             return _err(400, 'bad_request', str(pres.get('message') or pres.get('error')))
         return _err(400, 'bad_request', 'failed to create participant')
     _audit_single(transport, room.get('id'), 'room_created', participant, now, {'room_id': room.get('id'), 'title': title})
-    return {'status_code': 201, 'room': room, 'participant': _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner'}), 'session_token': token}
+    _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner', 'session_token': token})
+    _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token
+    _pout['session_token'] = _tok
+    return _full_result(status_code=201, status='ok', error='', message='Room created', room=_room_out(room), participant=_pout, session_token=_tok, participants=[_pout], bids=[], items=[], votes=[], finalization=None, server_time=_now_iso())
 
 def _handle_join_room(inputs, transport):
     rl = _rate_limit_join(inputs)
@@ -403,7 +434,14 @@ def _handle_join_room(inputs, transport):
             return _err(409, 'conflict', msg)
         return _err(409, 'conflict', 'failed to join room')
     _audit_single(transport, room.get('id'), 'participant_joined', participant, now, {'room_id': room.get('id')})
-    return {'status_code': 201, 'room': room, 'participant': _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': requested_role}), 'session_token': token}
+    _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': requested_role, 'session_token': token})
+    _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token
+    _pout['session_token'] = _tok
+    try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room.get('id')})
+    except Exception: _pres = None
+    _plist = _list_result(_pres, 'participants')
+    if not _plist: _plist = [_pout]
+    return _full_result(status_code=201, status='ok', error='', message='Joined room', room=_room_out(room), participant=_pout, session_token=_tok, participants=_plist, bids=[], items=[], votes=[], finalization=None, server_time=_now_iso())
 
 def _list_result(result, key):
     if isinstance(result, list):
@@ -512,7 +550,9 @@ def _handle_get_room_state(inputs, transport):
             vc = vc.get('count') if _is_int(vc.get('count')) else (vc.get('vote_count') if _is_int(vc.get('vote_count')) else 0)
         enriched['vote_count'] = vc if _is_int(vc) else 0
         items.append(enriched)
-    return {'status_code': 200, 'room': _room_out(room), 'server_time': now, 'participants': participants, 'items': items, 'bids': bids, 'votes': votes, 'finalization': finalization if finalization is not None else None}
+    _pout = _participant_out(participant) if isinstance(participant, dict) and participant else {}
+    _tok = _extract_token(inputs) or (participant.get('session_token') if isinstance(participant, dict) else '') or ''
+    return _full_result(status_code=200, status='ok', error='', message='', room=_room_out(room), participant=_pout, session_token=_tok if isinstance(_tok, str) else '', participants=participants, items=items, bids=bids, votes=votes, finalization=finalization if finalization is not None else None, server_time=now)
 
 def _phase_action_value(inputs):
     for k in ('phase_action', 'body_action', 'requested_action'):
@@ -590,7 +630,17 @@ def _handle_change_phase(inputs, transport):
         if isinstance(effective_room, dict) and not effective_room.get('finalized_at'):
             r2 = _get_room(transport, room_id)
             if r2: effective_room = r2
-    return {'status_code': 200, 'room': effective_room, 'finalization': finalization}
+    _pout = _participant_out(participant)
+    _tok = _extract_token(inputs) or (participant.get('session_token') if isinstance(participant, dict) else '') or ''
+    try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room_id})
+    except Exception: _pres = None
+    try: _ires = _call_db(transport, 'db/items', 'list_by_room', {'room_id': room_id})
+    except Exception: _ires = None
+    try: _bres = _call_db(transport, 'db/bids', 'list_by_room', {'room_id': room_id})
+    except Exception: _bres = None
+    try: _vres = _call_db(transport, 'db/votes', 'list_by_room', {'room_id': room_id})
+    except Exception: _vres = None
+    return _full_result(status_code=200, status='ok', error='', message='', room=_room_out(effective_room), participant=_pout, session_token=_tok if isinstance(_tok, str) else '', participants=_list_result(_pres, 'participants'), items=_list_result(_ires, 'items'), bids=_list_result(_bres, 'bids'), votes=_list_result(_vres, 'votes'), finalization=finalization, server_time=_now_iso())
 
 def _handle_close_room(inputs, transport):
     participant, e = auth_from_header(inputs, transport)
@@ -609,7 +659,17 @@ def _handle_close_room(inputs, transport):
     old_phase = room.get('phase')
     effective, expired, fin_lazy = lazy_ttl(room, transport, now, actor=participant, mutate=True)
     if expired:
-        return {'status_code': 200, 'room': effective, 'finalization': fin_lazy}
+        _pout = _participant_out(participant)
+        _tok = _extract_token(inputs) or (participant.get('session_token') if isinstance(participant, dict) else '') or ''
+        try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room_id})
+        except Exception: _pres = None
+        try: _ires = _call_db(transport, 'db/items', 'list_by_room', {'room_id': room_id})
+        except Exception: _ires = None
+        try: _bres = _call_db(transport, 'db/bids', 'list_by_room', {'room_id': room_id})
+        except Exception: _bres = None
+        try: _vres = _call_db(transport, 'db/votes', 'list_by_room', {'room_id': room_id})
+        except Exception: _vres = None
+        return _full_result(status_code=200, status='ok', error='', message='', room=_room_out(effective), participant=_pout, session_token=_tok if isinstance(_tok, str) else '', participants=_list_result(_pres, 'participants'), items=_list_result(_ires, 'items'), bids=_list_result(_bres, 'bids'), votes=_list_result(_vres, 'votes'), finalization=fin_lazy, server_time=_now_iso())
     if isinstance(effective, dict) and effective.get('phase') == 'closed':
         finalization = None
         try:
@@ -621,7 +681,17 @@ def _handle_close_room(inputs, transport):
                 fres2 = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room_id, 'now': now, 'action': 'compute_and_store'})
                 finalization = _normalize_finalization(fres2)
             except Exception: pass
-        return {'status_code': 200, 'room': effective, 'finalization': finalization}
+        _pout = _participant_out(participant)
+        _tok = _extract_token(inputs) or (participant.get('session_token') if isinstance(participant, dict) else '') or ''
+        try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room_id})
+        except Exception: _pres = None
+        try: _ires = _call_db(transport, 'db/items', 'list_by_room', {'room_id': room_id})
+        except Exception: _ires = None
+        try: _bres = _call_db(transport, 'db/bids', 'list_by_room', {'room_id': room_id})
+        except Exception: _bres = None
+        try: _vres = _call_db(transport, 'db/votes', 'list_by_room', {'room_id': room_id})
+        except Exception: _vres = None
+        return _full_result(status_code=200, status='ok', error='', message='', room=_room_out(effective), participant=_pout, session_token=_tok if isinstance(_tok, str) else '', participants=_list_result(_pres, 'participants'), items=_list_result(_ires, 'items'), bids=_list_result(_bres, 'bids'), votes=_list_result(_vres, 'votes'), finalization=finalization, server_time=_now_iso())
     room = effective; old_phase = room.get('phase')
     try: ures = _call_db(transport, 'db/rooms', 'update_phase', {'room_id': room_id, 'phase': 'closed'})
     except Exception as ex: return _err(400, 'bad_request', str(ex))
@@ -645,7 +715,17 @@ def _handle_close_room(inputs, transport):
         r2 = _get_room(transport, room_id)
         if r2 and r2.get('finalized_at'): effective_room = r2
         elif r2 and isinstance(effective_room, dict) and effective_room.get('phase') is None: effective_room = r2
-    return {'status_code': 200, 'room': effective_room, 'finalization': finalization}
+    _pout = _participant_out(participant)
+    _tok = _extract_token(inputs) or (participant.get('session_token') if isinstance(participant, dict) else '') or ''
+    try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room_id})
+    except Exception: _pres = None
+    try: _ires = _call_db(transport, 'db/items', 'list_by_room', {'room_id': room_id})
+    except Exception: _ires = None
+    try: _bres = _call_db(transport, 'db/bids', 'list_by_room', {'room_id': room_id})
+    except Exception: _bres = None
+    try: _vres = _call_db(transport, 'db/votes', 'list_by_room', {'room_id': room_id})
+    except Exception: _vres = None
+    return _full_result(status_code=200, status='ok', error='', message='', room=_room_out(effective_room), participant=_pout, session_token=_tok if isinstance(_tok, str) else '', participants=_list_result(_pres, 'participants'), items=_list_result(_ires, 'items'), bids=_list_result(_bres, 'bids'), votes=_list_result(_vres, 'votes'), finalization=finalization, server_time=_now_iso())
 
 def handle(inputs, transport):
     if not isinstance(inputs, dict):

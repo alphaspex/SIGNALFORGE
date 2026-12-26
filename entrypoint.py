@@ -1,30 +1,35 @@
 #!/usr/bin/env python3
 """Deployment entrypoint owned by infra.
 
-Root-cause context: the framework server logs that it is listening on
-0.0.0.0:$PORT, but the only guaranteed framework health route is
-GET /_framework/health. Bare GET /health is not guaranteed by
-backend/_framework/http_server.py unless routes.json dispatch reaches
-operations/room_lifecycle, so Render's independent GET :$PORT/health
-check can fail (404) even while the process is listening and the Docker
-HEALTHCHECK fallback to /_framework/health masks it locally.
+Preserved health contract (live-verified 200):
+- GET/HEAD /health answered here with 200 JSON once child
+  GET /_framework/health is ready, no auth/session/DB dependency.
+- GET /_framework/health proxied unchanged to child.
 
-This wrapper does not edit _framework/* and adds no new public route
-beyond the already-canonical GET /health:
-- starts backend/_framework/http_server.py as a child on a free
-  loopback-only internal port (HOST=127.0.0.1, PORT=<internal>);
-- binds the public socket on HOST (default 0.0.0.0) : PORT
-  (host-provided PORT, e.g. Render 10000; 8080 only if PORT unset);
-- answers GET/HEAD /health itself with 200 JSON once the child
-  framework health route is ready, with no auth/session/DB dependency;
-- proxies every other request unchanged (method, path+query, headers,
-  body, status, response headers/body) to the child, so
-  GET /_framework/health, GET /, static UI and /api/* behave as before;
-- forwards SIGTERM/SIGINT to the child for graceful shutdown.
-Stdlib only.
+Root/page serving fix (no _framework/* edit, no route-contract change):
+- Public socket 0.0.0.0:$PORT (host PORT honored, 8080 only if unset)
+  proxies every non-/health request unchanged to the child framework
+  server on a free loopback port. This explicitly includes GET /,
+  GET /page/home, GET /page/room, GET /page/results, /pages/*,
+  /assets/*, /_framework/* static assets and /api/* -- none are
+  swallowed or 404'd by this entrypoint.
+- Root cause of live 404 'No route registered' for / and /page/home
+  while health was 200: TITANKRON_FRONTEND_DIR=/app/ pointed the child
+  at the container root, which has no index.html/pages_manifest.json
+  (they live in /app/frontend/), so the child's static-frontend
+  serving never engaged. Fix: resolve the real frontend dir
+  (env only if it actually contains index.html/pages_manifest.json,
+  else <root>/frontend) and pass that resolved dir to the child.
+- Defence-in-depth at this infra layer only: if the child still
+  returns 404 for a non-API GET/HEAD page/static path, serve the
+  matching existing file from the resolved frontend dir (e.g.
+  / -> index.html, /page/home -> pages/home/home.html) instead of
+  propagating the 404. /api/* 404s are never masked.
+- Forwards SIGTERM/SIGINT to the child. Stdlib only.
 """
 import http.client
 import http.server
+import mimetypes
 import os
 import signal
 import socket
@@ -48,6 +53,66 @@ HOP_BY_HOP = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
     "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
 }
+
+
+def resolve_frontend_dir():
+    candidates = []
+    env_dir = os.environ.get("TITANKRON_FRONTEND_DIR")
+    if env_dir:
+        candidates.append(env_dir)
+    candidates.append(os.path.join(ROOT, "frontend"))
+    candidates.append(os.path.join(ROOT, "backend", "..", "frontend"))
+    candidates.append(ROOT)
+    for cand in candidates:
+        cand_abs = os.path.abspath(cand)
+        if os.path.isfile(os.path.join(cand_abs, "index.html")) or os.path.isfile(os.path.join(cand_abs, "pages_manifest.json")):
+            return cand_abs
+    fallback = os.path.join(ROOT, "frontend")
+    if os.path.isdir(fallback):
+        return os.path.abspath(fallback)
+    return os.path.abspath(env_dir) if env_dir else ROOT
+
+
+FRONTEND_DIR = resolve_frontend_dir()
+
+
+def static_fallback_path(url_path):
+    if url_path.startswith("/api/") or url_path in ("/health", "/_framework/health"):
+        return None
+    decoded = urllib.parse.unquote(url_path)
+    candidates = []
+    if decoded in ("", "/"):
+        candidates.append("index.html")
+    elif decoded.startswith("/page/"):
+        name = decoded[len("/page/"):].strip("/")
+        if name and "/" not in name:
+            candidates.extend([
+                os.path.join("pages", name, name + ".html"),
+                os.path.join("pages", name + ".html"),
+                os.path.join("pages", name, "index.html"),
+                name + ".html",
+                os.path.join("page", name + ".html"),
+            ])
+        else:
+            candidates.append(decoded.lstrip("/"))
+    elif decoded.startswith(("/pages/", "/assets/", "/_framework/", "/shared/")):
+        candidates.append(decoded.lstrip("/"))
+    else:
+        ext = os.path.splitext(decoded)[1].lower()
+        if ext in {".html", ".js", ".css", ".json", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".txt", ".map"}:
+            candidates.append(decoded.lstrip("/"))
+        else:
+            return None
+    for rel in candidates:
+        abs_path = os.path.abspath(os.path.join(FRONTEND_DIR, rel))
+        try:
+            if os.path.commonpath([abs_path, FRONTEND_DIR]) != FRONTEND_DIR:
+                continue
+        except ValueError:
+            continue
+        if os.path.isfile(abs_path):
+            return abs_path
+    return None
 
 
 def free_port():
@@ -97,8 +162,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def _send_file(self, path):
+        with open(path, "rb") as fh:
+            data = fh.read()
+        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
     def _handle(self):
         parsed = urllib.parse.urlparse(self.path)
+        # Preserved exactly: canonical health answered here.
         if parsed.path == "/health" and self.command in ("GET", "HEAD"):
             if READY.is_set():
                 self._send_json(200, '{"status":"ok"}')
@@ -108,6 +185,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not READY.is_set():
             self._send_json(503, '{"status":"starting"}')
             return
+        # Everything else -- /, /page/home, /page/room, /page/results,
+        # page/shared static assets, /_framework/health, /api/* -- is
+        # forwarded to the child unchanged (method, path+query,
+        # headers, body). No non-API GET page route is swallowed here.
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
         headers = {}
@@ -122,8 +203,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             conn.request(self.command, self.path, body=body, headers=headers)
             resp = conn.getresponse()
             data = resp.read()
-            self.send_response(resp.status, resp.reason)
-            for key, value in resp.getheaders():
+            status = resp.status
+            reason = resp.reason
+            resp_headers = resp.getheaders()
+            if status == 404 and self.command in ("GET", "HEAD"):
+                fallback = static_fallback_path(parsed.path)
+                if fallback:
+                    print(f"entrypoint: child 404 for {parsed.path}; serving static fallback {fallback}", flush=True)
+                    self._send_file(fallback)
+                    return
+            self.send_response(status, reason)
+            for key, value in resp_headers:
                 if key.lower() not in HOP_BY_HOP:
                     self.send_header(key, value)
             self.send_header("Content-Length", str(len(data)))
@@ -137,7 +227,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 pass
         finally:
-            conn.close()
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     do_GET = _handle
     do_POST = _handle
@@ -169,6 +262,9 @@ def main():
     env["PORT"] = str(INTERNAL_PORT)
     env.setdefault("PYTHONUNBUFFERED", "1")
     env["PYTHONUNBUFFERED"] = "1"
+    # Point child at the real frontend dir (contains index.html),
+    # not the container root /app/ which caused / and /page/* 404s.
+    env["TITANKRON_FRONTEND_DIR"] = FRONTEND_DIR + os.sep
     CHILD_PROC = subprocess.Popen([sys.executable, CHILD], cwd=ROOT, env=env)
     threading.Thread(target=wait_ready, args=(CHILD_PROC,), daemon=True).start()
 
@@ -185,7 +281,7 @@ def main():
     signal.signal(signal.SIGINT, _term)
     SERVER = http.server.ThreadingHTTPServer((HOST, PORT), Handler)
     SERVER.daemon_threads = True
-    print(f"entrypoint: listening on http://{HOST}:{PORT} proxying to 127.0.0.1:{INTERNAL_PORT} child=backend/_framework/http_server.py GET /health guaranteed here; /_framework/health proxied", flush=True)
+    print(f"entrypoint: listening on http://{HOST}:{PORT} proxying to 127.0.0.1:{INTERNAL_PORT} child=backend/_framework/http_server.py frontend_dir={FRONTEND_DIR} GET /health guaranteed here; /, /page/*, /_framework/health, /api/* proxied unchanged", flush=True)
     try:
         while True:
             if CHILD_PROC.poll() is not None:
