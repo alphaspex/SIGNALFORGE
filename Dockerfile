@@ -16,14 +16,7 @@ COPY . /app
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=3s --timeout=2s --start-period=3s --retries=6 CMD python -c "import os,sys,urllib.request; p=os.environ.get('PORT','8080'); ok=False
-for path in ('/health','/_framework/health'):
- try:
-  ok=urllib.request.urlopen('http://127.0.0.1:'+p+path,timeout=2).status==200
- except Exception:
-  ok=False
- if ok: break
-sys.exit(0 if ok else 1)"
+HEALTHCHECK --interval=3s --timeout=2s --start-period=3s --retries=6 CMD-SHELL python -c "import os,urllib.request;p=os.environ.get('PORT','8080');urllib.request.urlopen('http://127.0.0.1:'+p+'/health',timeout=2)" || python -c "import os,urllib.request;p=os.environ.get('PORT','8080');urllib.request.urlopen('http://127.0.0.1:'+p+'/_framework/health',timeout=2)"
 
 STOPSIGNAL SIGTERM
 
