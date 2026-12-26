@@ -218,7 +218,13 @@ def lazy_ttl(room, transport, now, actor=None, mutate=False):
             {'room_id': room['id'], 'event_type': 'phase_changed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room['id'], 'from_phase': old_phase, 'to_phase': 'closed', 'reason': 'expired'}},
         ]
         try:
-            _call_db(transport, 'db/audit_events', 'append_events_batch', {'events': events})
+            _clean_events = []
+            for _ev in events:
+                _e = dict(_ev)
+                if _e.get('actor_participant_id') is None:
+                    _e.pop('actor_participant_id', None)
+                _clean_events.append(_e)
+            _call_db(transport, 'db/audit_events', 'append_events_batch', {'events': _clean_events})
         except Exception:
             pass
     return effective, expired, finalization
@@ -313,13 +319,25 @@ def _validate_req_str(inputs, field, min_len, max_len):
 
 def _audit_single(transport, room_id, event_type, actor, now, details):
     try:
-        _call_db(transport, 'db/audit_events', 'append_event', {'room_id': room_id, 'event_type': event_type, 'actor_participant_id': actor.get('id') if isinstance(actor, dict) else None, 'actor_display_name': actor.get('display_name') if isinstance(actor, dict) else None, 'created_at': now, 'details': details})
+        _payload = {'room_id': room_id, 'event_type': event_type, 'actor_display_name': actor.get('display_name') if isinstance(actor, dict) and isinstance(actor.get('display_name'), str) and actor.get('display_name') else 'system', 'created_at': now, 'details': details}
+        if isinstance(actor, dict) and isinstance(actor.get('id'), str) and actor.get('id'):
+            _payload['actor_participant_id'] = actor.get('id')
+        _call_db(transport, 'db/audit_events', 'append_event', _payload)
     except Exception:
         pass
 
 def _audit_batch(transport, events):
     try:
-        _call_db(transport, 'db/audit_events', 'append_events_batch', {'events': events})
+        _clean = []
+        for _ev in (events if isinstance(events, list) else []):
+            if isinstance(_ev, dict):
+                _e = dict(_ev)
+                if _e.get('actor_participant_id') is None:
+                    _e.pop('actor_participant_id', None)
+                _clean.append(_e)
+            else:
+                _clean.append(_ev)
+        _call_db(transport, 'db/audit_events', 'append_events_batch', {'events': _clean})
     except Exception:
         pass
 
@@ -366,8 +384,17 @@ def _handle_create_room(inputs, transport):
     min_increment, e = _validate_opt_int(inputs, 'min_increment', 1, 1, 1000)
     if e: return e
     now = _now_iso()
+    _room_payload = {'title': title}
+    if inputs.get('ttl_seconds') is not None:
+        _room_payload['ttl_seconds?'] = ttl
+    if inputs.get('capacity') is not None:
+        _room_payload['capacity?'] = capacity
+    if inputs.get('point_budget') is not None:
+        _room_payload['point_budget?'] = point_budget
+    if inputs.get('min_increment') is not None:
+        _room_payload['min_increment?'] = min_increment
     try:
-        result = _call_db(transport, 'db/rooms', 'create_room', {'title': title, 'ttl_seconds': ttl, 'capacity': capacity, 'point_budget': point_budget, 'min_increment': min_increment})
+        result = _call_db(transport, 'db/rooms', 'create_room', _room_payload)
     except Exception as ex:
         return _err(400, 'bad_request', str(ex))
     room = None
