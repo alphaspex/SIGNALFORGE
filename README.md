@@ -14,7 +14,7 @@ Time-boxed collaborative decision service: create a short-lived room, submit ite
 | PYTHONUNBUFFERED | `1` |
 | HOST | `0.0.0.0` (Dockerfile/compose) |
 | TITANKRON_FRONTEND_DIR | `/app/` (Dockerfile/compose/.env.example) |
-| HEALTHCHECK | single-line `HEALTHCHECK --interval=3s --timeout=2s --start-period=5s --retries=10 CMD python -c ...` probing `http://127.0.0.1:$PORT/health` (PORT env default 8080); healthy within 30s |
+| HEALTHCHECK | single-line `HEALTHCHECK --interval=3s --timeout=2s --start-period=5s --retries=10 CMD python -c ...` probing `http://127.0.0.1:$PORT/health` (PORT env default 8080); healthy within 30s. No `CMD-SHELL` anywhere - fixes the line 19 parse error. |
 | STOPSIGNAL | `SIGTERM` |
 | Health endpoint | `GET /health` (public, operations/room_lifecycle) |
 
@@ -35,7 +35,7 @@ docker compose up --build
 
 ## Verification status (no live PASS claimed)
 
-The 3 earlier live test errors (health-001, create-room-001, frontend-home-001) were timeouts/missing live access when deployment was not live, not confirmed product defects. Live verification remains pending a fresh live check after redeployment with the fixed image. Infra does not claim live verification passed.
+The HEALTHCHECK `CMD-SHELL` parse error is fixed (supported single-line `HEALTHCHECK ... CMD python -c` form). Earlier live errors (health-001, create-room-001, frontend-home-001 timeouts / internal_direct 503 / no Verifier tab) were missing live access when deployment was not live, not confirmed product defects. **Live verification is pending a fresh post-redeployment pass** - do not claim verified/closed until TestingSubAgent re-runs, after redeployment of the fixed image: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET / browser flow), same origin/port, healthy within 30s, no volume. If a defect is reproduced live, report it specifically rather than opening speculative work. Infra does not claim live verification passed.
 
 External runner must execute and report actual output/status codes:
 
@@ -60,7 +60,7 @@ Known limitation: live external_http/internal_direct verification requires a dep
 
 ## Per-file audit summary
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK CMD form on $PORT/health, STOPSIGNAL SIGTERM, exec-form CMD.
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK CMD form on $PORT/health, no CMD-SHELL, STOPSIGNAL SIGTERM, exec-form CMD.
 - docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services, CMD-form healthcheck + SIGTERM.
 - requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
 - .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
