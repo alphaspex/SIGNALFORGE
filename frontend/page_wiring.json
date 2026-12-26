@@ -58,24 +58,10 @@
         "method": "GET",
         "route_id": "export_room",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "format": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "format": "string?",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/export"
       },
@@ -85,21 +71,9 @@
         "method": "POST",
         "route_id": "finalize_room",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/finalize"
       },
@@ -117,21 +91,9 @@
         "method": "GET",
         "route_id": "list_audit",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/audit"
       }
@@ -369,25 +331,10 @@
         "method": "POST",
         "route_id": "cast_vote",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "item_id": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action",
-            "room_id"
-          ],
-          "type": "object"
+          "action": "string",
+          "item_id": "string?",
+          "room_id": "string",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/items/:item_id/votes"
       },
@@ -413,37 +360,14 @@
         "method": "POST",
         "route_id": "create_item",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "base_cost": {
-              "type": "integer"
-            },
-            "category": {
-              "type": "string"
-            },
-            "description": {
-              "type": "string"
-            },
-            "max_bid": {
-              "type": "integer"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action",
-            "room_id"
-          ],
-          "type": "object"
+          "action": "string",
+          "base_cost": "int?",
+          "category": "string?",
+          "description": "string?",
+          "max_bid": "int?",
+          "room_id": "string",
+          "session_token": "string?",
+          "title": "string?"
         },
         "url": "/api/rooms/:room_id/items"
       },
@@ -461,24 +385,10 @@
         "method": "GET",
         "route_id": "export_room",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "format": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "format": "string?",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/export"
       },
@@ -488,21 +398,9 @@
         "method": "POST",
         "route_id": "finalize_room",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/finalize"
       },
@@ -528,21 +426,9 @@
         "method": "GET",
         "route_id": "list_audit",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/audit"
       },
@@ -552,21 +438,9 @@
         "method": "POST",
         "route_id": "lock_voting",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/moderation/lock-voting"
       },
@@ -576,28 +450,11 @@
         "method": "POST",
         "route_id": "place_bid",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "amount": {
-              "type": "integer"
-            },
-            "item_id": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action",
-            "room_id"
-          ],
-          "type": "object"
+          "action": "string",
+          "amount": "int?",
+          "item_id": "string?",
+          "room_id": "string",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/items/:item_id/bids"
       },
@@ -607,24 +464,10 @@
         "method": "POST",
         "route_id": "promote_participant",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "participant_id": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action"
-          ],
-          "type": "object"
+          "action": "string",
+          "participant_id": "string?",
+          "room_id": "string?",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/participants/:participant_id/promote"
       },
@@ -634,25 +477,10 @@
         "method": "DELETE",
         "route_id": "remove_item",
         "schema": {
-          "properties": {
-            "action": {
-              "type": "string"
-            },
-            "item_id": {
-              "type": "string"
-            },
-            "room_id": {
-              "type": "string"
-            },
-            "session_token": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action",
-            "room_id"
-          ],
-          "type": "object"
+          "action": "string",
+          "item_id": "string?",
+          "room_id": "string",
+          "session_token": "string?"
         },
         "url": "/api/rooms/:room_id/items/:item_id"
       }
