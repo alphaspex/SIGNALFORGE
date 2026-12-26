@@ -61,6 +61,8 @@ Then trigger TestingSubAgent external_http health (route_id health) and create_r
 | `PORT` | `8080` | Single exposed port (runtime, host-provided honored) |
 | `DATABASE_PATH` | `/tmp/ephemeral_auction.db` | Non-persistent SQLite path (ephemeral only) |
 | `PYTHONUNBUFFERED` | `1` | Unbuffered Python output |
+| `HOST` | `0.0.0.0` | Bind address inside container (single-port contract) |
+| `TITANKRON_FRONTEND_DIR` | `/app/frontend` | Static UI directory served by same process/port; present in image via `COPY . /app` when `frontend/` is in build context and not excluded by `.dockerignore` |
 
 Copy `.env.example` to `.env` for local runs. Never commit real secrets.
 
