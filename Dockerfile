@@ -20,10 +20,11 @@ COPY . /app
 
 EXPOSE 8080
 
-# Healthy within 30s: infra_orders require GET /health; the TitanKron
-# framework healthcheck is GET /_framework/health - accept either.
+# Healthy within 30s: GET /health (route_id health) is primary; the
+# TitanKron framework healthcheck GET /_framework/health is fallback.
+# Single-line python avoids shell quoting failures in slim images.
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=6 \
-  CMD python -c "import os,urllib.request; p=os.environ.get('PORT','8080'); [urllib.request.urlopen(f'http://127.0.0.1:{p}{path}', timeout=2) for path in ('/health','/_framework/health') if _ok(path)]" 2>/dev/null || python -c "import os,sys,urllib.request; p=os.environ.get('PORT','8080'); ok=False
+  CMD python -c "import os,sys,urllib.request; p=os.environ.get('PORT','8080'); ok=False
 for path in ('/health','/_framework/health'):
     try:
         urllib.request.urlopen(f'http://127.0.0.1:{p}{path}', timeout=2); ok=True; break

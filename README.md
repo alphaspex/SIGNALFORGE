@@ -10,6 +10,7 @@ container removes every room, user, bid, vote, and audit record.
 ```bash
 docker build -t ephemeral-auction .
 docker run --rm --name ephemeral-auction -p 8080:8080 ephemeral-auction
+# Host-provided port: docker run --rm -e PORT=9000 -p 9000:9000 ephemeral-auction
 ```
 
 Or with Compose (optional):
