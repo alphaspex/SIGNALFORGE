@@ -13,8 +13,8 @@ Time-boxed collaborative decision service: create a short-lived room, submit ite
 | DATABASE_PATH | `/tmp/ephemeral_auction.db` (non-persistent, no mounts) |
 | PYTHONUNBUFFERED | `1` |
 | HOST | `0.0.0.0` (Dockerfile/compose) |
-| TITANKRON_FRONTEND_DIR | `/app/frontend` (Dockerfile/compose) |
-| HEALTHCHECK | `2s interval / 2s timeout / 2s start-period / 10 retries` probing `http://127.0.0.1:${PORT:-8080}/health` with `/_framework/health` fallback; healthy <30s |
+| TITANKRON_FRONTEND_DIR | `/app/` (Dockerfile/compose/.env.example) |
+| HEALTHCHECK | single-line `2s interval / 2s timeout / 2s start-period / 10 retries` probing `http://127.0.0.1:${PORT:-8080}/health` with `/_framework/health` fallback; healthy <30s |
 | STOPSIGNAL | `SIGTERM` |
 | Health endpoint | `GET /health` (public, operations/room_lifecycle) |
 
@@ -54,13 +54,15 @@ docker stop ephemeral-auction
 
 Then re-run TestingSubAgent external_http: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET /). Restart must clear all prior rooms/users/bids/votes/audit records.
 
+Known limitation: live external_http/internal_direct verification requires a deployed `target_base_url` and `TITANKRON_TEST_DRIVER_ENABLED`/`test_driver_token` configured by the runner, not by image code. Infra does not embed test-driver secrets in the image.
+
 ## Per-file audit summary
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, HEALTHCHECK on ${PORT:-8080}/health, STOPSIGNAL SIGTERM, exec-form CMD.
-- docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services.
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK on ${PORT:-8080}/health with /_framework/health fallback, STOPSIGNAL SIGTERM, exec-form CMD.
+- docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services, healthcheck + SIGTERM.
 - requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
 - .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
-- .env.example: only PORT, HOST, DATABASE_PATH, PYTHONUNBUFFERED, TITANKRON_FRONTEND_DIR; no secrets.
+- .env.example: only PORT, HOST, DATABASE_PATH, PYTHONUNBUFFERED, TITANKRON_FRONTEND_DIR=/app/; no secrets.
 
 ## Missing-runtime-file blocker for Architect
 
@@ -74,7 +76,7 @@ Then re-run TestingSubAgent external_http: health-001 (GET /health), create-room
 | `DATABASE_PATH` | `/tmp/ephemeral_auction.db` | Ephemeral SQLite only |
 | `PYTHONUNBUFFERED` | `1` | Unbuffered output |
 | `HOST` | `0.0.0.0` | Bind address (Dockerfile/compose) |
-| `TITANKRON_FRONTEND_DIR` | `/app/frontend` | Static UI served same process/port (Dockerfile/compose) |
+| `TITANKRON_FRONTEND_DIR` | `/app/` | Static UI served same process/port (Dockerfile/compose) |
 
 ## Local run without Docker
 
@@ -99,4 +101,4 @@ BASE_URL=http://127.0.0.1:8080 python -m unittest tests.test_acceptance.Integrat
 
 ## Known limitations
 
-Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only.
+Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only. Live external_http/internal_direct verification requires deployed target_base_url and TITANKRON_TEST_DRIVER_ENABLED/test_driver_token configured by runner, not by image code.

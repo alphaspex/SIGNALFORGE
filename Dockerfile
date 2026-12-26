@@ -6,7 +6,7 @@ ENV HOST=0.0.0.0 \
     DATABASE_PATH=/tmp/ephemeral_auction.db \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    TITANKRON_FRONTEND_DIR=/app/frontend
+    TITANKRON_FRONTEND_DIR=/app/
 
 WORKDIR /app
 
