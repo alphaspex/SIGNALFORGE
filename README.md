@@ -23,7 +23,7 @@ docker compose up --build
 - UI: http://localhost:8080/
 - Health check: http://localhost:8080/health (framework fallback: `/_framework/health`)
 - One exposed port (8080 default; runtime `PORT` honored), same origin for UI and backend, no external database / cache / queue / auth / analytics services.
-- Container binds `0.0.0.0:$PORT` (PORT read at startup, not baked at build) and becomes healthy within 30s via HEALTHCHECK on `127.0.0.1:$PORT/health`.
+- Container binds `0.0.0.0:$PORT` (PORT read at startup, not baked at build) and becomes healthy within 30s via HEALTHCHECK on `127.0.0.1:${PORT:-8080}/health`.
 
 Stop gracefully (SIGTERM is the container stop signal):
 
@@ -37,6 +37,7 @@ docker stop ephemeral-auction
 docker build --no-cache -t ephemeral-auction .
 docker run --rm -d --name ephemeral-auction -p ${PORT:-8080}:${PORT:-8080} ephemeral-auction
 docker inspect --format '{{.State.Health.Status}}' ephemeral-auction  # healthy within 30s
+docker logs ephemeral-auction  # server listening on 0.0.0.0:$PORT
 curl -fsS http://127.0.0.1:${PORT:-8080}/health
 curl -fsS http://127.0.0.1:${PORT:-8080}/ >/dev/null && echo UI_OK
 curl -fsS -X POST http://127.0.0.1:${PORT:-8080}/api/rooms -H 'Content-Type: application/json' -d '{}' || true  # record exact status/body; payload per routes.json
