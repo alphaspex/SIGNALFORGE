@@ -46,6 +46,16 @@ docker restart ephemeral-auction && curl -fsS http://127.0.0.1:${PORT:-8080}/hea
 docker stop ephemeral-auction  # SIGTERM graceful
 ```
 
+## Static verification (InfraSubAgent, this round)
+
+Verified without live Docker in this JSON-only context (no live build claimed):
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, single EXPOSE 8080, no VOLUME, HOST=0.0.0.0, PORT=8080, DATABASE_PATH=/tmp/ephemeral_auction.db, PYTHONUNBUFFERED=1, STOPSIGNAL SIGTERM, exec-form CMD backend/_framework/http_server.py, single-line HEALTHCHECK 2s/2s/2s/10 on ${PORT:-8080}/health with /_framework/health fallback (<30s).
+- docker-compose.yml: exactly 1 service, 1 port ${PORT:-8080}:${PORT:-8080}, env PORT/DATABASE_PATH consistent, no volumes/depends_on/external services.
+- requirements.txt: stdlib-only, no entries (declared 'logic' is internal, not PyPI); pip install cannot hang on network/external clients.
+- .dockerignore: excludes .git/caches/*.db/.env/logs only; does not exclude backend/, frontend/, server/, pages/, assets/ or runtime JSON.
+- No startup step in infra files runs migrations, network calls, or prompts; startup is solely the framework server process.
+- BLOCKER TO CONFIRM EXTERNALLY: backend/_framework/http_server.py existence, 0.0.0.0:$PORT binding, and /health serving are framework-owned and not present in infra_files list provided here; if that file is missing or binds 127.0.0.1 only, Architect must route to ProtocolAgent - Infra must not edit _framework/*.
+
 ## Environment variables
 
 | Variable | Default | Meaning |
