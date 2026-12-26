@@ -11,7 +11,20 @@ RULES = [
     {"fn": "validate_count_by_room", "action": "count_by_room"},
     {"fn": "validate_promote_to_moderator", "action": "promote_to_moderator"},
 ]
-
+ACTION_CONTRACTS = {
+    "create_participant": {
+        "inputs": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
+        "outputs": {"code?": "int", "created_at": "string", "display_name": "string", "error?": "string", "id": "string", "role": "string", "room_id": "string", "session_token": "string"},
+    },
+    "create_participant_checked": {
+        "inputs": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
+        "outputs": {"code?": "int", "created_at": "string", "display_name": "string", "error?": "string", "id": "string", "role": "string", "room_id": "string", "session_token": "string"},
+    },
+    "promote_to_moderator": {
+        "inputs": {"participant_id": "string", "room_id": "string"},
+        "outputs": {"code?": "int", "created_at": "string", "display_name": "string", "error?": "string", "id": "string", "role": "string", "room_id": "string", "session_token": "string"},
+    },
+}
 _ALLOWED_ROLES = {"owner", "moderator", "participant", "observer"}
 
 

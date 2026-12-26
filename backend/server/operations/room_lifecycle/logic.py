@@ -276,8 +276,10 @@ def _normalize_finalization(result):
     return result
 
 def _participant_out(p, fallback=None):
-    p = p if isinstance(p, dict) else {}
-    fb = fallback if isinstance(fallback, dict) else {}
+    _pn = _normalize_participant_dict(p) if isinstance(p, dict) else {}
+    p = _pn if isinstance(_pn, dict) else {}
+    _fb = _normalize_participant_dict(fallback) if isinstance(fallback, dict) else {}
+    fb = _fb if isinstance(_fb, dict) else {}
     return {
         'id': p.get('id') or fb.get('id'),
         'room_id': p.get('room_id') or fb.get('room_id'),
@@ -391,12 +393,49 @@ def _create_participant(transport, room_id, display_name, role, token, allow_fal
                 pass
     return result
 
+_PARTICIPANT_KEYS = ('id', 'room_id', 'display_name', 'role', 'session_token', 'created_at')
+
+def _normalize_participant_dict(d):
+    if not isinstance(d, dict):
+        return None
+    out = {}
+    for _k, _v in d.items():
+        if not isinstance(_k, str):
+            continue
+        _plain = _k[:-1] if _k.endswith('?') else _k
+        if _plain in _PARTICIPANT_KEYS:
+            out[_plain] = _v
+    return out
+
+def _participant_error_info(result):
+    if not isinstance(result, dict):
+        return ('failed to create participant', None)
+    _err_s = result.get('error?') if isinstance(result.get('error?'), str) and result.get('error?') else (result.get('error') if isinstance(result.get('error'), str) and result.get('error') else None)
+    if 'code?' in result:
+        _code = result.get('code?')
+    elif 'code' in result:
+        _code = result.get('code')
+    else:
+        _code = None
+    _msg = result.get('error?') or result.get('message?') or result.get('error') or result.get('message') or 'failed to create participant'
+    if _err_s:
+        return (str(_msg), _code if _is_int(_code) else None)
+    if _is_int(_code) and _code >= 400:
+        return (str(_msg), _code)
+    return None
+
 def _extract_participant(result):
     if isinstance(result, dict):
+        _nested = None
         if isinstance(result.get('participant'), dict):
-            return result.get('participant')
-        if result.get('id'):
-            return result
+            _nested = result.get('participant')
+        elif isinstance(result.get('participant?'), dict):
+            _nested = result.get('participant?')
+        if isinstance(_nested, dict):
+            return _normalize_participant_dict(_nested)
+        _norm = _normalize_participant_dict(result)
+        if _norm and _norm.get('id'):
+            return _norm
     return None
 
 def _handle_health(inputs, transport):
@@ -442,14 +481,11 @@ def _handle_create_room(inputs, transport):
         return _err(400, 'bad_request', 'failed to create room')
     token = secrets.token_urlsafe(32)
     pres = _create_participant(transport, room.get('id'), display_name, 'owner', token, allow_fallback=True)
-    if isinstance(pres, dict):
-        _perr = pres.get('error?') if isinstance(pres.get('error?'), str) and pres.get('error?') else (pres.get('error') if isinstance(pres.get('error'), str) and pres.get('error') else None)
-        if _perr:
-            return _err(400, 'bad_request', str(pres.get('error?') or pres.get('message?') or pres.get('error') or pres.get('message') or 'failed to create participant'))
+    _perr_info = _participant_error_info(pres)
+    if _perr_info:
+        return _err(400, 'bad_request', _perr_info[0])
     participant = _extract_participant(pres)
-    if not participant:
-        if isinstance(pres, dict) and (pres.get('error') or pres.get('error?')):
-            return _err(400, 'bad_request', str(pres.get('error?') or pres.get('message?') or pres.get('error') or pres.get('message') or 'failed to create participant'))
+    if not participant or not participant.get('id'):
         return _err(400, 'bad_request', 'failed to create participant')
     _audit_single(transport, room.get('id'), 'room_created', participant, now, {'room_id': room.get('id'), 'title': title})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner', 'session_token': token})
@@ -486,18 +522,22 @@ def _handle_join_room(inputs, transport):
     room = effective
     token = secrets.token_urlsafe(32)
     pres = _create_participant(transport, room.get('id'), display_name, requested_role, token, allow_fallback=True)
-    participant = _extract_participant(pres)
-    if not participant:
-        if isinstance(pres, dict) and (pres.get('error') or pres.get('code')):
-            msg = str(pres.get('message') or pres.get('error') or 'conflict')
-            code = pres.get('code') or pres.get('status')
-            low = msg.lower()
-            if code == 409 or 'capacity' in low or 'full' in low or 'conflict' in low:
-                return _err(409, 'conflict', msg)
-            if _is_int(code) and code in (400, 401, 403, 404, 409, 429):
-                errname = {400:'bad_request',401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict',429:'rate_limited'}[code]
-                return _err(code, errname, msg)
+    _perr_info = _participant_error_info(pres)
+    if _perr_info:
+        if not isinstance(pres, dict):
+            return _err(409, 'conflict', 'failed to join room')
+        msg, code = _perr_info
+        if not _is_int(code) and _is_int(pres.get('status')):
+            code = pres.get('status')
+        low = msg.lower() if isinstance(msg, str) else ''
+        if code == 409 or 'capacity' in low or 'full' in low or 'conflict' in low:
             return _err(409, 'conflict', msg)
+        if _is_int(code) and code in (400, 401, 403, 404, 409, 429):
+            errname = {400:'bad_request',401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict',429:'rate_limited'}[code]
+            return _err(code, errname, msg)
+        return _err(409, 'conflict', msg)
+    participant = _extract_participant(pres)
+    if not participant or not participant.get('id'):
         return _err(409, 'conflict', 'failed to join room')
     _audit_single(transport, room.get('id'), 'participant_joined', participant, now, {'room_id': room.get('id')})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': requested_role, 'session_token': token})
@@ -506,6 +546,8 @@ def _handle_join_room(inputs, transport):
     try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room.get('id')})
     except Exception: _pres = None
     _plist = _list_result(_pres, 'participants')
+    if _plist:
+        _plist = [_participant_out(_p) if isinstance(_p, dict) else _p for _p in _plist]
     if not _plist: _plist = [_pout]
     return _full_result(status_code=201, status='ok', error='', message='Joined room', room=_room_out(room), participant=_pout, session_token=_tok, participants=_plist, bids=[], items=[], votes=[], finalization=None, server_time=_now_iso())
 
