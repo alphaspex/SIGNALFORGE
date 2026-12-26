@@ -30,6 +30,8 @@ docker stop ephemeral-auction
 
 ## Live verification (external runner must execute; do not claim without output)
 
+Docker tooling is unavailable in this JSON-only Infra context, so no live PASS is claimed here. The external runner / TestingSubAgent (with target_base_url configured) must execute:
+
 ```bash
 docker build --no-cache -t ephemeral-auction .
 docker run --rm -d --name ephemeral-auction -p ${PORT:-8080}:${PORT:-8080} ephemeral-auction
@@ -40,19 +42,22 @@ curl -fsS -X POST http://127.0.0.1:${PORT:-8080}/api/rooms -H 'Content-Type: app
 docker compose config
 docker restart ephemeral-auction && curl -fsS http://127.0.0.1:${PORT:-8080}/health
 docker stop ephemeral-auction
+# Host PORT override:
+docker run --rm -d --name ephemeral-auction -e PORT=9000 -p 9000:9000 ephemeral-auction
+curl -fsS http://127.0.0.1:9000/health
+docker stop ephemeral-auction
 ```
 
 Then trigger TestingSubAgent external_http health (route_id health) and create_room re-run against deployed target.
 
-## Static verification (this round)
+## Static verification (this round - files actually emitted)
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, single EXPOSE 8080, no VOLUME, HOST=0.0.0.0, PORT=8080, DATABASE_PATH=/tmp/ephemeral_auction.db, PYTHONUNBUFFERED=1, STOPSIGNAL SIGTERM, exec-form CMD backend/_framework/http_server.py, HEALTHCHECK 2s/2s/2s/10 on ${PORT:-8080}/health with /_framework/health fallback (<30s).
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, single EXPOSE 8080, no VOLUME, HOST=0.0.0.0, PORT=8080, DATABASE_PATH=/tmp/ephemeral_auction.db, PYTHONUNBUFFERED=1, TITANKRON_FRONTEND_DIR=/app/frontend, STOPSIGNAL SIGTERM, exec-form CMD backend/_framework/http_server.py, HEALTHCHECK 2s/2s/2s/10 on ${PORT:-8080}/health with /_framework/health fallback (<30s).
 - docker-compose.yml: exactly 1 service, 1 port ${PORT:-8080}:${PORT:-8080}, no volumes/depends_on/external services.
 - requirements.txt: stdlib-only, no entries (declared 'logic' is internal, not PyPI).
 - .dockerignore: excludes .git/caches/*.db/.env/logs only; does not exclude backend/, frontend/, server/, pages/, assets/.
 - No startup step runs migrations, network calls, or prompts.
-- BLOCKER TO CONFIRM EXTERNALLY: backend/_framework/http_server.py existence, 0.0.0.0:$PORT binding, and /health serving are framework-owned and not in infra_files; if missing/misbound, Architect must route to ProtocolAgent - Infra must not edit _framework/*.
-- Audit this round (docker tooling unavailable in JSON-only context, no live claim): CMD target `backend/_framework/http_server.py` is platform entrypoint per TitanKron layout but NOT listed in infra_files provided to Infra, so its existence/binding cannot be verified here - reported as blocker, not edited. Already-correct and left unchanged: requirements.txt (stdlib-only, no entries) and .dockerignore (excludes only .git/caches/*.db/.env/logs; does not exclude backend/, frontend/, pages/, server/, assets/, *.json). Discrepancies fixed: compose/.env.example missing HOST=0.0.0.0 and TITANKRON_FRONTEND_DIR=/app/frontend (now pinned in Dockerfile, compose, .env.example for same-origin UI+API on one port).
+- BLOCKER TO CONFIRM EXTERNALLY: backend/_framework/http_server.py existence, 0.0.0.0:$PORT binding, and /health serving are framework-owned and not in infra_files; if missing/misbound, Architect must route to ProtocolAgent - Infra must not edit _framework/*. Likewise frontend/ referenced by TITANKRON_FRONTEND_DIR=/app/frontend is not listed in infra_files provided to Infra, so its presence in build context cannot be verified here; COPY . /app + .dockerignore ensure it is included unexcluded when present. Report exact missing path backend/_framework/http_server.py and/or frontend/ if absent at build time instead of claiming PASS.
 
 ## Environment variables
 
