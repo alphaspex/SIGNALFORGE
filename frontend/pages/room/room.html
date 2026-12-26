@@ -1,0 +1,103 @@
+<style>
+.room-page{font-family:var(--sh-font-family);font-size:var(--sh-font-size-base);color:var(--sh-color-text);background:var(--sh-color-background);min-height:100vh;box-sizing:border-box}
+.room-page *, .room-page *::before, .room-page *::after{box-sizing:border-box}
+.room-header-wrap{background:var(--sh-color-surface);border-bottom:1px solid var(--sh-color-border);padding:var(--sh-spacing-md) var(--sh-spacing-lg);display:flex;flex-direction:column;gap:var(--sh-spacing-sm)}
+.room-main{max-width:1100px;margin:0 auto;padding:var(--sh-spacing-lg);display:flex;flex-direction:column;gap:var(--sh-spacing-lg)}
+.room-section{background:var(--sh-color-surface);border:1px solid var(--sh-color-border);border-radius:var(--sh-radius-lg);box-shadow:var(--sh-shadow-sm);padding:var(--sh-spacing-lg)}
+.room-section h2{margin:0 0 var(--sh-spacing-md);font-size:var(--sh-font-size-lg);font-weight:var(--sh-font-weight-bold)}
+.room-section h3{margin:0 0 var(--sh-spacing-sm);font-size:var(--sh-font-size-base);font-weight:var(--sh-font-weight-semibold)}
+.room-status{margin:0;color:var(--sh-color-text-muted)}
+.room-controls{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm)}
+.room-btn{font-family:inherit;font-size:var(--sh-font-size-sm);font-weight:var(--sh-font-weight-semibold);padding:var(--sh-spacing-sm) var(--sh-spacing-md);border-radius:var(--sh-radius-md);border:1px solid var(--sh-color-border);background:var(--sh-color-surface);color:var(--sh-color-text);cursor:pointer}
+.room-btn:hover{background:var(--sh-color-background);border-color:var(--sh-color-primary)}
+.room-btn:focus-visible, .room-input:focus-visible, .room-link:focus-visible{outline:2px solid var(--sh-color-primary);outline-offset:2px}
+.room-btn-primary{background:var(--sh-color-primary);border-color:var(--sh-color-primary);color:var(--sh-color-surface)}
+.room-btn-primary:hover{background:var(--sh-color-primary-hover);border-color:var(--sh-color-primary-hover)}
+.room-form{display:grid;grid-template-columns:1fr 1fr;gap:var(--sh-spacing-md)}
+.room-field{display:flex;flex-direction:column;gap:var(--sh-spacing-xs)}
+.room-field-full{grid-column:1 / -1}
+.room-field label{font-size:var(--sh-font-size-sm);font-weight:var(--sh-font-weight-semibold)}
+.room-input{font-family:inherit;font-size:var(--sh-font-size-base);padding:var(--sh-spacing-sm) var(--sh-spacing-md);border:1px solid var(--sh-color-border);border-radius:var(--sh-radius-sm);background:var(--sh-color-surface);color:var(--sh-color-text);width:100%}
+.room-form-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm)}
+.room-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sh-spacing-sm)}
+.room-list:empty::after{content:"No items yet.";color:var(--sh-color-text-muted);font-size:var(--sh-font-size-sm)}
+.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sh-spacing-lg)}
+.room-link{color:var(--sh-color-primary);font-weight:var(--sh-font-weight-semibold);text-decoration:none}
+.room-link:hover{text-decoration:underline}
+@media (max-width: 720px){.room-main{padding:var(--sh-spacing-md)}.room-form,.room-grid{grid-template-columns:1fr}.room-header-wrap{padding:var(--sh-spacing-md)}}
+</style>
+<div class="room-page">
+  <header class="room-header-wrap" aria-label="War Room header">
+    <sh-header id="room-header" title="War Room" room-title="" join-code=""></sh-header>
+    <sh-phase-banner id="phase-banner" phase=""></sh-phase-banner>
+    <sh-countdown id="room-countdown" expires-at=""></sh-countdown>
+    <sh-toast id="room-toast"></sh-toast>
+  </header>
+  <main class="room-main">
+    <section class="room-section" aria-label="Room status">
+      <h2>Room Status</h2>
+      <p id="room-status" role="status" aria-live="polite">Loading…</p>
+    </section>
+    <section class="room-section" aria-label="Phase controls">
+      <h2>Phase Controls</h2>
+      <div id="phase-controls" class="room-controls" role="group" aria-label="Change room phase">
+        <button type="button" class="room-btn" data-phase="draft">Draft</button>
+        <button type="button" class="room-btn" data-phase="bidding">Bidding</button>
+        <button type="button" class="room-btn" data-phase="voting">Voting</button>
+        <button type="button" class="room-btn" data-phase="closed">Closed</button>
+      </div>
+    </section>
+    <section class="room-section" aria-label="Create item">
+      <h2>Create Item</h2>
+      <form id="create-item-form" class="room-form">
+        <div class="room-field">
+          <label for="item-title">Title</label>
+          <input id="item-title" name="item-title" type="text" autocomplete="off">
+        </div>
+        <div class="room-field">
+          <label for="item-category">Category</label>
+          <input id="item-category" name="item-category" type="text" autocomplete="off">
+        </div>
+        <div class="room-field room-field-full">
+          <label for="item-description">Description</label>
+          <textarea id="item-description" name="item-description" rows="3"></textarea>
+        </div>
+        <div class="room-field">
+          <label for="item-base-cost">Base Cost</label>
+          <input id="item-base-cost" name="item-base-cost" type="number" min="0" step="any">
+        </div>
+        <div class="room-field">
+          <label for="item-max-bid">Max Bid</label>
+          <input id="item-max-bid" name="item-max-bid" type="number" min="0" step="any">
+        </div>
+        <div class="room-form-actions">
+          <button id="create-item-btn" type="submit" class="room-btn room-btn-primary">Create Item</button>
+        </div>
+      </form>
+    </section>
+    <section class="room-section" aria-label="Items">
+      <h2>Items</h2>
+      <ul id="item-list" class="room-list" aria-label="Item list"></ul>
+    </section>
+    <div class="room-grid">
+      <section class="room-section" aria-label="Participants">
+        <h2>Participants</h2>
+        <ul id="participants-list" class="room-list" aria-label="Participants list"></ul>
+      </section>
+      <section class="room-section" aria-label="Audit log">
+        <h2>Audit Log</h2>
+        <ul id="audit-list" class="room-list" aria-label="Audit list"></ul>
+      </section>
+    </div>
+    <section class="room-section" aria-label="Moderation and actions">
+      <h2>Moderation &amp; Actions</h2>
+      <div class="room-controls">
+        <button id="audit-btn" type="button" class="room-btn">Audit Log</button>
+        <button id="finalize-btn" type="button" class="room-btn">Finalize</button>
+        <button id="close-btn" type="button" class="room-btn">Close Room</button>
+        <button id="lock-voting-btn" type="button" class="room-btn">Lock Voting</button>
+        <a id="results-link" class="room-link" href="../results/results.html" hidden>View Results</a>
+      </div>
+    </section>
+  </main>
+</div>

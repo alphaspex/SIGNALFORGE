@@ -1,0 +1,74 @@
+<style>
+.home-page{box-sizing:border-box;width:100%;max-width:1100px;margin:0 auto;padding:var(--sh-spacing-lg) var(--sh-spacing-md);font-family:var(--sh-font-family);color:var(--sh-color-text);background:var(--sh-color-background)}
+.home-page *, .home-page *::before, .home-page *::after{box-sizing:border-box}
+.home-intro{margin:var(--sh-spacing-lg) 0}
+.home-intro h1{font-size:var(--sh-font-size-lg);font-weight:var(--sh-font-weight-bold);line-height:1.3;margin:0 0 var(--sh-spacing-sm)}
+.home-intro p{font-size:var(--sh-font-size-base);color:var(--sh-color-text-muted);line-height:1.6;margin:0;max-width:65ch}
+.home-cards{display:grid;grid-template-columns:1fr 1fr;gap:var(--sh-spacing-lg);align-items:start}
+.home-card{background:var(--sh-color-surface);border:1px solid var(--sh-color-border);border-radius:var(--sh-radius-lg);box-shadow:var(--sh-shadow-md);padding:var(--sh-spacing-lg)}
+.home-card h2{font-size:var(--sh-font-size-lg);font-weight:var(--sh-font-weight-semibold);margin:0 0 var(--sh-spacing-md)}
+.home-field{display:flex;flex-direction:column;gap:var(--sh-spacing-xs);margin-bottom:var(--sh-spacing-md)}
+.home-field label{font-size:var(--sh-font-size-sm);font-weight:var(--sh-font-weight-semibold);color:var(--sh-color-text)}
+.home-field input,.home-field select{width:100%;max-width:100%;padding:var(--sh-spacing-sm) var(--sh-spacing-md);border:1px solid var(--sh-color-border);border-radius:var(--sh-radius-md);background:var(--sh-color-surface);color:var(--sh-color-text);font-family:var(--sh-font-family);font-size:var(--sh-font-size-base)}
+.home-field input:focus-visible,.home-field select:focus-visible,.home-page a:focus-visible,.home-page button:focus-visible{outline:2px solid var(--sh-color-primary);outline-offset:2px}
+.home-card sh-button{display:block;margin-top:var(--sh-spacing-md)}
+@media (max-width:720px){.home-cards{grid-template-columns:1fr}.home-page{padding:var(--sh-spacing-md)}}
+</style>
+<div class="home-page">
+  <sh-header title="Ephemeral Decision Auction Room"></sh-header>
+  <section class="home-intro">
+    <h1>Ephemeral Decision Auction Room</h1>
+    <p>Create a new decision auction room or join an existing room with a join code. Rooms are ephemeral — create one to get started, or enter a code to join.</p>
+  </section>
+  <main class="home-cards">
+    <section class="home-card">
+      <h2>Create room</h2>
+      <form id="create-form">
+        <div class="home-field">
+          <label for="create-title">Title</label>
+          <input id="create-title" name="title" type="text" required>
+        </div>
+        <div class="home-field">
+          <label for="create-display-name">Display name</label>
+          <input id="create-display-name" name="display_name" type="text" required>
+        </div>
+        <div class="home-field">
+          <label for="create-ttl-seconds">TTL seconds</label>
+          <input id="create-ttl-seconds" name="ttl_seconds" type="number" required>
+        </div>
+        <div class="home-field">
+          <label for="create-capacity">Capacity</label>
+          <input id="create-capacity" name="capacity" type="number" required>
+        </div>
+        <div class="home-field">
+          <label for="create-point-budget">Point budget</label>
+          <input id="create-point-budget" name="point_budget" type="number" required>
+        </div>
+        <div class="home-field">
+          <label for="create-min-increment">Minimum increment</label>
+          <input id="create-min-increment" name="min_increment" type="number" required>
+        </div>
+        <sh-button id="create-room-btn" type="submit" label="Create room"></sh-button>
+      </form>
+    </section>
+    <section class="home-card">
+      <h2>Join by code</h2>
+      <form id="join-form">
+        <div class="home-field">
+          <label for="join-code">Join code</label>
+          <input id="join-code" name="join_code" type="text" required>
+        </div>
+        <div class="home-field">
+          <label for="join-display-name">Display name</label>
+          <input id="join-display-name" name="display_name" type="text" required>
+        </div>
+        <div class="home-field">
+          <label for="join-role">Role</label>
+          <select id="join-role" name="requested_role"><option value="">Default</option><option value="participant">participant</option><option value="observer">observer</option><option value="moderator">moderator</option></select>
+        </div>
+        <sh-button id="join-room-btn" type="submit" label="Join room"></sh-button>
+      </form>
+    </section>
+  </main>
+  <sh-toast id="home-toast"></sh-toast>
+</div>

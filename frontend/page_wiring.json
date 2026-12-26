@@ -1,1 +1,498 @@
-{}
+{
+  "home": {
+    "endpoints": {
+      "create_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_room",
+        "schema": {
+          "capacity": "int",
+          "display_name": "string",
+          "min_increment": "int",
+          "point_budget": "int",
+          "title": "string",
+          "ttl_seconds": "int"
+        },
+        "url": "/api/rooms"
+      },
+      "join_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "join_room",
+        "schema": {
+          "display_name": "string",
+          "join_code": "string",
+          "requested_role": "string?"
+        },
+        "url": "/api/rooms/join"
+      }
+    },
+    "routes": [
+      {
+        "from": "home-create-room",
+        "to": "create_room"
+      },
+      {
+        "from": "home-join-room",
+        "to": "join_room"
+      }
+    ],
+    "rules": [
+      {
+        "route_id": "create_room",
+        "signal": "home-create-room"
+      },
+      {
+        "route_id": "join_room",
+        "signal": "home-join-room"
+      }
+    ]
+  },
+  "results": {
+    "endpoints": {
+      "export_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "export_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/export"
+      },
+      "finalize_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "finalize_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/finalize"
+      },
+      "get_room_state": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "get_room_state",
+        "schema": {},
+        "url": "/api/rooms/:room_id/state"
+      },
+      "list_audit": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "list_audit",
+        "schema": {},
+        "url": "/api/rooms/:room_id/audit"
+      }
+    },
+    "routes": [
+      {
+        "from": "results:load",
+        "to": "get_room_state"
+      },
+      {
+        "from": "results:list-audit",
+        "to": "list_audit"
+      },
+      {
+        "from": "results:export",
+        "to": "export_room"
+      },
+      {
+        "from": "results:finalize",
+        "to": "finalize_room"
+      }
+    ],
+    "rules": [
+      {
+        "allowed": [
+          "json",
+          "text"
+        ],
+        "field": "format",
+        "signal": "results:export"
+      },
+      {
+        "poll_interval_ms": 2000,
+        "signal": "results:load",
+        "stop_when": "finalization!=null || room.phase==='finalized'||room.phase==='closed'||room.status==='finalized'||room.status==='closed'"
+      }
+    ]
+  },
+  "room": {
+    "endpoints": {
+      "cast_vote": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "cast_vote",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items/:item_id/votes"
+      },
+      "change_phase": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "change_phase",
+        "schema": {},
+        "url": "/api/rooms/:room_id/phase"
+      },
+      "close_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "close_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/close"
+      },
+      "create_item": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_item",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items"
+      },
+      "finalize_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "finalize_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/finalize"
+      },
+      "get_room_state": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "get_room_state",
+        "schema": {},
+        "url": "/api/rooms/:room_id/state"
+      },
+      "list_audit": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "list_audit",
+        "schema": {},
+        "url": "/api/rooms/:room_id/audit"
+      },
+      "lock_voting": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "lock_voting",
+        "schema": {},
+        "url": "/api/rooms/:room_id/moderation/lock-voting"
+      },
+      "place_bid": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "place_bid",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items/:item_id/bids"
+      },
+      "promote_participant": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "promote_participant",
+        "schema": {},
+        "url": "/api/rooms/:room_id/participants/:participant_id/promote"
+      },
+      "remove_item": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "remove_item",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items/:item_id"
+      }
+    },
+    "routes": [
+      {
+        "from": "room:load-state",
+        "to": "get_room_state"
+      },
+      {
+        "from": "room:change-phase",
+        "to": "change_phase"
+      },
+      {
+        "from": "room:close",
+        "to": "close_room"
+      },
+      {
+        "from": "room:create-item",
+        "to": "create_item"
+      },
+      {
+        "from": "room:remove-item",
+        "to": "remove_item"
+      },
+      {
+        "from": "room:place-bid",
+        "to": "place_bid"
+      },
+      {
+        "from": "room:cast-vote",
+        "to": "cast_vote"
+      },
+      {
+        "from": "room:lock-voting",
+        "to": "lock_voting"
+      },
+      {
+        "from": "room:promote-participant",
+        "to": "promote_participant"
+      },
+      {
+        "from": "room:finalize",
+        "to": "finalize_room"
+      },
+      {
+        "from": "room:list-audit",
+        "to": "list_audit"
+      }
+    ],
+    "rules": [
+      {
+        "fn": "validate_room_payload",
+        "signal": "room:create-item|room:place-bid|room:change-phase|room:remove-item|room:cast-vote|room:promote-participant"
+      }
+    ]
+  },
+  "shared": {
+    "endpoints": {
+      "cast_vote": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "cast_vote",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items/:item_id/votes"
+      },
+      "change_phase": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "change_phase",
+        "schema": {},
+        "url": "/api/rooms/:room_id/phase"
+      },
+      "close_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "close_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/close"
+      },
+      "create_item": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_item",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items"
+      },
+      "create_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "create_room",
+        "schema": {},
+        "url": "/api/rooms"
+      },
+      "export_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "export_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/export"
+      },
+      "finalize_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "finalize_room",
+        "schema": {},
+        "url": "/api/rooms/:room_id/finalize"
+      },
+      "get_room_state": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "get_room_state",
+        "schema": {},
+        "url": "/api/rooms/:room_id/state"
+      },
+      "join_room": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "join_room",
+        "schema": {},
+        "url": "/api/rooms/join"
+      },
+      "list_audit": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "list_audit",
+        "schema": {},
+        "url": "/api/rooms/:room_id/audit"
+      },
+      "lock_voting": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "lock_voting",
+        "schema": {},
+        "url": "/api/rooms/:room_id/moderation/lock-voting"
+      },
+      "place_bid": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "place_bid",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items/:item_id/bids"
+      },
+      "promote_participant": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "promote_participant",
+        "schema": {},
+        "url": "/api/rooms/:room_id/participants/:participant_id/promote"
+      },
+      "remove_item": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "remove_item",
+        "schema": {},
+        "url": "/api/rooms/:room_id/items/:item_id"
+      }
+    },
+    "routes": [
+      {
+        "from": "create_room",
+        "to": "create_room"
+      },
+      {
+        "from": "join_room",
+        "to": "join_room"
+      },
+      {
+        "from": "get_room_state",
+        "to": "get_room_state"
+      },
+      {
+        "from": "change_phase",
+        "to": "change_phase"
+      },
+      {
+        "from": "close_room",
+        "to": "close_room"
+      },
+      {
+        "from": "create_item",
+        "to": "create_item"
+      },
+      {
+        "from": "remove_item",
+        "to": "remove_item"
+      },
+      {
+        "from": "place_bid",
+        "to": "place_bid"
+      },
+      {
+        "from": "cast_vote",
+        "to": "cast_vote"
+      },
+      {
+        "from": "lock_voting",
+        "to": "lock_voting"
+      },
+      {
+        "from": "promote_participant",
+        "to": "promote_participant"
+      },
+      {
+        "from": "finalize_room",
+        "to": "finalize_room"
+      },
+      {
+        "from": "list_audit",
+        "to": "list_audit"
+      },
+      {
+        "from": "export_room",
+        "to": "export_room"
+      }
+    ],
+    "rules": [
+      {
+        "fn": "validate_create_room",
+        "route_id": "create_room"
+      },
+      {
+        "fn": "validate_join_room",
+        "route_id": "join_room"
+      },
+      {
+        "fn": "validate_get_room_state",
+        "route_id": "get_room_state"
+      },
+      {
+        "fn": "validate_change_phase",
+        "route_id": "change_phase"
+      },
+      {
+        "fn": "validate_close_room",
+        "route_id": "close_room"
+      },
+      {
+        "fn": "validate_create_item",
+        "route_id": "create_item"
+      },
+      {
+        "fn": "validate_remove_item",
+        "route_id": "remove_item"
+      },
+      {
+        "fn": "validate_place_bid",
+        "route_id": "place_bid"
+      },
+      {
+        "fn": "validate_cast_vote",
+        "route_id": "cast_vote"
+      },
+      {
+        "fn": "validate_lock_voting",
+        "route_id": "lock_voting"
+      },
+      {
+        "fn": "validate_promote_participant",
+        "route_id": "promote_participant"
+      },
+      {
+        "fn": "validate_finalize_room",
+        "route_id": "finalize_room"
+      },
+      {
+        "fn": "validate_list_audit",
+        "route_id": "list_audit"
+      },
+      {
+        "fn": "validate_export_room",
+        "route_id": "export_room"
+      }
+    ]
+  }
+}

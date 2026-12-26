@@ -1,1 +1,270 @@
-{}
+{
+  "home": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "create-form",
+      "create-title",
+      "create-display-name",
+      "create-ttl-seconds",
+      "create-capacity",
+      "create-point-budget",
+      "create-min-increment",
+      "create-room-btn",
+      "join-form",
+      "join-code",
+      "join-display-name",
+      "join-role",
+      "join-room-btn",
+      "home-toast"
+    ],
+    "listens": [
+      "home-room-error",
+      "home-room-success",
+      "sh-copy-join-code",
+      "sh-toast"
+    ],
+    "page": "home",
+    "shared_tags": [
+      "sh-button",
+      "sh-header",
+      "sh-toast"
+    ],
+    "signals": {
+      "home-create-room": {
+        "comment": "",
+        "payload": {
+          "capacity": "number",
+          "display_name": "string",
+          "min_increment": "number",
+          "point_budget": "number",
+          "title": "string",
+          "ttl_seconds": "number"
+        }
+      },
+      "home-join-room": {
+        "comment": "",
+        "payload": {
+          "display_name": "string",
+          "join_code": "string",
+          "requested_role": "string"
+        }
+      }
+    },
+    "title": "Ephemeral Decision Auction Room"
+  },
+  "results": {
+    "assets": [],
+    "capabilities": {
+      "clipboard": true,
+      "download_export": true,
+      "role_gating": true
+    },
+    "elements": [
+      "results-toast",
+      "results-status",
+      "winners-list",
+      "totals-summary",
+      "budgets-list",
+      "rejected-list",
+      "finalization-summary",
+      "audit-list",
+      "export-format",
+      "export-btn",
+      "export-output",
+      "copy-export-btn",
+      "download-export-btn",
+      "finalize-btn",
+      "back-to-room-link"
+    ],
+    "listens": [
+      "results:audit-loaded",
+      "results:error",
+      "results:export-loaded",
+      "results:finalize-loaded",
+      "results:state-loaded"
+    ],
+    "page": "results",
+    "shared_tags": [
+      "sh-button",
+      "sh-countdown",
+      "sh-header",
+      "sh-phase-banner",
+      "sh-toast"
+    ],
+    "signals": {
+      "results:export": {
+        "comment": "",
+        "payload": {
+          "format": "string"
+        }
+      },
+      "results:finalize": {
+        "comment": "",
+        "payload": {}
+      },
+      "results:list-audit": {
+        "comment": "",
+        "payload": {}
+      },
+      "results:load": {
+        "comment": "",
+        "payload": {}
+      }
+    },
+    "title": "Final Results and Export"
+  },
+  "room": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "room-header",
+      "phase-banner",
+      "room-countdown",
+      "room-toast",
+      "room-status",
+      "phase-controls",
+      "create-item-form",
+      "item-title",
+      "item-description",
+      "item-category",
+      "item-base-cost",
+      "item-max-bid",
+      "create-item-btn",
+      "item-list",
+      "participants-list",
+      "audit-list",
+      "audit-btn",
+      "finalize-btn",
+      "close-btn",
+      "lock-voting-btn",
+      "results-link"
+    ],
+    "listens": [
+      "room:audit-loaded",
+      "room:finalized",
+      "room:mutation-error",
+      "room:mutation-success",
+      "room:state-loaded",
+      "sh-copy-join-code",
+      "sh-countdown-tick",
+      "sh-phase-changed"
+    ],
+    "page": "room",
+    "shared_tags": [
+      "sh-countdown",
+      "sh-header",
+      "sh-phase-banner",
+      "sh-toast"
+    ],
+    "signals": {
+      "room:cast-vote": {
+        "comment": "",
+        "payload": {
+          "item_id": "string"
+        }
+      },
+      "room:change-phase": {
+        "comment": "",
+        "payload": {
+          "phase_action": "string"
+        }
+      },
+      "room:close": {
+        "comment": "",
+        "payload": {}
+      },
+      "room:create-item": {
+        "comment": "",
+        "payload": {
+          "base_cost": "int",
+          "category": "string",
+          "description": "string",
+          "max_bid": "int",
+          "title": "string"
+        }
+      },
+      "room:finalize": {
+        "comment": "",
+        "payload": {}
+      },
+      "room:list-audit": {
+        "comment": "",
+        "payload": {}
+      },
+      "room:load-state": {
+        "comment": "",
+        "payload": {}
+      },
+      "room:lock-voting": {
+        "comment": "",
+        "payload": {}
+      },
+      "room:place-bid": {
+        "comment": "",
+        "payload": {
+          "amount": "int",
+          "item_id": "string"
+        }
+      },
+      "room:promote-participant": {
+        "comment": "",
+        "payload": {
+          "participant_id": "string"
+        }
+      },
+      "room:remove-item": {
+        "comment": "",
+        "payload": {
+          "item_id": "string"
+        }
+      },
+      "sh-toast": {
+        "comment": "",
+        "payload": {
+          "message": "string",
+          "type": "string"
+        }
+      }
+    },
+    "title": "War Room"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {
+      "clipboard_copy_join_code": true,
+      "render_sh_toast": true,
+      "shared_state_keys": [
+        "display_name",
+        "expires_at",
+        "join_code",
+        "participant_id",
+        "phase",
+        "role",
+        "room_id",
+        "session_token"
+      ],
+      "sync_sh_countdown_expires_at": true,
+      "sync_sh_header_join_code": true,
+      "sync_sh_phase_banner_phase": true
+    },
+    "elements": [],
+    "listens": [
+      "sh-copy-join-code",
+      "sh-countdown-tick",
+      "sh-phase-changed",
+      "sh-toast"
+    ],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {
+      "sh-toast": {
+        "comment": "",
+        "payload": {
+          "message": "string",
+          "type": "string"
+        }
+      }
+    }
+  }
+}
