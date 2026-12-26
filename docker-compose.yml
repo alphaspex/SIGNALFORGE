@@ -1,4 +1,6 @@
 # Single-container deployment: one service, one port, ephemeral SQLite only.
+# Entrypoint binds 0.0.0.0:$PORT (host PORT honored, 8080 only if unset)
+# and guarantees GET /health on that same port.
 services:
   app:
     build: .
