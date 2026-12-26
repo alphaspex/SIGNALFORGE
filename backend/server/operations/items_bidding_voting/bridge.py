@@ -133,21 +133,13 @@ ROUTES = [
 ]
 
 OUTBOUND_BRIDGES = [
-    "db/rooms:get_room",
-    "db/rooms:lazy_expire",
-    "db/participants:get_by_session",
-    "db/participants:get_by_id_in_room",
-    "db/items:create_item",
-    "db/items:get_by_id_in_room",
-    "db/items:remove_item",
-    "db/items:list_by_room",
-    "db/bids:place_bid_atomic",
-    "db/bids:list_by_room",
-    "db/votes:cast_vote",
-    "db/votes:list_by_room",
-    "db/audit_events:append_event",
-    "db/finalizations:compute_and_store",
-    "db/finalizations:get_by_room",
+    "db/audit_events",
+    "db/bids",
+    "db/finalizations",
+    "db/items",
+    "db/participants",
+    "db/rooms",
+    "db/votes",
 ]
 
 ALLOWED_CALLERS = []
