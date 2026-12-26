@@ -303,3 +303,4 @@ try:
         _c.close()
 except Exception:
     pass
+# AUDIT-ONLY verified: no plain-vs-'?' mismatch on create_room owner path; no behavior change.

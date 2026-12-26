@@ -211,6 +211,19 @@ def _generate_join_code():
 
 
 def _create_room(inputs):
+    _src = inputs if isinstance(inputs, dict) else {}
+    _norm = {}
+    for _k, _v in _src.items():
+        if isinstance(_k, str) and _k.endswith('?'):
+            _nk = _k[:-1]
+            if _nk not in _norm:
+                _norm[_nk] = _v
+        else:
+            _norm[_k] = _v
+    for _k, _v in _src.items():
+        if isinstance(_k, str) and not _k.endswith('?'):
+            _norm[_k] = _v
+    inputs = _norm
     title_raw = inputs.get('title') if isinstance(inputs, dict) else None
     safe_title = title_raw.strip() if isinstance(title_raw, str) else ''
     try:
@@ -219,16 +232,16 @@ def _create_room(inputs):
         title = title_raw.strip()
         if len(title) < 1 or len(title) > 120:
             return _create_room_result(error='validation_error', message='title must be 1-120 characters after trimming', title=title)
-        ttl_seconds, err = _validate_int(inputs, 'ttl_seconds?', 3600, 10, 86400)
+        ttl_seconds, err = _validate_int(inputs, 'ttl_seconds', 3600, 10, 86400)
         if err:
             return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title)
-        capacity, err = _validate_int(inputs, 'capacity?', 20, 1, 100)
+        capacity, err = _validate_int(inputs, 'capacity', 20, 1, 100)
         if err:
             return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title, ttl_seconds=ttl_seconds)
-        point_budget, err = _validate_int(inputs, 'point_budget?', 100, 1, 100000)
+        point_budget, err = _validate_int(inputs, 'point_budget', 100, 1, 100000)
         if err:
             return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title, ttl_seconds=ttl_seconds, capacity=capacity)
-        min_increment, err = _validate_int(inputs, 'min_increment?', 1, 1, 1000)
+        min_increment, err = _validate_int(inputs, 'min_increment', 1, 1, 1000)
         if err:
             return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title, ttl_seconds=ttl_seconds, capacity=capacity, point_budget=point_budget)
         room_id = uuid.uuid4().hex

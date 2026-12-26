@@ -239,13 +239,24 @@ RULES = [
 ]
 
 # Dual-acceptance: X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
+# Dual-acceptance: X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
 ACTION_CONTRACTS = {
     "health": {"route_id": "health", "action": "health", "auth": "public", "inputs": {"headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
-    "create_room": {"route_id": "create_room", "action": "create_room", "auth": "public", "inputs": {"title": "string", "display_name": "string", "ttl_seconds": "int?", "capacity": "int?", "point_budget": "int?", "min_increment": "int?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "create_room": {"route_id": "create_room", "action": "create_room", "auth": "public", "inputs": {"title": "string", "display_name": "string", "ttl_seconds": "int?", "capacity": "int?", "point_budget": "int?", "min_increment": "int?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field; Outbound db/rooms:create_room translation: HTTP capacity->'capacity?' etc. with defaults forwarded by logic; transport call_db('db/rooms','create_room') payload keys {\"title\":\"string\", \"capacity?\":\"int\", \"min_increment?\":\"int\", \"point_budget?\":\"int\", \"ttl_seconds?\":\"int\"} - always all five keys supplied by logic.py"},
     "join_room": {"route_id": "join_room", "action": "join_room", "auth": "public", "inputs": {"join_code": "string", "display_name": "string", "requested_role": "string?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "rate_limit": "10/min/IP", "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
     "get_room_state": {"route_id": "get_room_state", "action": "get_room_state", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
     "change_phase": {"route_id": "change_phase", "action": "change_phase", "auth": "required", "inputs": {"room_id": "string", "phase_action": "string", "action": "string?", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
     "close_room": {"route_id": "close_room", "action": "close_room", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+}
+
+# Outbound db contracts (declaration/documentation only; handle() routing/normalization unchanged).
+# db/rooms:create_room via transport call_db('db/rooms','create_room') always receives all five keys supplied by logic.py.
+OUTBOUND_ACTION_CONTRACTS = {
+    "db/rooms:create_room": {"title": "string", "capacity?": "int", "min_increment?": "int", "point_budget?": "int", "ttl_seconds?": "int"},
+    "db/participants:create_participant": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
+    "db/participants:create_participant_checked": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
+    "db/audit_events:append_event": {"room_id": "string", "event_type": "string", "actor_display_name": "string", "actor_participant_id": "string?", "created_at": "string", "details": "dict"},
+    "db/audit_events:append_events_batch": {"events": "list"},
 }
 
 _DEFAULT_STATUS = {

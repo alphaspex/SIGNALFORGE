@@ -447,6 +447,14 @@ def _handle_health(inputs, transport):
     return {'status_code': 200, 'status': 'ok'}
 
 def _handle_create_room(inputs, transport):
+    _in = dict(inputs) if isinstance(inputs, dict) else {}
+    for _f in ('capacity', 'min_increment', 'point_budget', 'ttl_seconds'):
+        _q = _f + '?'
+        if _q in _in:
+            if (_f not in _in or _in.get(_f) is None) and _in.get(_q) is not None:
+                _in[_f] = _in.get(_q)
+            _in.pop(_q, None)
+    inputs = _in
     title, e = _validate_req_str(inputs, 'title', 1, 120)
     if e: return e
     display_name, e = _validate_req_str(inputs, 'display_name', 1, 40)
@@ -460,15 +468,7 @@ def _handle_create_room(inputs, transport):
     min_increment, e = _validate_opt_int(inputs, 'min_increment', 1, 1, 1000)
     if e: return e
     now = _now_iso()
-    _room_payload = {'title': title}
-    if inputs.get('ttl_seconds') is not None:
-        _room_payload['ttl_seconds'] = ttl
-    if inputs.get('capacity') is not None:
-        _room_payload['capacity'] = capacity
-    if inputs.get('point_budget') is not None:
-        _room_payload['point_budget'] = point_budget
-    if inputs.get('min_increment') is not None:
-        _room_payload['min_increment'] = min_increment
+    _room_payload = {'title': title, 'capacity?': capacity, 'min_increment?': min_increment, 'point_budget?': point_budget, 'ttl_seconds?': ttl}
     try:
         result = _call_db(transport, 'db/rooms', 'create_room', _room_payload)
     except Exception as ex:

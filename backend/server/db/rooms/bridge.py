@@ -49,6 +49,13 @@ def validate_known_action(inputs, transport):
 
 
 def validate_create_room(inputs, transport):
+    for field in ('ttl_seconds', 'capacity', 'point_budget', 'min_increment'):
+        suffixed = field + '?'
+        if suffixed in inputs:
+            if field not in inputs:
+                inputs[field] = inputs.pop(suffixed)
+            else:
+                inputs.pop(suffixed)
     title = inputs.get('title')
     if not isinstance(title, str) or not title.strip():
         return (False, 'title is required and must be a non-empty string')
