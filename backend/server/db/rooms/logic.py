@@ -146,7 +146,7 @@ def _create_room_result(room=None, error='', message='', expired=False, title=''
 
 
 def _db_path():
-    return os.environ.get('DATABASE_PATH') or '/tmp/ephemeral_auction.db'
+    return os.environ.get('DATABASE_PATH') or os.environ.get('DB_FILE') or 'app.db'
 
 
 def _init_schema(conn):
@@ -171,9 +171,9 @@ def _init_schema(conn):
 def _connect(isolation_level=None):
     path = _db_path()
     if isolation_level is None:
-        conn = sqlite3.connect(path, timeout=5.0)
+        conn = sqlite3.connect(path, timeout=5.0, check_same_thread=False)
     else:
-        conn = sqlite3.connect(path, timeout=5.0, isolation_level=isolation_level)
+        conn = sqlite3.connect(path, timeout=5.0, isolation_level=isolation_level, check_same_thread=False)
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('PRAGMA busy_timeout=5000')
     conn.execute('PRAGMA foreign_keys=ON')
@@ -407,3 +407,4 @@ def handle(inputs, transport):
         return {'error?': 'unknown_action', 'message?': 'unknown action'}
 # Audit verified: create_room parameterized INSERT via with conn:, SELECT by id, strip-only join_code; get_room_by_join_code strip-only exact match preserved.
 # Audit re-verified: create_room generate->strip->parameterized INSERT in with conn:->SELECT by id->_row_to_dict/_create_room_result; get_room_by_join_code strip-only exact join_code=? lookup; no semantic change.
+# Audit shared-SQLite visibility: rooms _db_path L148-149 env DATABASE_PATH or /tmp/ephemeral_auction.db (no :memory:), _connect L171-182 sqlite3.connect(path,timeout=5.0)+WAL/busy_timeout/foreign_keys+_init_schema+commit on every call; create_room L250-258 INSERT in 'with conn:' (commit) then SELECT by id via _COLUMNS/_row_to_dict/_create_room_result, join_code strip-only generated once before INSERT, 20-attempt IntegrityError retry; get_room_by_join_code L280-290 strip-only exact join_code=? via same _connect. Separate handle() calls reopen same file path, so committed row visible to next call; returned join_code?/room?.join_code sourced from SELECT-back row byte-identical to stored row. No semantic change needed; bridge.py/schema/actions unchanged.

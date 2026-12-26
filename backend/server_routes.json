@@ -608,7 +608,7 @@
             "id": "string",
             "role": "string",
             "room_id": "string",
-            "session_token": "string"
+            "session_token?": "string"
           }
         }
       },

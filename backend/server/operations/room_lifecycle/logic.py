@@ -189,8 +189,9 @@ def auth_from_header(inputs, transport):
     participant = {}
     if isinstance(result.get('participant'), dict):
         participant = _normalize_participant_dict(result.get('participant')) or {}
-    elif isinstance(result.get('participant?'), dict):
-        participant = _normalize_participant_dict(result.get('participant?')) or {}
+    if (isinstance(_err_val, str) and _err_val) or (_is_int(_code_val) and _code_val >= 400):
+        return None, _err(401, 'unauthorized', 'invalid session token')
+    participant = {}
     _flat = _normalize_participant_dict(result) or {}
     for _k in ('id', 'room_id', 'role', 'session_token', 'display_name', 'created_at'):
         if not participant.get(_k) and _flat.get(_k):

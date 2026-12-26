@@ -25,7 +25,7 @@ RULES = [
 ]
 
 def _db_path():
-    for key in ('DATABASE_URL', 'DB_PATH', 'DATABASE_PATH', 'SQLITE_PATH', 'SQLITE_DB_PATH', 'TITANKRON_DATABASE_URL'):
+    for key in ('DATABASE_PATH', 'DATABASE_URL', 'DB_PATH', 'SQLITE_PATH', 'SQLITE_DB_PATH', 'TITANKRON_DATABASE_URL'):
         val = os.environ.get(key)
         if val:
             v = val.strip()
@@ -33,11 +33,14 @@ def _db_path():
                 if v.startswith(prefix):
                     v = v[len(prefix):]
                     break
-            return v or ':memory:'
-    return os.environ.get('DB_FILE', 'app.db')
+            v = v.strip()
+            if not v or v == ':memory:':
+                return '/tmp/ephemeral_auction.db'
+            return v
+    return '/tmp/ephemeral_auction.db'
 
 def _connect():
-    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None)
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     try:
         conn.execute('PRAGMA foreign_keys = ON')

@@ -986,7 +986,7 @@
             "id": "string",
             "role": "string",
             "room_id": "string",
-            "session_token": "string"
+            "session_token?": "string"
           }
         }
       },
@@ -1911,5 +1911,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-26T22:43:14.784Z"
+  "updated_at": "2026-12-26T22:47:43.519Z"
 }
