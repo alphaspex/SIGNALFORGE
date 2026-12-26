@@ -2,35 +2,40 @@
 
 Time-boxed collaborative decision service: create a short-lived room, submit items, bid limited points, vote, and finalize a deterministic allocation before the room expires. **All state is ephemeral** - restarting the container removes every room, user, bid, vote, and audit record.
 
-## Quick start (single container, no mounts)
+## Locked deployment contract (audited this round)
+
+| Item | Value |
+|---|---|
+| Base / layout | `python:3.12-slim`, `WORKDIR /app`, `COPY . /app` |
+| CMD (exec-form, PID 1) | `["python", "backend/_framework/http_server.py"]` |
+| PORT | `8080` default, host-provided `$PORT` honored everywhere |
+| EXPOSE | `8080` (single port only) |
+| DATABASE_PATH | `/tmp/ephemeral_auction.db` (non-persistent, no mounts) |
+| PYTHONUNBUFFERED | `1` |
+| HOST | `0.0.0.0` (Dockerfile/compose) |
+| TITANKRON_FRONTEND_DIR | `/app/frontend` (Dockerfile/compose) |
+| HEALTHCHECK | `2s interval / 2s timeout / 2s start-period / 10 retries` probing `http://127.0.0.1:$PORT/health` (runtime PORT via os.environ) with `/_framework/health` fallback; healthy <30s |
+| STOPSIGNAL | `SIGTERM` |
+| Health endpoint | `GET /health` (route_id: health) |
+
+## Build and run (no mounted volume)
 
 ```bash
-docker build -t ephemeral-auction .
+docker build --no-cache -t ephemeral-auction .
 docker run --rm --name ephemeral-auction -p 8080:8080 ephemeral-auction
-# Host-provided port: docker run --rm -e PORT=9000 -p 9000:9000 ephemeral-auction
-```
-
-Or with Compose (optional):
-
-```bash
+# Host-provided port:
+docker run --rm --name ephemeral-auction -e PORT=9000 -p 9000:9000 ephemeral-auction
+# Or:
 docker compose up --build
 ```
 
-- Entrypoint: `backend/_framework/http_server.py` via exec-form CMD `["python", "backend/_framework/http_server.py"]` (PID 1)
-- UI: http://localhost:8080/
-- Health check: http://localhost:8080/health (framework fallback: `/_framework/health`)
-- One exposed port (8080 default; runtime `PORT` honored), same origin for UI and backend, no external database / cache / queue / auth / analytics services.
-- Container binds `0.0.0.0:$PORT` and becomes healthy within 30s via HEALTHCHECK on `127.0.0.1:${PORT:-8080}/health`.
+- UI: http://localhost:8080/ (same origin/port as backend)
+- Health: http://localhost:8080/health
+- Graceful shutdown: `docker stop ephemeral-auction` (SIGTERM, exec-form CMD as PID 1)
 
-Stop gracefully (SIGTERM):
+## Verification commands (external runner must execute; no live PASS claimed here)
 
-```bash
-docker stop ephemeral-auction
-```
-
-## Live verification (external runner must execute; do not claim without output)
-
-Docker tooling is unavailable in this JSON-only Infra context, so no live PASS is claimed here. The external runner / TestingSubAgent (with target_base_url configured) must execute:
+Docker tooling is unavailable in this JSON-only Infra context, so no live build/run PASS is claimed. Previous external_http timeouts on GET /health and POST /api/rooms cannot be reproduced or fixed live from here; the external runner must run:
 
 ```bash
 docker build --no-cache -t ephemeral-auction .
@@ -42,34 +47,35 @@ curl -fsS -X POST http://127.0.0.1:${PORT:-8080}/api/rooms -H 'Content-Type: app
 docker compose config
 docker restart ephemeral-auction && curl -fsS http://127.0.0.1:${PORT:-8080}/health
 docker stop ephemeral-auction
-# Host PORT override:
 docker run --rm -d --name ephemeral-auction -e PORT=9000 -p 9000:9000 ephemeral-auction
 curl -fsS http://127.0.0.1:9000/health
 docker stop ephemeral-auction
 ```
 
-Then trigger TestingSubAgent external_http health (route_id health) and create_room re-run against deployed target.
+Then re-run TestingSubAgent external_http: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET /). Restart must clear all prior rooms/users/bids/votes/audit records.
 
-## Static verification (this round - files actually emitted)
+## Per-file audit summary
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, single EXPOSE 8080, no VOLUME, HOST=0.0.0.0, PORT=8080, DATABASE_PATH=/tmp/ephemeral_auction.db, PYTHONUNBUFFERED=1, TITANKRON_FRONTEND_DIR=/app/frontend, STOPSIGNAL SIGTERM, exec-form CMD backend/_framework/http_server.py, HEALTHCHECK 2s/2s/2s/10 on ${PORT:-8080}/health with /_framework/health fallback (<30s).
-- docker-compose.yml: exactly 1 service, 1 port ${PORT:-8080}:${PORT:-8080}, no volumes/depends_on/external services.
-- requirements.txt: stdlib-only, no entries (declared 'logic' is internal, not PyPI).
-- .dockerignore: excludes .git/caches/*.db/.env/logs only; does not exclude backend/, frontend/, server/, pages/, assets/.
-- No startup step runs migrations, network calls, or prompts.
-- BLOCKER TO CONFIRM EXTERNALLY: backend/_framework/http_server.py existence, 0.0.0.0:$PORT binding, and /health serving are framework-owned and not in infra_files; if missing/misbound, Architect must route to ProtocolAgent - Infra must not edit _framework/*. Likewise frontend/ referenced by TITANKRON_FRONTEND_DIR=/app/frontend is not listed in infra_files provided to Infra, so its presence in build context cannot be verified here; COPY . /app + .dockerignore ensure it is included unexcluded when present. Report exact missing path backend/_framework/http_server.py and/or frontend/ if absent at build time instead of claiming PASS.
+- Dockerfile: audited/fixed as in contract table; HEALTHCHECK hardened to runtime PORT.
+- docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services.
+- requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
+- .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
+- .env.example: only PORT, DATABASE_PATH, PYTHONUNBUFFERED; no secrets.
+- README.md: this operational documentation.
+
+## Missing-runtime-file blocker for Architect
+
+`backend/_framework/http_server.py`, `frontend/`, `pages/`, `server/operations/`, `server/db/`, `assets/` are NOT in `infra_files` provided to Infra, so existence, `0.0.0.0:$PORT` binding, and `/health` serving cannot be verified here and Infra must not edit `_framework/*` or app code. `COPY . /app` + `.dockerignore` include them unexcluded when present. If absent at build time, report exact missing path(s) `backend/_framework/http_server.py` and/or `frontend/` and route to ProtocolAgent/Designer via Architect. This is the likely cause of external_http timeouts if the entrypoint is missing/misbound - Infra cannot fix it within boundaries.
 
 ## Environment variables
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT` | `8080` | Single exposed port (runtime, host-provided honored) |
-| `DATABASE_PATH` | `/tmp/ephemeral_auction.db` | Non-persistent SQLite path (ephemeral only) |
-| `PYTHONUNBUFFERED` | `1` | Unbuffered Python output |
-| `HOST` | `0.0.0.0` | Bind address inside container (single-port contract) |
-| `TITANKRON_FRONTEND_DIR` | `/app/frontend` | Static UI directory served by same process/port; present in image via `COPY . /app` when `frontend/` is in build context and not excluded by `.dockerignore` |
-
-Copy `.env.example` to `.env` for local runs. Never commit real secrets.
+| `PORT` | `8080` | Single exposed port (host-provided honored) |
+| `DATABASE_PATH` | `/tmp/ephemeral_auction.db` | Ephemeral SQLite only |
+| `PYTHONUNBUFFERED` | `1` | Unbuffered output |
+| `HOST` | `0.0.0.0` | Bind address (Dockerfile/compose) |
+| `TITANKRON_FRONTEND_DIR` | `/app/frontend` | Static UI served same process/port (Dockerfile/compose) |
 
 ## Local run without Docker
 
@@ -83,15 +89,7 @@ python backend/_framework/http_server.py
 bash scripts/demo.sh
 ```
 
-1. Open http://localhost:8080/ and create a room (owner)
-2. Share join code; participants join up to capacity (overflow rejected)
-3. Submit items, place bids within budget (Bidding phase)
-4. Lock bidding -> Voting phase; cast one vote per eligible item
-5. Finalize (deterministic, idempotent)
-6. Export room state (owner/moderator) before or after closure
-7. Restart container: all data gone
-
-Exact API routes/payloads are defined in `routes.json`.
+1. Create room (owner) 2. Join up to capacity 3. Submit items + bid (Bidding) 4. Lock bidding -> Voting, vote 5. Finalize (deterministic, idempotent) 6. Export (owner/moderator, before/after closure) 7. Restart container: all data gone. Exact routes/payloads in `routes.json`.
 
 ## Tests
 
@@ -102,8 +100,4 @@ BASE_URL=http://127.0.0.1:8080 python -m unittest tests.test_acceptance.Integrat
 
 ## Known limitations
 
-- Ephemeral by design: no persistence across restart, no mounts.
-- Updates via polling (~1s); no websockets/external pub-sub.
-- Rate limiting in-process/in-memory only (single container).
-- SQLite in container `/tmp`; do not mount to durable storage.
-- Single instance only.
+Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only.
