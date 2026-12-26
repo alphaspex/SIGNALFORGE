@@ -74,7 +74,7 @@ def _call_db(transport, service, action, payload):
     try:
         return fn(service, action, payload)
     except TypeError:
-        return fn({'service': service, 'action': action, 'inputs': payload})
+        return None
 
 def _headers(inputs):
     h = inputs.get('headers') if isinstance(inputs, dict) else None
