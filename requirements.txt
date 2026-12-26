@@ -1,4 +1,0 @@
-# No third-party Python dependencies.
-# Backend uses only the Python standard library.
-# This manifest intentionally contains no package entries.
-# Declared import 'logic' is an internal module, not a PyPI package; do not add it here.
