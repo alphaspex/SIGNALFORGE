@@ -842,7 +842,7 @@
       "routes": [
         {
           "action": "create_item",
-          "auth": "session_token",
+          "auth": "required",
           "method": "POST",
           "path": "/api/rooms/:room_id/items",
           "route_id": "create_item",
@@ -854,7 +854,7 @@
         },
         {
           "action": "remove_item",
-          "auth": "session_token",
+          "auth": "required",
           "method": "DELETE",
           "path": "/api/rooms/:room_id/items/:item_id",
           "route_id": "remove_item",
@@ -866,7 +866,7 @@
         },
         {
           "action": "place_bid",
-          "auth": "session_token",
+          "auth": "required",
           "method": "POST",
           "path": "/api/rooms/:room_id/items/:item_id/bids",
           "route_id": "place_bid",
@@ -878,7 +878,7 @@
         },
         {
           "action": "cast_vote",
-          "auth": "session_token",
+          "auth": "required",
           "method": "POST",
           "path": "/api/rooms/:room_id/items/:item_id/votes",
           "route_id": "cast_vote",
@@ -944,6 +944,7 @@
         "db/votes:cast_vote"
       ],
       "inputs": {
+        "X-Session-Token": "string?",
         "action": "string",
         "amount": "int?",
         "base_cost": "int?",
@@ -986,7 +987,7 @@
       "routes": [
         {
           "action": "lock_voting",
-          "auth": "header:X-Session-Token",
+          "auth": "required",
           "method": "POST",
           "path": "/api/rooms/:room_id/moderation/lock-voting",
           "route_id": "lock_voting",
@@ -994,7 +995,7 @@
         },
         {
           "action": "promote_participant",
-          "auth": "header:X-Session-Token",
+          "auth": "required",
           "method": "POST",
           "path": "/api/rooms/:room_id/participants/:participant_id/promote",
           "route_id": "promote_participant",
@@ -1002,7 +1003,7 @@
         },
         {
           "action": "finalize_room",
-          "auth": "header:X-Session-Token",
+          "auth": "required",
           "method": "POST",
           "path": "/api/rooms/:room_id/finalize",
           "route_id": "finalize_room",
@@ -1010,7 +1011,7 @@
         },
         {
           "action": "list_audit",
-          "auth": "header:X-Session-Token",
+          "auth": "required",
           "method": "GET",
           "path": "/api/rooms/:room_id/audit",
           "route_id": "list_audit",
@@ -1018,7 +1019,7 @@
         },
         {
           "action": "export_room",
-          "auth": "header:X-Session-Token",
+          "auth": "required",
           "method": "GET",
           "path": "/api/rooms/:room_id/export",
           "route_id": "export_room",
@@ -1032,14 +1033,18 @@
           "auth": "owner_or_moderator",
           "lazy_expire_mutation_block_409": true,
           "phase_must_be": "voting",
-          "route_id": "lock_voting"
+          "route_id": "lock_voting",
+          "session_token_required_in_body": false,
+          "token_source": "header X-Session-Token (case-insensitive, precedence) or body session_token"
         },
         {
           "action": "promote_participant",
           "auth": "owner_only",
           "lazy_expire_mutation_block_409": true,
           "route_id": "promote_participant",
-          "target_must_be_participant": true
+          "session_token_required_in_body": false,
+          "target_must_be_participant": true,
+          "token_source": "header X-Session-Token (case-insensitive, precedence) or body session_token"
         },
         {
           "action": "finalize_room",
@@ -1050,13 +1055,17 @@
           "auth": "owner_or_moderator",
           "idempotent": true,
           "lazy_expire_first": true,
-          "route_id": "finalize_room"
+          "route_id": "finalize_room",
+          "session_token_required_in_body": false,
+          "token_source": "header X-Session-Token (case-insensitive, precedence) or body session_token"
         },
         {
           "action": "list_audit",
           "auth": "owner_or_moderator",
           "get_allowed_after_closure_expiry": true,
-          "route_id": "list_audit"
+          "route_id": "list_audit",
+          "session_token_required_in_body": false,
+          "token_source": "header X-Session-Token (case-insensitive, precedence) or body session_token"
         },
         {
           "action": "export_room",
@@ -1067,7 +1076,9 @@
             "text"
           ],
           "get_allowed_after_closure_expiry": true,
-          "route_id": "export_room"
+          "route_id": "export_room",
+          "session_token_required_in_body": false,
+          "token_source": "header X-Session-Token (case-insensitive, precedence) or body session_token"
         }
       ]
     },
@@ -1077,25 +1088,30 @@
       "actions": {
         "export_room": {
           "format": "string?",
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "finalize_room": {
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "list_audit": {
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "lock_voting": {
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "promote_participant": {
+          "headers": "dict?",
           "participant_id": "string",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         }
       },
       "data": [],
@@ -1120,6 +1136,7 @@
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"

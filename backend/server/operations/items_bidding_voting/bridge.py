@@ -2,14 +2,17 @@
 
 Feeds key: operations/items_bidding_voting
 HTTP only (ALLOWED_CALLERS=[]). The framework passes action + path params +
-JSON body fields (flattened) + session_token extracted from the
-X-Session-Token header into logic.handle(inputs, transport), maps the
-logic return {code, ...payload} to HTTP status=code with the JSON payload
-excluding code (default 200 when no code is returned), and surfaces errors
-as JSON {error, message}. Session tokens are never logged here.
-Auth (401 missing/invalid, 403 cross-room/observer) and phase/role/rate
-rules are enforced in logic; the validators below mirror the input-shape
-rules (400 on invalid) per action.
+JSON body fields (flattened) + headers dict into logic.handle(inputs,
+transport), maps the logic return {code, ...payload} to HTTP status=code
+with the JSON payload excluding code (default 200 when no code is
+returned), and surfaces errors as JSON {error, message}. Session tokens
+are never logged here.
+Auth: auth='required' means header X-Session-Token (via headers dict or
+top-level, case-insensitive) OR body session_token, enforced in logic
+with 401 on missing/invalid/cross-room, header precedence. The validators
+below mirror the input-shape rules (400 on invalid) per action and do not
+require body session_token or reject header-only requests; headers and
+session_token are ignored by validators and resolved in logic.
 """
 
 
@@ -78,7 +81,7 @@ ROUTES = [
         "method": "POST",
         "path": "/api/rooms/:room_id/items",
         "action": "create_item",
-        "auth": "session_token",
+        "auth": "required",
         "inputs": {
             "room_id": "string(path)",
             "title": "string",
@@ -86,7 +89,8 @@ ROUTES = [
             "category": "string?",
             "base_cost": "int",
             "max_bid": "int?",
-            "session_token": "string(header:X-Session-Token)",
+            "session_token": "string?",
+            "headers": "dict?",
         },
         "rules": [{"fn": "validate_create_item"}],
     },
@@ -95,11 +99,12 @@ ROUTES = [
         "method": "DELETE",
         "path": "/api/rooms/:room_id/items/:item_id",
         "action": "remove_item",
-        "auth": "session_token",
+        "auth": "required",
         "inputs": {
             "room_id": "string(path)",
             "item_id": "string(path)",
-            "session_token": "string(header:X-Session-Token)",
+            "session_token": "string?",
+            "headers": "dict?",
         },
         "rules": [{"fn": "validate_remove_item"}],
     },
@@ -108,12 +113,13 @@ ROUTES = [
         "method": "POST",
         "path": "/api/rooms/:room_id/items/:item_id/bids",
         "action": "place_bid",
-        "auth": "session_token",
+        "auth": "required",
         "inputs": {
             "room_id": "string(path)",
             "item_id": "string(path)",
             "amount": "int",
-            "session_token": "string(header:X-Session-Token)",
+            "session_token": "string?",
+            "headers": "dict?",
         },
         "rules": [{"fn": "validate_place_bid"}],
     },
@@ -122,11 +128,12 @@ ROUTES = [
         "method": "POST",
         "path": "/api/rooms/:room_id/items/:item_id/votes",
         "action": "cast_vote",
-        "auth": "session_token",
+        "auth": "required",
         "inputs": {
             "room_id": "string(path)",
             "item_id": "string(path)",
-            "session_token": "string(header:X-Session-Token)",
+            "session_token": "string?",
+            "headers": "dict?",
         },
         "rules": [{"fn": "validate_cast_vote"}],
     },

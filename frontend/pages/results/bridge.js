@@ -88,7 +88,7 @@
     var response;
     var data;
     try {
-      response = await fetch(roomPath('/api/rooms/:room_id/audit') + '?action=list_audit&room_id=' + encodeURIComponent(tk.getState('room_id')) + '&session_token=' + encodeURIComponent(tk.getState('session_token')), { method: 'GET', headers: buildHeaders(false) });
+      response = await fetch(roomPath('/api/rooms/:room_id/audit') + '?action=list_audit&room_id=' + encodeURIComponent(tk.getState('room_id')), { method: 'GET', headers: buildHeaders(false) });
       data = await parseResponse(response);
     } catch (e) {
       emitError('list_audit', null, 0);
@@ -102,7 +102,7 @@
   }
 
   async function exportRoom(format, isRetry) {
-    var path = roomPath('/api/rooms/:room_id/export') + '?action=export_room&room_id=' + encodeURIComponent(tk.getState('room_id')) + '&session_token=' + encodeURIComponent(tk.getState('session_token'));
+    var path = roomPath('/api/rooms/:room_id/export') + '?action=export_room&room_id=' + encodeURIComponent(tk.getState('room_id'));
     var hasFormat = (format === 'json' || format === 'text');
     if (hasFormat && !isRetry) path += '&format=' + encodeURIComponent(format);
     var response;

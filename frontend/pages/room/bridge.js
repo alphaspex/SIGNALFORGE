@@ -10,7 +10,9 @@
   }
   function buildUrl(template, payload) {
     var url = template;
-    url = url.replace(':room_id', encodeURIComponent(roomId()));
+    var freshRoomId = '';
+    try { freshRoomId = tk.getState('room_id') || ''; } catch (e) { freshRoomId = ''; }
+    url = url.replace(':room_id', encodeURIComponent(freshRoomId));
     if (payload && payload.item_id != null) url = url.replace(':item_id', encodeURIComponent(payload.item_id));
     if (payload && payload.participant_id != null) url = url.replace(':participant_id', encodeURIComponent(payload.participant_id));
     return url;
@@ -29,11 +31,13 @@
       try { return JSON.parse(text); } catch (e) { return {}; }
     } catch (e) { return {}; }
   }
-  async function request(signal, method, template, body) {
+  async function request(signal, method, template, body, payload) {
     var action = suffix(signal);
-    var payload = arguments[4] || {};
+    payload = payload || {};
     var url = buildUrl(template, payload);
-    var headers = { 'X-Session-Token': sessionToken() };
+    var freshSessionToken = '';
+    try { freshSessionToken = tk.getState('session_token') || ''; } catch (e) { freshSessionToken = ''; }
+    var headers = { 'X-Session-Token': freshSessionToken };
     var options = { method: method, headers: headers };
     if (body != null) {
       headers['Content-Type'] = 'application/json';

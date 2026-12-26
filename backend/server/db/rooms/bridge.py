@@ -9,7 +9,7 @@ ALLOWED_CALLERS = ['operations/room_lifecycle', 'operations/items_bidding_voting
 OUTBOUND_BRIDGES = {}
 ROUTES = {}
 FEEDS = {'db/rooms': {'allowed_callers': ALLOWED_CALLERS, 'outbound_bridges': [], 'routes': []}}
-ACTION_CONTRACTS = {'create_room': {'inputs': {'title': 'string', 'capacity?': 'int', 'ttl_seconds?': 'int', 'point_budget?': 'int', 'min_increment?': 'int'}, 'outputs': {'capacity?': 'int', 'created_at?': 'string', 'error?': 'string', 'expired?': 'boolean', 'expires_at?': 'string', 'finalized_at?': 'string', 'id?': 'string', 'join_code?': 'string', 'message?': 'string', 'min_increment?': 'int', 'phase?': 'string', 'point_budget?': 'int', 'room?': 'dict', 'title?': 'string', 'ttl_seconds?': 'int', 'voting_locked?': 'int'}}}
+ACTION_CONTRACTS = {'create_room': {'inputs': {'title': 'string', 'capacity?': 'int', 'ttl_seconds?': 'int', 'point_budget?': 'int', 'min_increment?': 'int'}, 'outputs': {'capacity?': 'int', 'created_at?': 'string', 'error?': 'string', 'expired?': 'boolean', 'expires_at?': 'string', 'finalized_at?': 'string', 'id?': 'string', 'join_code?': 'string', 'message?': 'string', 'min_increment?': 'int', 'phase?': 'string', 'point_budget?': 'int', 'room?': 'dict', 'title?': 'string', 'ttl_seconds?': 'int', 'voting_locked?': 'int'}}, 'get_room_by_join_code': {'inputs': {'join_code': 'string'}, 'outputs': 'dict?'}}
 
 KNOWN_ACTIONS = ('create_room', 'get_room', 'get_room_by_join_code', 'list_expired', 'update_phase', 'set_voting_locked', 'lazy_expire')
 
@@ -86,7 +86,7 @@ def validate_get_room_by_join_code(inputs, transport):
     join_code = inputs.get('join_code')
     if not isinstance(join_code, str) or not join_code.strip():
         return (False, 'join_code is required and must be a non-empty string')
-    inputs['join_code'] = join_code.strip().upper()
+    inputs['join_code'] = join_code.strip()
     return (True, '')
 
 

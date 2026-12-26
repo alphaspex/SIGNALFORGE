@@ -88,14 +88,14 @@
     var room = (data && data.room && typeof data.room === 'object') ? data.room : {};
     var participant = (data && data.participant && typeof data.participant === 'object') ? data.participant : {};
     var extracted = {};
-    var room_id = room.room_id || room.id;
-    var join_code = room.join_code;
-    var phase = room.phase;
-    var expires_at = room.expires_at;
-    var participant_id = participant.id || participant.participant_id;
-    var role = participant.role;
-    var display_name = participant.display_name;
-    var session_token = data ? data.session_token : undefined;
+    var room_id = data.room_id ?? room.room_id ?? room.id;
+    var join_code = data.join_code ?? room.join_code;
+    var phase = data.phase ?? room.phase;
+    var expires_at = data.expires_at ?? room.expires_at;
+    var participant_id = data.participant_id ?? participant.participant_id ?? participant.id;
+    var role = data.role ?? participant.role;
+    var display_name = data.display_name ?? participant.display_name;
+    var session_token = data.session_token ?? participant.session_token ?? room.session_token;
     if (room_id !== undefined && room_id !== null) extracted.room_id = room_id;
     if (join_code !== undefined && join_code !== null) extracted.join_code = join_code;
     if (participant_id !== undefined && participant_id !== null) extracted.participant_id = participant_id;
@@ -139,7 +139,7 @@
     try {
       var result = await postJson('/api/rooms', body, 'create_room');
       var data = result.data || {};
-      if (!result.ok || data.error || data.message) { handleError(data, 'create'); return; }
+      if (!result.ok || data.error) { handleError(data, 'create'); return; }
       handleSuccess(data, 'create');
     } catch (e) {
       handleError({}, 'create');
@@ -160,7 +160,7 @@
     try {
       var result = await postJson('/api/rooms/join', body, 'join_room');
       var data = result.data || {};
-      if (!result.ok || data.error || data.message) { handleError(data, 'join'); return; }
+      if (!result.ok || data.error) { handleError(data, 'join'); return; }
       handleSuccess(data, 'join');
     } catch (e) {
       handleError({}, 'join');

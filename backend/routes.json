@@ -2,9 +2,10 @@
   "backend_http": [
     {
       "action": "create_item",
-      "auth": "session_token",
+      "auth": "required",
       "feeds": "operations/items_bidding_voting",
       "inputs": {
+        "X-Session-Token": "string?",
         "action": "string",
         "amount": "int?",
         "base_cost": "int?",
@@ -35,9 +36,10 @@
     },
     {
       "action": "remove_item",
-      "auth": "session_token",
+      "auth": "required",
       "feeds": "operations/items_bidding_voting",
       "inputs": {
+        "X-Session-Token": "string?",
         "action": "string",
         "amount": "int?",
         "base_cost": "int?",
@@ -68,9 +70,10 @@
     },
     {
       "action": "place_bid",
-      "auth": "session_token",
+      "auth": "required",
       "feeds": "operations/items_bidding_voting",
       "inputs": {
+        "X-Session-Token": "string?",
         "action": "string",
         "amount": "int?",
         "base_cost": "int?",
@@ -101,9 +104,10 @@
     },
     {
       "action": "cast_vote",
-      "auth": "session_token",
+      "auth": "required",
       "feeds": "operations/items_bidding_voting",
       "inputs": {
+        "X-Session-Token": "string?",
         "action": "string",
         "amount": "int?",
         "base_cost": "int?",
@@ -134,11 +138,12 @@
     },
     {
       "action": "lock_voting",
-      "auth": "header:X-Session-Token",
+      "auth": "required",
       "feeds": "operations/moderation_finalization",
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"
@@ -171,11 +176,12 @@
     },
     {
       "action": "promote_participant",
-      "auth": "header:X-Session-Token",
+      "auth": "required",
       "feeds": "operations/moderation_finalization",
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"
@@ -208,11 +214,12 @@
     },
     {
       "action": "finalize_room",
-      "auth": "header:X-Session-Token",
+      "auth": "required",
       "feeds": "operations/moderation_finalization",
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"
@@ -245,11 +252,12 @@
     },
     {
       "action": "list_audit",
-      "auth": "header:X-Session-Token",
+      "auth": "required",
       "feeds": "operations/moderation_finalization",
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"
@@ -282,11 +290,12 @@
     },
     {
       "action": "export_room",
-      "auth": "header:X-Session-Token",
+      "auth": "required",
       "feeds": "operations/moderation_finalization",
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"
@@ -1189,6 +1198,7 @@
         "cast_vote"
       ],
       "inputs": {
+        "X-Session-Token": "string?",
         "action": "string",
         "amount": "int?",
         "base_cost": "int?",
@@ -1227,25 +1237,30 @@
       "action_contracts": {
         "export_room": {
           "format": "string?",
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "finalize_room": {
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "list_audit": {
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "lock_voting": {
+          "headers": "dict?",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         },
         "promote_participant": {
+          "headers": "dict?",
           "participant_id": "string",
           "room_id": "string",
-          "session_token": "string"
+          "session_token": "string?"
         }
       },
       "actions": [
@@ -1267,6 +1282,7 @@
       "inputs": {
         "action": "string",
         "format": "string?",
+        "headers": "dict?",
         "participant_id": "string?",
         "room_id": "string?",
         "session_token": "string?"
@@ -1895,5 +1911,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-26T22:26:56.511Z"
+  "updated_at": "2026-12-26T22:31:43.510Z"
 }

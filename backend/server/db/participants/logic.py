@@ -222,10 +222,12 @@ def handle(inputs, transport):
         elif action == 'get_by_session':
             token = _clean(inputs.get('session_token'))
             if not isinstance(token, str) or not token:
-                return _err(400, 'session_token is required')
+                return {'code': 400, 'error': 'session_token is required', 'participant': None}
             r = conn.execute('SELECT id, room_id, session_token, display_name, role, created_at FROM participants WHERE session_token = ?', (token,)).fetchone()
             row = _row(r)
-            return row if row is not None else {'participant': None}
+            if row is None:
+                return {'code': 404, 'error': 'participant not found', 'participant': None}
+            return {'code': 200, 'error': '', 'id': row['id'], 'room_id': row['room_id'], 'display_name': row['display_name'], 'role': row['role'], 'session_token': row['session_token'], 'created_at': row['created_at'], 'participant': row}
         elif action == 'get_by_id':
             pid = _clean(inputs.get('participant_id') or inputs.get('id'))
             if not isinstance(pid, str) or not pid:

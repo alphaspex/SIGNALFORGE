@@ -25,7 +25,7 @@
   }
   function showToast(message, type) {
     var msg = String(message || 'Error');
-    var t = $( 'room-toast');
+    var t = $('room-toast');
     if (t) { t.setAttribute('message', msg); t.setAttribute('type', type || 'error'); }
     try { var p = tk.emit('sh-toast', { message: msg, type: type || 'error' }); if (p && p.catch) p.catch(function () {}); } catch (e) {}
   }
@@ -108,7 +108,7 @@
         if (match && match.amount != null) meta.push('Current highest bid: ' + match.amount);
         else if (match && match.bid_amount != null) meta.push('Current highest bid: ' + match.bid_amount);
       }
-      if (meta.length) li.appendChild(textEl('p', '', meta.join(' · ')));
+      if (meta.length) li.appendChild(textEl('p', '', meta.join(' \u00b7 ')));
       if (iid) {
         var input = document.createElement('input');
         input.type = 'number'; input.id = 'bid-amount-' + iid; input.className = 'room-input'; input.setAttribute('aria-label', 'Bid amount');
@@ -147,7 +147,7 @@
         if (ev.actor || ev.participant_id || ev.user) parts.push(ev.actor || ev.participant_id || ev.user);
         if (txt) parts.push(txt);
         if (ev.details || ev.data) parts.push(typeof ev.details === 'string' ? ev.details : JSON.stringify(ev.details || ev.data));
-        txt = parts.length ? parts.join(' — ') : JSON.stringify(ev);
+        txt = parts.length ? parts.join(' \u2014 ') : JSON.stringify(ev);
       } else txt = String(ev);
       li.textContent = txt;
       list.appendChild(li);
@@ -185,7 +185,7 @@
     var banner = $('phase-banner'); if (banner && phase) banner.setAttribute('phase', String(phase));
     var cd = $('room-countdown'); if (cd && expiresAt) cd.setAttribute('expires-at', String(expiresAt));
     var status = $('room-status');
-    if (status) status.textContent = phase ? ('Phase: ' + phase + (joinCode ? ' · Join code: ' + joinCode : '')) : 'Loaded.';
+    if (status) status.textContent = phase ? ('Phase: ' + phase + (joinCode ? ' \u00b7 Join code: ' + joinCode : '')) : 'Loaded.';
     try { document.dispatchEvent(new CustomEvent('sh-room-state-changed', { bubbles: true, composed: true, detail: { room_id: roomId, phase: phase } })); } catch (e) {}
     renderParticipants(participants);
     renderItems(items, bids);

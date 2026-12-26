@@ -14,11 +14,19 @@ OUTBOUND_BRIDGES = {
 ALLOWED_CALLERS = []
 
 RULES = {
-    'lock_voting': {'auth': 'session_token required, cross-room denied', 'roles': ['owner', 'moderator'], 'lazy_expire': 'blocks mutation if expired (409)', 'phase': 'voting only'},
-    'promote_participant': {'auth': 'session_token required, cross-room denied', 'roles': ['owner'], 'lazy_expire': 'blocks mutation if expired (409)', 'target_role': 'participant only'},
-    'finalize_room': {'auth': 'session_token required, cross-room denied', 'roles': ['owner', 'moderator'], 'lazy_expire': 'first, idempotent if finalization exists', 'phase': ['voting', 'closed']},
-    'list_audit': {'auth': 'session_token required, cross-room denied', 'roles': ['owner', 'moderator'], 'lazy_expire': 'called but does not block GET after expiry'},
-    'export_room': {'auth': 'session_token required, cross-room denied', 'roles': ['owner', 'moderator'], 'lazy_expire': 'called but does not block export', 'format': ['json', 'text']},
+    'lock_voting': {'auth': 'session_token required via header X-Session-Token (case-insensitive, precedence) or body session_token, cross-room denied 401', 'roles': ['owner', 'moderator'], 'lazy_expire': 'blocks mutation if expired (409)', 'phase': 'voting only'},
+    'promote_participant': {'auth': 'session_token required via header X-Session-Token (case-insensitive, precedence) or body session_token, cross-room denied 401', 'roles': ['owner'], 'lazy_expire': 'blocks mutation if expired (409)', 'target_role': 'participant only'},
+    'finalize_room': {'auth': 'session_token required via header X-Session-Token (case-insensitive, precedence) or body session_token, cross-room denied 401', 'roles': ['owner', 'moderator'], 'lazy_expire': 'first, idempotent if finalization exists', 'phase': ['voting', 'closed']},
+    'list_audit': {'auth': 'session_token required via header X-Session-Token (case-insensitive, precedence) or body session_token, cross-room denied 401', 'roles': ['owner', 'moderator'], 'lazy_expire': 'called but does not block GET after expiry'},
+    'export_room': {'auth': 'session_token required via header X-Session-Token (case-insensitive, precedence) or body session_token, cross-room denied 401', 'roles': ['owner', 'moderator'], 'lazy_expire': 'called but does not block export', 'format': ['json', 'text']},
+}
+
+ACTION_CONTRACTS = {
+    'lock_voting': {'room_id': 'string', 'session_token': 'string?', 'headers': 'dict?'},
+    'promote_participant': {'room_id': 'string', 'participant_id': 'string', 'session_token': 'string?', 'headers': 'dict?'},
+    'finalize_room': {'room_id': 'string', 'session_token': 'string?', 'headers': 'dict?'},
+    'list_audit': {'room_id': 'string', 'session_token': 'string?', 'headers': 'dict?'},
+    'export_room': {'room_id': 'string', 'format': 'string?', 'session_token': 'string?', 'headers': 'dict?'},
 }
 
 
@@ -75,16 +83,33 @@ def _unwrap_list(result, key=None):
     return []
 
 
+def _resolve_token(inputs):
+    if not isinstance(inputs, dict):
+        return None
+    headers = inputs.get('headers')
+    if isinstance(headers, dict):
+        for k, v in headers.items():
+            if isinstance(k, str) and k.lower() == 'x-session-token' and isinstance(v, str) and v.strip():
+                return v.strip()
+    for k, v in inputs.items():
+        if isinstance(k, str) and k.lower() == 'x-session-token' and isinstance(v, str) and v.strip():
+            return v.strip()
+    body = inputs.get('session_token')
+    if isinstance(body, str) and body.strip():
+        return body.strip()
+    return None
+
+
 def _auth(transport, session_token, room_id):
-    if not session_token:
+    if not isinstance(session_token, str) or not session_token.strip():
         return None, _err(401, 'unauthorized', 'unauthorized')
-    result = _call(transport, 'db/participants', 'get_by_session', {'session_token': session_token})
+    token = session_token.strip()
+    result = _call(transport, 'db/participants', 'get_by_session', {'session_token': token})
     participant = _unwrap_participant(result)
     if not participant or not isinstance(participant, dict) or not participant:
         return None, _err(401, 'unauthorized', 'unauthorized')
-    # empty dict treated as none above; also check id presence not required
     if participant.get('room_id') != room_id:
-        return None, _err(403, 'forbidden', 'cross-room access denied')
+        return None, _err(401, 'unauthorized', 'unauthorized')
     return participant, None
 
 
@@ -195,7 +220,7 @@ def _lock_voting(inputs, transport):
     if err:
         return err
     now = _now()
-    actor, err = _auth(transport, inputs.get('session_token'), room_id)
+    actor, err = _auth(transport, _resolve_token(inputs), room_id)
     if err:
         return err
     room = _get_room(transport, room_id)
@@ -233,7 +258,7 @@ def _promote_participant(inputs, transport):
     if err:
         return err
     now = _now()
-    actor, err = _auth(transport, inputs.get('session_token'), room_id)
+    actor, err = _auth(transport, _resolve_token(inputs), room_id)
     if err:
         return err
     if actor.get('role') != 'owner':
@@ -271,7 +296,7 @@ def _finalize_room(inputs, transport):
     if err:
         return err
     now = _now()
-    actor, err = _auth(transport, inputs.get('session_token'), room_id)
+    actor, err = _auth(transport, _resolve_token(inputs), room_id)
     if err:
         return err
     if not _is_owner_moderator(actor):
@@ -320,7 +345,7 @@ def _list_audit(inputs, transport):
     if err:
         return err
     now = _now()
-    actor, err = _auth(transport, inputs.get('session_token'), room_id)
+    actor, err = _auth(transport, _resolve_token(inputs), room_id)
     if err:
         return err
     if not _is_owner_moderator(actor):
@@ -341,7 +366,7 @@ def _export_room(inputs, transport):
     if err:
         return err
     now = _now()
-    actor, err = _auth(transport, inputs.get('session_token'), room_id)
+    actor, err = _auth(transport, _resolve_token(inputs), room_id)
     if err:
         return err
     if not _is_owner_moderator(actor):

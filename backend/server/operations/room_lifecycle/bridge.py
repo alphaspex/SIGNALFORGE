@@ -42,7 +42,23 @@ def _is_nonempty_string(value):
     return isinstance(value, str) and value.strip() != ""
 
 
+def _check_optional_token_fields(inputs):
+    session_token = inputs.get("session_token")
+    if session_token is not None and not isinstance(session_token, str):
+        return "session_token must be a string"
+    headers = inputs.get("headers")
+    if headers is not None and not isinstance(headers, dict):
+        return "headers must be a dict"
+    header_token = inputs.get("X-Session-Token")
+    if header_token is not None and not isinstance(header_token, str):
+        return "X-Session-Token must be a string"
+    return ""
+
+
 def validate_health(inputs, transport):
+    error = _check_optional_token_fields(inputs)
+    if error:
+        return (False, error)
     return (True, "")
 
 
@@ -55,6 +71,9 @@ def validate_create_room(inputs, transport):
         value = inputs.get(field)
         if value is not None and (not _is_int(value) or value <= 0):
             return (False, field + " must be a positive integer")
+    error = _check_optional_token_fields(inputs)
+    if error:
+        return (False, error)
     return (True, "")
 
 
@@ -66,18 +85,18 @@ def validate_join_room(inputs, transport):
     requested_role = inputs.get("requested_role")
     if requested_role is not None and not _is_nonempty_string(requested_role):
         return (False, "requested_role must be a string")
+    error = _check_optional_token_fields(inputs)
+    if error:
+        return (False, error)
     return (True, "")
 
 
 def validate_get_room_state(inputs, transport):
     if not _is_nonempty_string(inputs.get("room_id")):
         return (False, "room_id is required")
-    session_token = inputs.get("session_token")
-    if session_token is not None and not isinstance(session_token, str):
-        return (False, "session_token must be a string")
-    headers = inputs.get("headers")
-    if headers is not None and not isinstance(headers, dict):
-        return (False, "headers must be a dict")
+    error = _check_optional_token_fields(inputs)
+    if error:
+        return (False, error)
     return (True, "")
 
 
@@ -91,18 +110,18 @@ def validate_change_phase(inputs, transport):
             phase_action = raw_action
     if not _is_nonempty_string(phase_action):
         return (False, "phase_action is required")
+    error = _check_optional_token_fields(inputs)
+    if error:
+        return (False, error)
     return (True, "")
 
 
 def validate_close_room(inputs, transport):
     if not _is_nonempty_string(inputs.get("room_id")):
         return (False, "room_id is required")
-    session_token = inputs.get("session_token")
-    if session_token is not None and not isinstance(session_token, str):
-        return (False, "session_token must be a string")
-    headers = inputs.get("headers")
-    if headers is not None and not isinstance(headers, dict):
-        return (False, "headers must be a dict")
+    error = _check_optional_token_fields(inputs)
+    if error:
+        return (False, error)
     return (True, "")
 
 
@@ -195,17 +214,18 @@ ROUTES = [
 ]
 
 OUTBOUND_BRIDGES = [
-    "db/rooms",
-    "db/participants",
-    "db/items",
-    "db/bids",
-    "db/votes",
     "db/audit_events",
+    "db/bids",
     "db/finalizations",
+    "db/items",
+    "db/participants",
+    "db/rooms",
+    "db/votes",
 ]
 
 ALLOWED_CALLERS = []
 
+# X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field
 RULES = [
     {"action": "health", "route_id": "health", "fn": "validate_health", "auth": "public"},
     {"action": "create_room", "route_id": "create_room", "fn": "validate_create_room", "auth": "public"},
@@ -214,6 +234,16 @@ RULES = [
     {"action": "change_phase", "route_id": "change_phase", "fn": "validate_change_phase", "auth": "required"},
     {"action": "close_room", "route_id": "close_room", "fn": "validate_close_room", "auth": "required"},
 ]
+
+# Dual-acceptance: X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
+ACTION_CONTRACTS = {
+    "health": {"route_id": "health", "action": "health", "auth": "public", "inputs": {"headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "create_room": {"route_id": "create_room", "action": "create_room", "auth": "public", "inputs": {"title": "string", "display_name": "string", "ttl_seconds": "int?", "capacity": "int?", "point_budget": "int?", "min_increment": "int?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "join_room": {"route_id": "join_room", "action": "join_room", "auth": "public", "inputs": {"join_code": "string", "display_name": "string", "requested_role": "string?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "rate_limit": "10/min/IP", "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "get_room_state": {"route_id": "get_room_state", "action": "get_room_state", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "change_phase": {"route_id": "change_phase", "action": "change_phase", "auth": "required", "inputs": {"room_id": "string", "phase_action": "string", "action": "string?", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "close_room": {"route_id": "close_room", "action": "close_room", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+}
 
 _DEFAULT_STATUS = {
     "health": 200,
@@ -366,7 +396,10 @@ def handle(inputs, transport=None):
             merged["phase_action"] = phase_action
             merged["body_action"] = phase_action
             merged["requested_action"] = phase_action
-    session_token = merged.get("session_token") or _header_value(headers, "X-Session-Token") or merged.get("X-Session-Token")
+    # X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field
+    session_token = _header_value(headers, "X-Session-Token") or merged.get("X-Session-Token") or merged.get("session_token")
+    if isinstance(session_token, str):
+        session_token = session_token.strip()
     if session_token:
         merged["session_token"] = session_token
     if headers:

@@ -305,9 +305,7 @@
   if (finalizationSummary) finalizationSummary.textContent = 'Not finalized';
   applyRoleGating();
 
-  var room_id = getState('room_id');
-  var session_token = getState('session_token');
-  if (!room_id || !session_token) { window.location.href = '../home/home.html'; return; }
+  if (!getState('room_id') || !getState('session_token')) { window.location.href = '../home/home.html'; return; }
   setStatus('Loading…');
   emit('results:load', {});
 })();

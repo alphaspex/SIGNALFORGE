@@ -17,14 +17,14 @@ ALLOWED_CALLERS = []
 
 ROUTES = {
     "create_item": {"action": "create_item", "method": "POST"},
-    "remove_item": {"action": "remove_item", "method": "POST"},
+    "remove_item": {"action": "remove_item", "method": "DELETE"},
     "place_bid": {"action": "place_bid", "method": "POST"},
     "cast_vote": {"action": "cast_vote", "method": "POST"},
 }
 
 RULES = {
     "create_item": {
-        "auth": "session_token required; participant must belong to room",
+        "auth": "session_token required via header X-Session-Token (headers dict or top-level, case-insensitive, precedence) or body session_token; participant must belong to room else 401",
         "roles": ["owner", "moderator", "participant"],
         "phase": ["draft", "bidding"],
         "validation": "title trimmed 1-120 required; description optional str <=1000 default ''; category optional str <=60 default ''; base_cost required int >=0; max_bid optional int >=base_cost",
@@ -32,7 +32,7 @@ RULES = {
         "lazy_expire": True,
     },
     "remove_item": {
-        "auth": "session_token required; participant must belong to room",
+        "auth": "session_token required via header X-Session-Token (headers dict or top-level, case-insensitive, precedence) or body session_token; participant must belong to room else 401",
         "roles": ["owner", "moderator"],
         "phase": "not closed/finalized/finalization and no finalization row",
         "validation": "item_id required; item must exist in room and not be removed",
@@ -40,7 +40,7 @@ RULES = {
         "lazy_expire": True,
     },
     "place_bid": {
-        "auth": "session_token required; participant must belong to room",
+        "auth": "session_token required via header X-Session-Token (headers dict or top-level, case-insensitive, precedence) or body session_token; participant must belong to room else 401",
         "roles": ["owner", "moderator", "participant"],
         "phase": ["bidding"],
         "validation": "amount required int >0",
@@ -48,7 +48,7 @@ RULES = {
         "lazy_expire": True,
     },
     "cast_vote": {
-        "auth": "session_token required; participant must belong to room",
+        "auth": "session_token required via header X-Session-Token (headers dict or top-level, case-insensitive, precedence) or body session_token; participant must belong to room else 401",
         "roles": ["owner", "moderator", "participant"],
         "phase": ["voting"],
         "validation": "no body required; extra fields ignored",
@@ -75,16 +75,20 @@ def _is_int(v):
 def _session_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    tok = inputs.get("session_token")
-    if isinstance(tok, str) and tok.strip():
-        return tok
     headers = inputs.get("headers")
     if isinstance(headers, dict):
         for k, v in headers.items():
             if isinstance(k, str) and k.lower() == "x-session-token":
                 if isinstance(v, str) and v.strip():
-                    return v
-    return tok if isinstance(tok, str) and tok else None
+                    return v.strip()
+    for k, v in inputs.items():
+        if isinstance(k, str) and k.lower() == "x-session-token":
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+    tok = inputs.get("session_token")
+    if isinstance(tok, str) and tok.strip():
+        return tok.strip()
+    return None
 
 
 def _unwrap(result, *keys):
@@ -198,7 +202,7 @@ def _auth_room(transport, inputs, room_id):
         # downstream error dict without room -> 404
         return _err(404, "not_found", "room not found")
     if participant.get("room_id") != room_id:
-        return _err(403, "forbidden", "participant does not belong to this room")
+        return _err(401, "unauthorized", "participant does not belong to this room")
     return (participant, room, now)
 
 

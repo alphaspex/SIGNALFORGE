@@ -237,7 +237,7 @@ def _create_room(inputs):
         conn = _connect()
         try:
             for _attempt in range(20):
-                join_code = _generate_join_code()
+                join_code = _generate_join_code().strip()
                 try:
                     with conn:
                         conn.execute('INSERT INTO rooms (id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, phase, voting_locked, created_at, finalized_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (room_id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, 'draft', 0, created_at, None))
@@ -268,7 +268,7 @@ def _get_room_by_join_code(inputs):
     join_code_raw = inputs.get('join_code')
     if not isinstance(join_code_raw, str) or not join_code_raw.strip():
         return _validation('join_code is required and must be a non-empty string')
-    join_code = join_code_raw.strip().upper()
+    join_code = join_code_raw.strip()
     conn = _connect()
     try:
         row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE join_code=? ORDER BY created_at DESC LIMIT 1', (join_code,)).fetchone()
