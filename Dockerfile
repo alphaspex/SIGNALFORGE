@@ -23,7 +23,7 @@ EXPOSE 8080
 # Healthy within 30s: GET /health (route_id health) is primary; the
 # TitanKron framework healthcheck GET /_framework/health is fallback.
 # Single-line python avoids shell quoting failures in slim images.
-HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=6 CMD python -c "import os,sys,urllib.request; p=os.environ.get('PORT','8080'); sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{p}/health',timeout=2).status==200 else 1)" || python -c "import os,sys,urllib.request; p=os.environ.get('PORT','8080'); sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{p}/_framework/health',timeout=2).status==200 else 1)"
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=6 CMD python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:${PORT:-8080}/health',timeout=2).status==200 else 1)" || python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:${PORT:-8080}/_framework/health',timeout=2).status==200 else 1)"
 
 STOPSIGNAL SIGTERM
 
