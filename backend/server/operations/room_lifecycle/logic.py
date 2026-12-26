@@ -1,0 +1,682 @@
+import os
+import secrets
+import time
+from datetime import datetime, timezone
+
+ROUTES = {
+    "health": "health",
+    "create_room": "create_room",
+    "join_room": "join_room",
+    "get_room_state": "get_room_state",
+    "change_phase": "change_phase",
+    "close_room": "close_room",
+}
+OUTBOUND_BRIDGES = ['db/rooms', 'db/participants', 'db/items', 'db/bids', 'db/votes', 'db/audit_events', 'db/finalizations']
+ALLOWED_CALLERS = []
+RULES = {
+    "validation": {
+        "strict_types": True,
+        "bool_not_int": True,
+        "strings_must_be_str": True,
+        "trimmed_fields": ["title", "display_name", "join_code"],
+        "title_length": [1, 120],
+        "display_name_length": [1, 40],
+        "ttl_seconds": [10, 86400, 3600],
+        "capacity": [1, 100, 20],
+        "point_budget": [1, 100000, 100],
+        "min_increment": [1, 1000, 1],
+        "requested_role": ["participant", "observer"],
+        "phase_action": ["start_bidding", "start_voting", "close"],
+    },
+    "auth": {
+        "required_for": ["get_room_state", "change_phase", "close_room"],
+        "header": "X-Session-Token",
+        "missing_or_invalid_status": 401,
+        "cross_room_status": 403,
+        "change_phase_roles": ["owner", "moderator"],
+        "close_room_roles": ["owner"],
+    },
+    "rate_limit": {"join_room": {"window_seconds": 60, "max_per_ip": 10, "status": 429, "error": "rate_limited"}},
+    "phase": {
+        "transitions": {
+            "draft": {"start_bidding": "bidding", "close": "closed"},
+            "bidding": {"start_voting": "voting", "close": "closed"},
+            "voting": {"close": "closed"},
+            "closed": {},
+        },
+        "illegal_status": 409,
+        "expired_mutation_status": 409,
+    },
+    "errors": {"shape": {"status": "int", "error": "str", "message": "str"}, "codes": [400, 401, 403, 404, 409, 429]},
+}
+
+_join_rate = {}
+_ROUTE_NAMES = set(ROUTES.keys())
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+def _is_int(v):
+    return type(v) is int
+
+def _err(status, error, message):
+    return {"status": status, "status_code": status, "error": error, "message": str(message)}
+
+def _trim_str(v):
+    if not isinstance(v, str):
+        return None
+    return v.strip()
+
+def _call_db(transport, service, action, payload):
+    fn = transport.get('call_db') if isinstance(transport, dict) else None
+    if not callable(fn):
+        return None
+    try:
+        return fn(service, action, payload)
+    except TypeError:
+        return fn({'service': service, 'action': action, 'inputs': payload})
+
+def _headers(inputs):
+    h = inputs.get('headers') if isinstance(inputs, dict) else None
+    return h if isinstance(h, dict) else {}
+
+def _extract_token(inputs):
+    h = _headers(inputs)
+    for k in ('session_token', 'X-Session-Token'):
+        v = inputs.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    for k in ('X-Session-Token', 'x-session-token'):
+        v = h.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return None
+
+def _unwrap(result, key):
+    if isinstance(result, dict):
+        if key in result and isinstance(result.get(key), dict):
+            return result.get(key)
+        return result
+    return result
+
+def _is_error_result(result):
+    return isinstance(result, dict) and ('error' in result or 'code' in result and 'message' in result)
+
+def auth_from_header(inputs, transport):
+    token = _extract_token(inputs)
+    if not token:
+        return None, _err(401, 'unauthorized', 'missing session token')
+    try:
+        result = _call_db(transport, 'db/participants', 'get_by_session', {'session_token': token})
+    except Exception:
+        return None, _err(401, 'unauthorized', 'invalid session token')
+    participant = None
+    if isinstance(result, dict):
+        if isinstance(result.get('participant'), dict):
+            participant = result.get('participant')
+        elif result.get('id'):
+            participant = result
+    if not participant or not participant.get('id'):
+        return None, _err(401, 'unauthorized', 'invalid session token')
+    return participant, None
+
+def _client_ip(inputs):
+    h = _headers(inputs)
+    for k in ('client_ip', 'remote_addr'):
+        v = inputs.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    for k in ('X-Forwarded-For', 'x-forwarded-for'):
+        v = h.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip().split(',')[0].strip()
+    v = inputs.get('X-Forwarded-For')
+    if isinstance(v, str) and v.strip():
+        return v.strip().split(',')[0].strip()
+    return 'unknown'
+
+def _rate_limit_join(inputs):
+    ip = _client_ip(inputs)
+    now = time.time()
+    lst = _join_rate.get(ip, [])
+    lst = [t for t in lst if now - t < 60]
+    if len(lst) >= 10:
+        _join_rate[ip] = lst
+        return _err(429, 'rate_limited', 'too many join attempts')
+    lst.append(now)
+    _join_rate[ip] = lst
+    return None
+
+def lazy_ttl(room, transport, now, actor=None, mutate=False):
+    if not isinstance(room, dict) or not room.get('id'):
+        return room, False, None
+    old_phase = room.get('phase')
+    result = None
+    try:
+        result = _call_db(transport, 'db/rooms', 'lazy_expire', {'room_id': room['id'], 'now': now})
+    except Exception:
+        result = None
+    returned_room = None
+    expired_flag = False
+    if isinstance(result, dict):
+        if isinstance(result.get('room'), dict):
+            returned_room = result.get('room')
+        elif result.get('id'):
+            returned_room = result
+        if result.get('expired') is True:
+            expired_flag = True
+    effective = returned_room if returned_room else room
+    if not expired_flag:
+        exp = effective.get('expires_at') if isinstance(effective, dict) else None
+        if isinstance(exp, str) and isinstance(now, str) and exp <= now and effective.get('phase') != 'closed':
+            if returned_room is not None:
+                expired_flag = True
+    if effective.get('phase') == 'closed' and old_phase != 'closed' and isinstance(result, dict) and result.get('expired') is True:
+        expired_flag = True
+    expired = bool(expired_flag)
+    finalization = None
+    if expired and old_phase != 'closed':
+        if isinstance(effective, dict) and effective.get('phase') != 'closed':
+            effective = dict(effective)
+            effective['phase'] = 'closed'
+        try:
+            fres = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room['id'], 'now': now, 'action': 'compute_and_store'})
+            finalization = _normalize_finalization(fres)
+        except Exception:
+            finalization = None
+        actor_id = actor.get('id') if isinstance(actor, dict) else None
+        actor_name = actor.get('display_name') if isinstance(actor, dict) and actor.get('display_name') else 'system'
+        events = [
+            {'room_id': room['id'], 'event_type': 'room_expired', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room['id']}},
+            {'room_id': room['id'], 'event_type': 'phase_changed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room['id'], 'from_phase': old_phase, 'to_phase': 'closed', 'reason': 'expired'}},
+        ]
+        try:
+            _call_db(transport, 'db/audit_events', 'append_events_batch', {'events': events})
+        except Exception:
+            pass
+    return effective, expired, finalization
+
+def _normalize_finalization(result):
+    if result is None:
+        return None
+    if isinstance(result, dict):
+        if 'result' in result:
+            return result.get('result')
+        if 'finalization' in result:
+            return result.get('finalization')
+        if 'error' in result and not result.get('id') and not result.get('room_id'):
+            return None
+        return result
+    return result
+
+def _participant_out(p, fallback=None):
+    p = p if isinstance(p, dict) else {}
+    fb = fallback if isinstance(fallback, dict) else {}
+    return {
+        'id': p.get('id') or fb.get('id'),
+        'room_id': p.get('room_id') or fb.get('room_id'),
+        'display_name': p.get('display_name') or fb.get('display_name'),
+        'role': p.get('role') or fb.get('role'),
+        'created_at': p.get('created_at') or fb.get('created_at'),
+    }
+
+def _room_out(room):
+    if not isinstance(room, dict):
+        return room
+    phase = room.get('phase')
+    vl = room.get('voting_locked')
+    if isinstance(vl, bool):
+        voting_locked = vl
+    elif _is_int(vl):
+        voting_locked = bool(vl)
+    elif vl is None:
+        voting_locked = False
+    else:
+        voting_locked = bool(vl)
+    return {
+        'id': room.get('id'),
+        'join_code': room.get('join_code'),
+        'title': room.get('title'),
+        'capacity': room.get('capacity'),
+        'ttl_seconds': room.get('ttl_seconds'),
+        'expires_at': room.get('expires_at'),
+        'point_budget': room.get('point_budget'),
+        'min_increment': room.get('min_increment'),
+        'phase': phase,
+        'voting_locked': voting_locked,
+        'bidding_locked': (phase != 'bidding'),
+        'created_at': room.get('created_at'),
+        'finalized_at': room.get('finalized_at'),
+    }
+
+def _get_room(transport, room_id):
+    try:
+        result = _call_db(transport, 'db/rooms', 'get_room', {'room_id': room_id})
+    except Exception:
+        return None
+    if isinstance(result, dict):
+        if isinstance(result.get('room'), dict):
+            return result.get('room')
+        if result.get('error'):
+            return None
+        if result.get('id'):
+            return result
+    return None
+
+def _validate_opt_int(inputs, field, default, lo, hi):
+    if field not in inputs or inputs.get(field) is None:
+        return default, None
+    v = inputs.get(field)
+    if not _is_int(v):
+        return None, _err(400, 'bad_request', f'{field} must be an integer')
+    if v < lo or v > hi:
+        return None, _err(400, 'bad_request', f'{field} out of range')
+    return v, None
+
+def _validate_req_str(inputs, field, min_len, max_len):
+    if field not in inputs:
+        return None, _err(400, 'bad_request', f'{field} is required')
+    v = _trim_str(inputs.get(field))
+    if v is None:
+        return None, _err(400, 'bad_request', f'{field} must be a string')
+    if len(v) < min_len or len(v) > max_len:
+        return None, _err(400, 'bad_request', f'{field} length invalid')
+    return v, None
+
+def _audit_single(transport, room_id, event_type, actor, now, details):
+    try:
+        _call_db(transport, 'db/audit_events', 'append_event', {'room_id': room_id, 'event_type': event_type, 'actor_participant_id': actor.get('id') if isinstance(actor, dict) else None, 'actor_display_name': actor.get('display_name') if isinstance(actor, dict) else None, 'created_at': now, 'details': details})
+    except Exception:
+        pass
+
+def _audit_batch(transport, events):
+    try:
+        _call_db(transport, 'db/audit_events', 'append_events_batch', {'events': events})
+    except Exception:
+        pass
+
+def _create_participant(transport, room_id, display_name, role, token, allow_fallback=True):
+    payload = {'room_id': room_id, 'display_name': display_name, 'role': role, 'session_token': token}
+    result = None
+    try:
+        result = _call_db(transport, 'db/participants', 'create_participant_checked', payload)
+    except Exception as e:
+        result = {'error': str(e)}
+    if allow_fallback and isinstance(result, dict) and result.get('error'):
+        msg = str(result.get('message') or result.get('error') or '').lower()
+        if any(s in msg for s in ('unknown', 'not found', 'unavailable', 'no such', 'unsupported', 'invalid action')):
+            try:
+                result2 = _call_db(transport, 'db/participants', 'create_participant', payload)
+                if result2 is not None:
+                    result = result2
+            except Exception:
+                pass
+    return result
+
+def _extract_participant(result):
+    if isinstance(result, dict):
+        if isinstance(result.get('participant'), dict):
+            return result.get('participant')
+        if result.get('id'):
+            return result
+    return None
+
+def _handle_health(inputs, transport):
+    return {'status_code': 200, 'status': 'ok'}
+
+def _handle_create_room(inputs, transport):
+    title, e = _validate_req_str(inputs, 'title', 1, 120)
+    if e: return e
+    display_name, e = _validate_req_str(inputs, 'display_name', 1, 40)
+    if e: return e
+    ttl, e = _validate_opt_int(inputs, 'ttl_seconds', 3600, 10, 86400)
+    if e: return e
+    capacity, e = _validate_opt_int(inputs, 'capacity', 20, 1, 100)
+    if e: return e
+    point_budget, e = _validate_opt_int(inputs, 'point_budget', 100, 1, 100000)
+    if e: return e
+    min_increment, e = _validate_opt_int(inputs, 'min_increment', 1, 1, 1000)
+    if e: return e
+    now = _now_iso()
+    try:
+        result = _call_db(transport, 'db/rooms', 'create_room', {'title': title, 'ttl_seconds': ttl, 'capacity': capacity, 'point_budget': point_budget, 'min_increment': min_increment})
+    except Exception as ex:
+        return _err(400, 'bad_request', str(ex))
+    room = None
+    if isinstance(result, dict):
+        if isinstance(result.get('room'), dict): room = result.get('room')
+        elif result.get('id'): room = result
+        elif result.get('error'): return _err(400, 'bad_request', str(result.get('message') or result.get('error')))
+    if not room:
+        return _err(400, 'bad_request', 'failed to create room')
+    token = secrets.token_urlsafe(32)
+    pres = _create_participant(transport, room.get('id'), display_name, 'owner', token, allow_fallback=True)
+    participant = _extract_participant(pres)
+    if not participant:
+        if isinstance(pres, dict) and pres.get('error'):
+            return _err(400, 'bad_request', str(pres.get('message') or pres.get('error')))
+        return _err(400, 'bad_request', 'failed to create participant')
+    _audit_single(transport, room.get('id'), 'room_created', participant, now, {'room_id': room.get('id'), 'title': title})
+    return {'status_code': 201, 'room': room, 'participant': _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner'}), 'session_token': token}
+
+def _handle_join_room(inputs, transport):
+    rl = _rate_limit_join(inputs)
+    if rl: return rl
+    join_code, e = _validate_req_str(inputs, 'join_code', 1, 1000000)
+    if e: return e
+    display_name, e = _validate_req_str(inputs, 'display_name', 1, 40)
+    if e: return e
+    requested_role = 'participant'
+    if 'requested_role' in inputs and inputs.get('requested_role') is not None:
+        rr = _trim_str(inputs.get('requested_role'))
+        if rr is None or rr not in ('participant', 'observer'):
+            return _err(400, 'bad_request', 'requested_role invalid')
+        requested_role = rr
+    now = _now_iso()
+    try:
+        rres = _call_db(transport, 'db/rooms', 'get_room_by_join_code', {'join_code': join_code})
+    except Exception:
+        rres = None
+    room = None
+    if isinstance(rres, dict):
+        if isinstance(rres.get('room'), dict): room = rres.get('room')
+        elif rres.get('id'): room = rres
+    if not room:
+        return _err(404, 'not_found', 'room not found')
+    effective, expired, _fin = lazy_ttl(room, transport, now, actor=None, mutate=True)
+    if expired or (isinstance(effective, dict) and effective.get('phase') == 'closed'):
+        return _err(409, 'conflict', 'room expired/closed')
+    room = effective
+    token = secrets.token_urlsafe(32)
+    pres = _create_participant(transport, room.get('id'), display_name, requested_role, token, allow_fallback=True)
+    participant = _extract_participant(pres)
+    if not participant:
+        if isinstance(pres, dict) and (pres.get('error') or pres.get('code')):
+            msg = str(pres.get('message') or pres.get('error') or 'conflict')
+            code = pres.get('code') or pres.get('status')
+            low = msg.lower()
+            if code == 409 or 'capacity' in low or 'full' in low or 'conflict' in low:
+                return _err(409, 'conflict', msg)
+            if _is_int(code) and code in (400, 401, 403, 404, 409, 429):
+                errname = {400:'bad_request',401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict',429:'rate_limited'}[code]
+                return _err(code, errname, msg)
+            return _err(409, 'conflict', msg)
+        return _err(409, 'conflict', 'failed to join room')
+    _audit_single(transport, room.get('id'), 'participant_joined', participant, now, {'room_id': room.get('id')})
+    return {'status_code': 201, 'room': room, 'participant': _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': requested_role}), 'session_token': token}
+
+def _list_result(result, key):
+    if isinstance(result, list):
+        return result
+    if isinstance(result, dict):
+        if isinstance(result.get(key), list):
+            return result.get(key)
+        if result.get('error'):
+            return []
+    return []
+
+def _handle_get_room_state(inputs, transport):
+    participant, e = auth_from_header(inputs, transport)
+    if e: return e
+    room_id_raw = inputs.get('room_id')
+    room_id = _trim_str(room_id_raw) if room_id_raw is not None else None
+    if room_id is None or room_id == '':
+        return _err(400, 'bad_request', 'room_id is required')
+    room = _get_room(transport, room_id)
+    if not room:
+        return _err(404, 'not_found', 'room not found')
+    if participant.get('room_id') != room_id:
+        return _err(403, 'forbidden', 'forbidden')
+    now = _now_iso()
+    effective, expired, fin_from_lazy = lazy_ttl(room, transport, now, actor=participant, mutate=False)
+    room = effective
+    try: pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room_id})
+    except Exception: pres = None
+    participants = _list_result(pres, 'participants')
+    try: ires = _call_db(transport, 'db/items', 'list_by_room', {'room_id': room_id})
+    except Exception: ires = None
+    items_raw = _list_result(ires, 'items')
+    try: bres = _call_db(transport, 'db/bids', 'list_by_room', {'room_id': room_id})
+    except Exception: bres = None
+    bids = _list_result(bres, 'bids')
+    try: hres = _call_db(transport, 'db/bids', 'get_highest_per_item', {'room_id': room_id})
+    except Exception: hres = None
+    highest = {}
+    if isinstance(hres, dict):
+        if isinstance(hres.get('highest_per_item'), dict): highest = hres.get('highest_per_item')
+        elif isinstance(hres.get('highest'), dict): highest = hres.get('highest')
+        elif not hres.get('error'): highest = hres
+    elif isinstance(hres, list):
+        for b in hres:
+            if isinstance(b, dict) and b.get('item_id'): highest[b.get('item_id')] = b
+    try: vres = _call_db(transport, 'db/votes', 'list_by_room', {'room_id': room_id})
+    except Exception: vres = None
+    votes = _list_result(vres, 'votes')
+    try: cres = _call_db(transport, 'db/votes', 'counts_by_room', {'room_id': room_id})
+    except Exception: cres = None
+    counts = {}
+    if isinstance(cres, dict):
+        if isinstance(cres.get('counts_by_room'), dict): counts = cres.get('counts_by_room')
+        elif isinstance(cres.get('counts'), dict): counts = cres.get('counts')
+        elif not cres.get('error'): counts = cres
+    finalization = fin_from_lazy
+    if finalization is None:
+        try: fres = _call_db(transport, 'db/finalizations', 'get_by_room', {'room_id': room_id, 'action': 'get_by_room'})
+        except Exception: fres = None
+        finalization = _normalize_finalization(fres)
+        if isinstance(finalization, dict) and finalization.get('error') and not finalization.get('room_id') and not finalization.get('id'):
+            finalization = None
+    if isinstance(room, dict) and room.get('phase') == 'closed' and finalization is None:
+        try:
+            fres2 = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room_id, 'now': now, 'action': 'compute_and_store'})
+            finalization = _normalize_finalization(fres2)
+        except Exception:
+            pass
+    pmap = {}
+    for p in participants:
+        if isinstance(p, dict) and p.get('id'): pmap[p.get('id')] = p
+    computed_highest = {}
+    for b in bids:
+        if not isinstance(b, dict): continue
+        iid = b.get('item_id')
+        if not iid: continue
+        amt = b.get('amount') if _is_int(b.get('amount')) else (b.get('bid_amount') if _is_int(b.get('bid_amount')) else None)
+        if amt is None: continue
+        cur = computed_highest.get(iid)
+        if cur is None or amt > cur[0]: computed_highest[iid] = (amt, b)
+    items = []
+    for it in items_raw:
+        if not isinstance(it, dict):
+            items.append(it); continue
+        enriched = dict(it)
+        iid = it.get('id')
+        hb = highest.get(iid) if iid else None
+        amt = None; bidder_id = None; bidder_name = None
+        if isinstance(hb, dict):
+            amt = hb.get('amount') if _is_int(hb.get('amount')) else (hb.get('bid_amount') if _is_int(hb.get('bid_amount')) else (hb.get('current_highest_bid') if _is_int(hb.get('current_highest_bid')) else None))
+            bidder_id = hb.get('participant_id') or hb.get('bidder_participant_id') or hb.get('highest_bidder_participant_id') or hb.get('bidder_id')
+            bidder_name = hb.get('bidder_display_name') or hb.get('highest_bidder_display_name') or hb.get('display_name')
+        elif _is_int(hb):
+            amt = hb
+        if amt is None and iid in computed_highest:
+            amt, bb = computed_highest[iid]
+            bidder_id = bb.get('participant_id') or bb.get('bidder_participant_id')
+        if bidder_id and not bidder_name:
+            pp = pmap.get(bidder_id)
+            if pp: bidder_name = pp.get('display_name')
+        enriched['current_highest_bid'] = amt if _is_int(amt) else None
+        enriched['highest_bidder_participant_id'] = bidder_id if bidder_id else None
+        enriched['highest_bidder_display_name'] = bidder_name if bidder_name else None
+        vc = counts.get(iid) if iid else 0
+        if isinstance(vc, dict):
+            vc = vc.get('count') if _is_int(vc.get('count')) else (vc.get('vote_count') if _is_int(vc.get('vote_count')) else 0)
+        enriched['vote_count'] = vc if _is_int(vc) else 0
+        items.append(enriched)
+    return {'status_code': 200, 'room': _room_out(room), 'server_time': now, 'participants': participants, 'items': items, 'bids': bids, 'votes': votes, 'finalization': finalization if finalization is not None else None}
+
+def _phase_action_value(inputs):
+    for k in ('phase_action', 'body_action', 'requested_action'):
+        if k in inputs and inputs.get(k) is not None:
+            return inputs.get(k)
+    a = inputs.get('action')
+    if a not in _ROUTE_NAMES:
+        return a
+    body = inputs.get('body')
+    if isinstance(body, dict):
+        for k in ('phase_action', 'body_action', 'requested_action', 'action'):
+            if body.get(k) is not None:
+                return body.get(k)
+    return a if a not in _ROUTE_NAMES else None
+
+def _handle_change_phase(inputs, transport):
+    participant, e = auth_from_header(inputs, transport)
+    if e: return e
+    room_id = _trim_str(inputs.get('room_id')) if inputs.get('room_id') is not None else None
+    if not room_id:
+        return _err(400, 'bad_request', 'room_id is required')
+    room = _get_room(transport, room_id)
+    if not room:
+        return _err(404, 'not_found', 'room not found')
+    if participant.get('room_id') != room_id:
+        return _err(403, 'forbidden', 'forbidden')
+    if participant.get('role') not in ('owner', 'moderator'):
+        return _err(403, 'forbidden', 'forbidden')
+    now = _now_iso()
+    effective, expired, _fin = lazy_ttl(room, transport, now, actor=participant, mutate=True)
+    if expired:
+        return _err(409, 'conflict', 'room expired/closed')
+    room = effective
+    pa_raw = _phase_action_value(inputs)
+    pa = _trim_str(pa_raw) if pa_raw is not None else None
+    if pa is None or pa not in ('start_bidding', 'start_voting', 'close'):
+        return _err(400, 'bad_request', 'invalid phase action')
+    old_phase = room.get('phase')
+    transitions = {'draft': {'start_bidding': 'bidding', 'close': 'closed'}, 'bidding': {'start_voting': 'voting', 'close': 'closed'}, 'voting': {'close': 'closed'}, 'closed': {}}
+    mp = transitions.get(old_phase, {})
+    if pa not in mp:
+        return _err(409, 'conflict', 'illegal phase transition')
+    new_phase = mp[pa]
+    try: ures = _call_db(transport, 'db/rooms', 'update_phase', {'room_id': room_id, 'phase': new_phase})
+    except Exception as ex: return _err(400, 'bad_request', str(ex))
+    effective_room = room
+    if isinstance(ures, dict):
+        if isinstance(ures.get('room'), dict): effective_room = ures.get('room')
+        elif ures.get('id'): effective_room = ures
+        elif ures.get('error'): return _err(409, 'conflict', str(ures.get('message') or ures.get('error')))
+    if isinstance(effective_room, dict) and effective_room.get('phase') is None:
+        effective_room = dict(effective_room); effective_room['phase'] = new_phase
+    finalization = None
+    actor_id = participant.get('id'); actor_name = participant.get('display_name')
+    if pa == 'start_voting':
+        try: _call_db(transport, 'db/rooms', 'set_voting_locked', {'room_id': room_id})
+        except Exception: pass
+        events = [
+            {'room_id': room_id, 'event_type': 'bidding_locked', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': new_phase}},
+            {'room_id': room_id, 'event_type': 'phase_changed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': new_phase}},
+        ]
+        _audit_batch(transport, events)
+    elif pa == 'start_bidding':
+        _audit_single(transport, room_id, 'phase_changed', participant, now, {'room_id': room_id, 'from_phase': old_phase, 'to_phase': new_phase})
+    elif pa == 'close':
+        try:
+            fres = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room_id, 'now': now, 'action': 'compute_and_store'})
+            finalization = _normalize_finalization(fres)
+        except Exception: pass
+        events = [
+            {'room_id': room_id, 'event_type': 'phase_changed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': new_phase}},
+            {'room_id': room_id, 'event_type': 'room_closed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': new_phase}},
+        ]
+        _audit_batch(transport, events)
+        if isinstance(effective_room, dict) and not effective_room.get('finalized_at'):
+            r2 = _get_room(transport, room_id)
+            if r2: effective_room = r2
+    return {'status_code': 200, 'room': effective_room, 'finalization': finalization}
+
+def _handle_close_room(inputs, transport):
+    participant, e = auth_from_header(inputs, transport)
+    if e: return e
+    room_id = _trim_str(inputs.get('room_id')) if inputs.get('room_id') is not None else None
+    if not room_id:
+        return _err(400, 'bad_request', 'room_id is required')
+    room = _get_room(transport, room_id)
+    if not room:
+        return _err(404, 'not_found', 'room not found')
+    if participant.get('room_id') != room_id:
+        return _err(403, 'forbidden', 'forbidden')
+    if participant.get('role') != 'owner':
+        return _err(403, 'forbidden', 'forbidden')
+    now = _now_iso()
+    old_phase = room.get('phase')
+    effective, expired, fin_lazy = lazy_ttl(room, transport, now, actor=participant, mutate=True)
+    if expired:
+        return {'status_code': 200, 'room': effective, 'finalization': fin_lazy}
+    if isinstance(effective, dict) and effective.get('phase') == 'closed':
+        finalization = None
+        try:
+            fres = _call_db(transport, 'db/finalizations', 'get_by_room', {'room_id': room_id, 'action': 'get_by_room'})
+            finalization = _normalize_finalization(fres)
+        except Exception: pass
+        if finalization is None:
+            try:
+                fres2 = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room_id, 'now': now, 'action': 'compute_and_store'})
+                finalization = _normalize_finalization(fres2)
+            except Exception: pass
+        return {'status_code': 200, 'room': effective, 'finalization': finalization}
+    room = effective; old_phase = room.get('phase')
+    try: ures = _call_db(transport, 'db/rooms', 'update_phase', {'room_id': room_id, 'phase': 'closed'})
+    except Exception as ex: return _err(400, 'bad_request', str(ex))
+    effective_room = room
+    if isinstance(ures, dict):
+        if isinstance(ures.get('room'), dict): effective_room = ures.get('room')
+        elif ures.get('id'): effective_room = ures
+    finalization = None
+    try:
+        fres = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room_id, 'now': now, 'action': 'compute_and_store'})
+        finalization = _normalize_finalization(fres)
+    except Exception: pass
+    actor_id = participant.get('id'); actor_name = participant.get('display_name')
+    events = [
+        {'room_id': room_id, 'event_type': 'room_closed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': 'closed'}},
+        {'room_id': room_id, 'event_type': 'phase_changed', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': 'closed'}},
+        {'room_id': room_id, 'event_type': 'finalized', 'actor_participant_id': actor_id, 'actor_display_name': actor_name, 'created_at': now, 'details': {'room_id': room_id, 'from_phase': old_phase, 'to_phase': 'closed'}},
+    ]
+    _audit_batch(transport, events)
+    if isinstance(effective_room, dict) and not effective_room.get('finalized_at'):
+        r2 = _get_room(transport, room_id)
+        if r2 and r2.get('finalized_at'): effective_room = r2
+        elif r2 and isinstance(effective_room, dict) and effective_room.get('phase') is None: effective_room = r2
+    return {'status_code': 200, 'room': effective_room, 'finalization': finalization}
+
+def handle(inputs, transport):
+    if not isinstance(inputs, dict):
+        inputs = {}
+    if not isinstance(transport, dict):
+        transport = {}
+    action = inputs.get('action')
+    route_id = inputs.get('route_id')
+    dispatch = None
+    if isinstance(action, str) and action in _ROUTE_NAMES:
+        dispatch = action
+    elif isinstance(route_id, str) and route_id in _ROUTE_NAMES:
+        dispatch = route_id
+    elif isinstance(action, str) and action:
+        dispatch = action
+    elif isinstance(route_id, str) and route_id:
+        dispatch = route_id
+    try:
+        if dispatch == 'health':
+            return _handle_health(inputs, transport)
+        elif dispatch == 'create_room':
+            return _handle_create_room(inputs, transport)
+        elif dispatch == 'join_room':
+            return _handle_join_room(inputs, transport)
+        elif dispatch == 'get_room_state':
+            return _handle_get_room_state(inputs, transport)
+        elif dispatch == 'change_phase':
+            return _handle_change_phase(inputs, transport)
+        elif dispatch == 'close_room':
+            return _handle_close_room(inputs, transport)
+        else:
+            return _err(400, 'bad_request', 'unknown action')
+    except Exception as ex:
+        return _err(400, 'bad_request', str(ex))

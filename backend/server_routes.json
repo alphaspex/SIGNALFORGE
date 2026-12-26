@@ -1,0 +1,1358 @@
+{
+  "db/audit_events": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/audit_events",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "append_event",
+          "defaults": {
+            "actor_display_name": "",
+            "actor_participant_id": null,
+            "details": {}
+          },
+          "required": [
+            "room_id",
+            "event_type",
+            "created_at"
+          ],
+          "sanitization": [
+            "strip room_id",
+            "strip event_type",
+            "strip created_at",
+            "strip actor_display_name",
+            "reject non-object details",
+            "reject event_type outside enum"
+          ],
+          "types": {
+            "actor_display_name": "string",
+            "actor_participant_id": "string|null",
+            "created_at": "string non-empty",
+            "details": "object",
+            "event_type": "string enum room_created|participant_joined|role_changed|item_submitted|item_removed|bid_placed|vote_cast|phase_changed|bidding_locked|voting_locked|room_closed|finalized|room_expired",
+            "room_id": "string non-empty"
+          },
+          "validators": [
+            {
+              "fn": "validate_append_event"
+            }
+          ]
+        },
+        {
+          "action": "append_events_batch",
+          "required": [
+            "events"
+          ],
+          "sanitization": [
+            "validate each element with append_event rules",
+            "reject if any element invalid"
+          ],
+          "types": {
+            "events": "list non-empty of append_event objects"
+          },
+          "validators": [
+            {
+              "fn": "validate_append_events_batch"
+            }
+          ]
+        },
+        {
+          "action": "list_by_room",
+          "required": [
+            "room_id"
+          ],
+          "sanitization": [
+            "strip room_id"
+          ],
+          "types": {
+            "room_id": "string non-empty"
+          },
+          "validators": [
+            {
+              "fn": "validate_list_by_room"
+            }
+          ]
+        }
+      ]
+    },
+    "dir": "server/db/audit_events",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "append_event": {
+          "description": "Insert one audit event and return stored row",
+          "inputs": {
+            "actor_display_name": "string",
+            "actor_participant_id": "string?",
+            "created_at": "string",
+            "details": "dict",
+            "event_type": "string",
+            "room_id": "string"
+          }
+        },
+        "append_events_batch": {
+          "description": "Insert all events in one transaction, all-or-nothing, return stored rows in input order",
+          "inputs": {
+            "events": "list"
+          }
+        },
+        "list_by_room": {
+          "description": "List audit events for a room ordered by created_at ASC, id ASC",
+          "inputs": {
+            "room_id": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "actor_display_name": "string",
+        "actor_participant_id": "string?",
+        "created_at": "string",
+        "details": "dict",
+        "event_type": "string",
+        "events": "list",
+        "room_id": "string"
+      },
+      "outputs": {
+        "actor_display_name": "string",
+        "actor_participant_id": "string?",
+        "created_at": "string",
+        "details": "dict",
+        "details_json": "string",
+        "event_type": "string",
+        "id": "string",
+        "room_id": "string"
+      }
+    },
+    "name": "audit_events"
+  },
+  "db/bids": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/bids",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "place_bid_atomic",
+          "fn": "validate_place_bid_atomic"
+        },
+        {
+          "action": "list_by_room",
+          "fn": "validate_list_by_room"
+        },
+        {
+          "action": "list_by_item",
+          "fn": "validate_list_by_item"
+        },
+        {
+          "action": "get_highest_by_item",
+          "fn": "validate_get_highest_by_item"
+        },
+        {
+          "action": "get_highest_per_item",
+          "fn": "validate_get_highest_per_item"
+        },
+        {
+          "action": "sum_winning_by_participant",
+          "fn": "validate_sum_winning_by_participant"
+        }
+      ]
+    },
+    "dir": "server/db/bids",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "get_highest_by_item": {
+          "inputs": {
+            "item_id": "string"
+          },
+          "outputs": {
+            "bid": "any"
+          }
+        },
+        "get_highest_per_item": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": {
+            "highest_per_item": "dict"
+          }
+        },
+        "list_by_item": {
+          "inputs": {
+            "item_id": "string"
+          },
+          "outputs": {
+            "bids": "list"
+          }
+        },
+        "list_by_room": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": {
+            "bids": "list"
+          }
+        },
+        "place_bid_atomic": {
+          "inputs": {
+            "amount": "int",
+            "bidder_participant_id": "string",
+            "id?": "string",
+            "item_id": "string",
+            "now": "string",
+            "room_id": "string"
+          },
+          "outputs": {
+            "bid": "dict",
+            "current_highest_bid": "int",
+            "highest_bidder_participant_id": "string"
+          }
+        },
+        "sum_winning_by_participant": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": {
+            "sums": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "amount": "int",
+        "bidder_participant_id": "string",
+        "id?": "string",
+        "item_id": "string",
+        "now": "string",
+        "room_id": "string"
+      },
+      "outputs": {
+        "bid": "any",
+        "bids": "list",
+        "code?": "int",
+        "current_highest_bid": "int",
+        "error?": "string",
+        "highest_bidder_participant_id": "string",
+        "highest_per_item": "dict",
+        "sums": "dict"
+      }
+    },
+    "name": "bids"
+  },
+  "db/finalizations": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/finalizations",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "get_by_room",
+          "field": "room_id",
+          "fn": "validate_get_by_room",
+          "non_empty": true,
+          "required": true,
+          "strip": true,
+          "type": "string"
+        },
+        {
+          "action": "create_if_absent",
+          "field": "room_id",
+          "non_empty": true,
+          "required": true,
+          "strip": true,
+          "type": "string"
+        },
+        {
+          "action": "create_if_absent",
+          "field": "result",
+          "required": true,
+          "type": "dict"
+        },
+        {
+          "action": "create_if_absent",
+          "field": "created_at",
+          "fn": "validate_create_if_absent",
+          "non_empty": true,
+          "required": true,
+          "strip": true,
+          "type": "string"
+        },
+        {
+          "action": "compute_and_store",
+          "field": "room_id",
+          "non_empty": true,
+          "required": true,
+          "strip": true,
+          "type": "string"
+        },
+        {
+          "action": "compute_and_store",
+          "field": "now",
+          "fn": "validate_compute_and_store",
+          "non_empty": true,
+          "required": true,
+          "strip": true,
+          "type": "string"
+        }
+      ]
+    },
+    "dir": "server/db/finalizations",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "compute_and_store": {
+          "inputs": {
+            "action": "string",
+            "now": "string",
+            "room_id": "string"
+          },
+          "outputs": {
+            "created": "boolean",
+            "finalization": "dict"
+          }
+        },
+        "create_if_absent": {
+          "inputs": {
+            "action": "string",
+            "created_at": "string",
+            "result": "dict",
+            "room_id": "string"
+          },
+          "outputs": {
+            "created": "boolean",
+            "finalization": "dict"
+          }
+        },
+        "get_by_room": {
+          "inputs": {
+            "action": "string",
+            "room_id": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "result": "dict",
+            "room_id": "string"
+          }
+        }
+      },
+      "data": [
+        "finalizations"
+      ],
+      "db_calls": [],
+      "inputs": {
+        "action": "string",
+        "created_at": "string",
+        "now": "string",
+        "result": "dict",
+        "room_id": "string"
+      },
+      "outputs": {
+        "created": "boolean",
+        "created_at": "string",
+        "finalization": "dict",
+        "result": "dict",
+        "room_id": "string"
+      }
+    },
+    "name": "finalizations"
+  },
+  "db/items": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/items",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "create_item",
+          "fn": "validate_create_item"
+        },
+        {
+          "action": "get_by_id",
+          "fn": "validate_get_by_id"
+        },
+        {
+          "action": "get_by_id_in_room",
+          "fn": "validate_get_by_id_in_room"
+        },
+        {
+          "action": "list_by_room",
+          "fn": "validate_list_by_room"
+        },
+        {
+          "action": "remove_item",
+          "fn": "validate_remove_item"
+        }
+      ]
+    },
+    "dir": "server/db/items",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_item": "Create item and return row",
+        "get_by_id": "Get item by id or None",
+        "get_by_id_in_room": "Get item by id in room or None",
+        "list_by_room": "List all items for room ordered by created_at, id",
+        "remove_item": "Atomically remove active item; LookupError if missing, RuntimeError already removed if removed"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "base_cost": "int",
+        "category": "string?",
+        "description": "string?",
+        "item_id": "string",
+        "max_bid": "int?",
+        "room_id": "string",
+        "submitter_participant_id": "string",
+        "title": "string"
+      },
+      "outputs": {
+        "create_item": "dict",
+        "get_by_id": "dict?",
+        "get_by_id_in_room": "dict?",
+        "list_by_room": "list",
+        "remove_item": "dict"
+      }
+    },
+    "name": "items"
+  },
+  "db/participants": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/participants",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "create_participant",
+          "fn": "validate_create_participant"
+        },
+        {
+          "action": "create_participant_checked",
+          "fn": "validate_create_participant_checked"
+        },
+        {
+          "action": "get_by_session",
+          "fn": "validate_get_by_session"
+        },
+        {
+          "action": "get_by_id",
+          "fn": "validate_get_by_id"
+        },
+        {
+          "action": "get_by_id_in_room",
+          "fn": "validate_get_by_id_in_room"
+        },
+        {
+          "action": "list_by_room",
+          "fn": "validate_list_by_room"
+        },
+        {
+          "action": "count_by_room",
+          "fn": "validate_count_by_room"
+        },
+        {
+          "action": "promote_to_moderator",
+          "fn": "validate_promote_to_moderator"
+        }
+      ]
+    },
+    "dir": "server/db/participants",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "count_by_room": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": {
+            "count": "int"
+          }
+        },
+        "create_participant": {
+          "inputs": {
+            "display_name": "string",
+            "role": "string",
+            "room_id": "string",
+            "session_token": "string"
+          },
+          "outputs": {
+            "code?": "int",
+            "created_at": "string",
+            "display_name": "string",
+            "error?": "string",
+            "id": "string",
+            "role": "string",
+            "room_id": "string",
+            "session_token": "string"
+          }
+        },
+        "create_participant_checked": {
+          "inputs": {
+            "display_name": "string",
+            "role": "string",
+            "room_id": "string",
+            "session_token": "string"
+          },
+          "outputs": {
+            "code?": "int",
+            "created_at": "string",
+            "display_name": "string",
+            "error?": "string",
+            "id": "string",
+            "role": "string",
+            "room_id": "string",
+            "session_token": "string"
+          }
+        },
+        "get_by_id": {
+          "inputs": {
+            "participant_id": "string"
+          },
+          "outputs": {
+            "code?": "int",
+            "created_at?": "string",
+            "display_name?": "string",
+            "error?": "string",
+            "id?": "string",
+            "participant": "dict?",
+            "role?": "string",
+            "room_id?": "string",
+            "session_token?": "string"
+          }
+        },
+        "get_by_id_in_room": {
+          "inputs": {
+            "participant_id": "string",
+            "room_id": "string"
+          },
+          "outputs": {
+            "code?": "int",
+            "created_at?": "string",
+            "display_name?": "string",
+            "error?": "string",
+            "id?": "string",
+            "participant": "dict?",
+            "role?": "string",
+            "room_id?": "string",
+            "session_token?": "string"
+          }
+        },
+        "get_by_session": {
+          "inputs": {
+            "session_token": "string"
+          },
+          "outputs": {
+            "code?": "int",
+            "created_at?": "string",
+            "display_name?": "string",
+            "error?": "string",
+            "id?": "string",
+            "participant": "dict?",
+            "role?": "string",
+            "room_id?": "string",
+            "session_token?": "string"
+          }
+        },
+        "list_by_room": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": {
+            "participants": "list"
+          }
+        },
+        "promote_to_moderator": {
+          "inputs": {
+            "participant_id": "string",
+            "room_id": "string"
+          },
+          "outputs": {
+            "code?": "int",
+            "created_at": "string",
+            "display_name": "string",
+            "error?": "string",
+            "id": "string",
+            "role": "string",
+            "room_id": "string",
+            "session_token": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "display_name": "string",
+        "participant_id": "string",
+        "role": "string",
+        "room_id": "string",
+        "session_token": "string"
+      },
+      "outputs": {
+        "code?": "int",
+        "count": "int",
+        "created_at?": "string",
+        "display_name?": "string",
+        "error?": "string",
+        "id?": "string",
+        "participant": "dict?",
+        "participants": "list",
+        "role?": "string",
+        "room_id?": "string",
+        "session_token?": "string"
+      }
+    },
+    "name": "participants"
+  },
+  "db/rooms": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/rooms",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "create_room",
+          "fn": "validate_create_room"
+        },
+        {
+          "action": "get_room",
+          "fn": "validate_get_room"
+        },
+        {
+          "action": "get_room_by_join_code",
+          "fn": "validate_get_room_by_join_code"
+        },
+        {
+          "action": "list_expired",
+          "fn": "validate_list_expired"
+        },
+        {
+          "action": "update_phase",
+          "fn": "validate_update_phase"
+        },
+        {
+          "action": "set_voting_locked",
+          "fn": "validate_set_voting_locked"
+        },
+        {
+          "action": "lazy_expire",
+          "fn": "validate_lazy_expire"
+        }
+      ]
+    },
+    "dir": "server/db/rooms",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_room": {
+          "inputs": {
+            "capacity?": "int",
+            "min_increment?": "int",
+            "point_budget?": "int",
+            "title": "string",
+            "ttl_seconds?": "int"
+          },
+          "outputs": "dict"
+        },
+        "get_room": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": "dict?"
+        },
+        "get_room_by_join_code": {
+          "inputs": {
+            "join_code": "string"
+          },
+          "outputs": "dict?"
+        },
+        "lazy_expire": {
+          "inputs": {
+            "now": "string",
+            "room_id": "string"
+          },
+          "outputs": "dict"
+        },
+        "list_expired": {
+          "inputs": {
+            "now": "string"
+          },
+          "outputs": "list"
+        },
+        "set_voting_locked": {
+          "inputs": {
+            "room_id": "string"
+          },
+          "outputs": "dict"
+        },
+        "update_phase": {
+          "inputs": {
+            "phase": "string",
+            "room_id": "string"
+          },
+          "outputs": "dict"
+        }
+      },
+      "data": [
+        "rooms"
+      ],
+      "db_calls": [],
+      "inputs": {
+        "action": "string",
+        "capacity?": "int",
+        "join_code?": "string",
+        "min_increment?": "int",
+        "now?": "string",
+        "phase?": "string",
+        "point_budget?": "int",
+        "room_id?": "string",
+        "title?": "string",
+        "ttl_seconds?": "int"
+      },
+      "outputs": {
+        "capacity?": "int",
+        "created_at?": "string",
+        "error?": "string",
+        "expired?": "boolean",
+        "expires_at?": "string",
+        "finalized_at?": "string",
+        "id?": "string",
+        "join_code?": "string",
+        "message?": "string",
+        "min_increment?": "int",
+        "phase?": "string",
+        "point_budget?": "int",
+        "room?": "dict",
+        "title?": "string",
+        "ttl_seconds?": "int",
+        "voting_locked?": "int"
+      }
+    },
+    "name": "rooms"
+  },
+  "db/votes": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/items_bidding_voting",
+        "operations/moderation_finalization",
+        "operations/room_lifecycle"
+      ],
+      "feeds": "db/votes",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "cast_vote",
+          "fn": "validate_cast_vote"
+        },
+        {
+          "action": "list_by_room",
+          "fn": "validate_list_by_room"
+        },
+        {
+          "action": "count_by_item",
+          "fn": "validate_count_by_item"
+        },
+        {
+          "action": "counts_by_room",
+          "fn": "validate_counts_by_room"
+        }
+      ]
+    },
+    "dir": "server/db/votes",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "cast_vote": "Cast vote atomically after re-checking room phase/lock and item active status in same transaction",
+        "count_by_item": "Count votes by item",
+        "counts_by_room": "Count votes grouped by item for a room",
+        "list_by_room": "List votes by room ordered by created_at, id"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string",
+        "item_id": "string",
+        "room_id": "string",
+        "voter_participant_id": "string"
+      },
+      "outputs": {
+        "cast_vote": "dict",
+        "count_by_item": "int",
+        "counts_by_room": "dict",
+        "list_by_room": "list"
+      }
+    },
+    "name": "votes"
+  },
+  "operations/items_bidding_voting": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/items_bidding_voting",
+      "outbound_bridges": [
+        "db/audit_events:append_event",
+        "db/bids:list_by_room",
+        "db/bids:place_bid_atomic",
+        "db/finalizations:compute_and_store",
+        "db/finalizations:get_by_room",
+        "db/items:create_item",
+        "db/items:get_by_id_in_room",
+        "db/items:list_by_room",
+        "db/items:remove_item",
+        "db/participants:get_by_id_in_room",
+        "db/participants:get_by_session",
+        "db/rooms:get_room",
+        "db/rooms:lazy_expire",
+        "db/votes:cast_vote",
+        "db/votes:list_by_room"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create_item",
+          "auth": "session_token",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/items",
+          "route_id": "create_item",
+          "rules": [
+            {
+              "fn": "validate_create_item"
+            }
+          ]
+        },
+        {
+          "action": "remove_item",
+          "auth": "session_token",
+          "method": "DELETE",
+          "path": "/api/rooms/:room_id/items/:item_id",
+          "route_id": "remove_item",
+          "rules": [
+            {
+              "fn": "validate_remove_item"
+            }
+          ]
+        },
+        {
+          "action": "place_bid",
+          "auth": "session_token",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/items/:item_id/bids",
+          "route_id": "place_bid",
+          "rules": [
+            {
+              "fn": "validate_place_bid"
+            }
+          ]
+        },
+        {
+          "action": "cast_vote",
+          "auth": "session_token",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/items/:item_id/votes",
+          "route_id": "cast_vote",
+          "rules": [
+            {
+              "fn": "validate_cast_vote"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "action": "create_item",
+          "fn": "validate_create_item",
+          "route_id": "create_item"
+        },
+        {
+          "action": "remove_item",
+          "fn": "validate_remove_item",
+          "route_id": "remove_item"
+        },
+        {
+          "action": "place_bid",
+          "fn": "validate_place_bid",
+          "route_id": "place_bid"
+        },
+        {
+          "action": "cast_vote",
+          "fn": "validate_cast_vote",
+          "route_id": "cast_vote"
+        }
+      ]
+    },
+    "dir": "server/operations/items_bidding_voting",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "cast_vote": {
+          "code": 201
+        },
+        "create_item": {
+          "code": 201
+        },
+        "place_bid": {
+          "code": 201
+        },
+        "remove_item": {
+          "code": 200
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/audit_events:append_event",
+        "db/bids:place_bid_atomic",
+        "db/finalizations:compute_and_store",
+        "db/finalizations:get_by_room",
+        "db/items:create_item",
+        "db/items:get_by_id_in_room",
+        "db/items:remove_item",
+        "db/participants:get_by_session",
+        "db/rooms:get_room",
+        "db/rooms:lazy_expire",
+        "db/votes:cast_vote"
+      ],
+      "inputs": {
+        "action": "string",
+        "amount": "int?",
+        "base_cost": "int?",
+        "category": "string?",
+        "description": "string?",
+        "headers": "dict?",
+        "item_id": "string?",
+        "max_bid": "int?",
+        "room_id": "string",
+        "session_token": "string?",
+        "title": "string?"
+      },
+      "outputs": {
+        "bid": "dict?",
+        "code": "int",
+        "current_highest_bid": "int?",
+        "error": "string?",
+        "highest_bidder_participant_id": "string?",
+        "item": "dict?",
+        "message": "string?",
+        "vote": "dict?"
+      }
+    },
+    "name": "items_bidding_voting"
+  },
+  "operations/moderation_finalization": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/moderation_finalization",
+      "outbound_bridges": [
+        "db/audit_events",
+        "db/bids",
+        "db/finalizations",
+        "db/items",
+        "db/participants",
+        "db/rooms",
+        "db/votes"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "lock_voting",
+          "auth": "header:X-Session-Token",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/moderation/lock-voting",
+          "route_id": "lock_voting",
+          "rules": []
+        },
+        {
+          "action": "promote_participant",
+          "auth": "header:X-Session-Token",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/participants/:participant_id/promote",
+          "route_id": "promote_participant",
+          "rules": []
+        },
+        {
+          "action": "finalize_room",
+          "auth": "header:X-Session-Token",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/finalize",
+          "route_id": "finalize_room",
+          "rules": []
+        },
+        {
+          "action": "list_audit",
+          "auth": "header:X-Session-Token",
+          "method": "GET",
+          "path": "/api/rooms/:room_id/audit",
+          "route_id": "list_audit",
+          "rules": []
+        },
+        {
+          "action": "export_room",
+          "auth": "header:X-Session-Token",
+          "method": "GET",
+          "path": "/api/rooms/:room_id/export",
+          "route_id": "export_room",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "lock_voting",
+          "already_locked_409": true,
+          "auth": "owner_or_moderator",
+          "lazy_expire_mutation_block_409": true,
+          "phase_must_be": "voting",
+          "route_id": "lock_voting"
+        },
+        {
+          "action": "promote_participant",
+          "auth": "owner_only",
+          "lazy_expire_mutation_block_409": true,
+          "route_id": "promote_participant",
+          "target_must_be_participant": true
+        },
+        {
+          "action": "finalize_room",
+          "allowed_phases": [
+            "voting",
+            "closed"
+          ],
+          "auth": "owner_or_moderator",
+          "idempotent": true,
+          "lazy_expire_first": true,
+          "route_id": "finalize_room"
+        },
+        {
+          "action": "list_audit",
+          "auth": "owner_or_moderator",
+          "get_allowed_after_closure_expiry": true,
+          "route_id": "list_audit"
+        },
+        {
+          "action": "export_room",
+          "auth": "owner_or_moderator",
+          "default_format": "json",
+          "formats": [
+            "json",
+            "text"
+          ],
+          "get_allowed_after_closure_expiry": true,
+          "route_id": "export_room"
+        }
+      ]
+    },
+    "dir": "server/operations/moderation_finalization",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "export_room": {
+          "format": "string?",
+          "room_id": "string",
+          "session_token": "string"
+        },
+        "finalize_room": {
+          "room_id": "string",
+          "session_token": "string"
+        },
+        "list_audit": {
+          "room_id": "string",
+          "session_token": "string"
+        },
+        "lock_voting": {
+          "room_id": "string",
+          "session_token": "string"
+        },
+        "promote_participant": {
+          "participant_id": "string",
+          "room_id": "string",
+          "session_token": "string"
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/audit_events.append_event",
+        "db/audit_events.list_by_room",
+        "db/bids.get_highest_per_item",
+        "db/bids.list_by_room",
+        "db/finalizations.compute_and_store",
+        "db/finalizations.get_by_room",
+        "db/items.list_by_room",
+        "db/participants.get_by_id_in_room",
+        "db/participants.get_by_session",
+        "db/participants.list_by_room",
+        "db/participants.promote_to_moderator",
+        "db/rooms.get_room",
+        "db/rooms.lazy_expire",
+        "db/rooms.set_voting_locked",
+        "db/votes.counts_by_room",
+        "db/votes.list_by_room"
+      ],
+      "inputs": {
+        "action": "string",
+        "format": "string?",
+        "participant_id": "string?",
+        "room_id": "string?",
+        "session_token": "string?"
+      },
+      "outputs": {
+        "audit_summary": "dict?",
+        "bids": "list?",
+        "body": "string?",
+        "code": "int",
+        "content_type": "string?",
+        "error": "string?",
+        "events": "list?",
+        "exported_at": "string?",
+        "finalization": "dict?",
+        "format": "string?",
+        "items": "list?",
+        "message": "string?",
+        "participant": "dict?",
+        "participants": "list?",
+        "room": "dict?",
+        "room_id": "string?",
+        "text": "string?",
+        "votes": "list?"
+      }
+    },
+    "name": "moderation_finalization"
+  },
+  "operations/room_lifecycle": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/room_lifecycle",
+      "outbound_bridges": [
+        "db/audit_events",
+        "db/bids",
+        "db/finalizations",
+        "db/items",
+        "db/participants",
+        "db/rooms",
+        "db/votes"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "health",
+          "auth": "public",
+          "method": "GET",
+          "path": "/health",
+          "route_id": "health",
+          "rules": [
+            {
+              "fn": "validate_health"
+            }
+          ]
+        },
+        {
+          "action": "create_room",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/rooms",
+          "route_id": "create_room",
+          "rules": [
+            {
+              "fn": "validate_create_room"
+            }
+          ]
+        },
+        {
+          "action": "join_room",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/rooms/join",
+          "route_id": "join_room",
+          "rules": [
+            {
+              "fn": "validate_join_room"
+            }
+          ]
+        },
+        {
+          "action": "get_room_state",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/rooms/:room_id/state",
+          "route_id": "get_room_state",
+          "rules": [
+            {
+              "fn": "validate_get_room_state"
+            }
+          ]
+        },
+        {
+          "action": "change_phase",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/phase",
+          "route_id": "change_phase",
+          "rules": [
+            {
+              "fn": "validate_change_phase"
+            }
+          ]
+        },
+        {
+          "action": "close_room",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/rooms/:room_id/close",
+          "route_id": "close_room",
+          "rules": [
+            {
+              "fn": "validate_close_room"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "action": "health",
+          "auth": "public",
+          "fn": "validate_health",
+          "route_id": "health"
+        },
+        {
+          "action": "create_room",
+          "auth": "public",
+          "fn": "validate_create_room",
+          "route_id": "create_room"
+        },
+        {
+          "action": "join_room",
+          "auth": "public",
+          "fn": "validate_join_room",
+          "rate_limit": "10/min/IP",
+          "route_id": "join_room"
+        },
+        {
+          "action": "get_room_state",
+          "auth": "required",
+          "fn": "validate_get_room_state",
+          "route_id": "get_room_state"
+        },
+        {
+          "action": "change_phase",
+          "auth": "required",
+          "fn": "validate_change_phase",
+          "route_id": "change_phase"
+        },
+        {
+          "action": "close_room",
+          "auth": "required",
+          "fn": "validate_close_room",
+          "route_id": "close_room"
+        }
+      ]
+    },
+    "dir": "server/operations/room_lifecycle",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "change_phase": {},
+        "close_room": {},
+        "create_room": {},
+        "get_room_state": {},
+        "health": {},
+        "join_room": {}
+      },
+      "data": [],
+      "db_calls": [
+        "db/audit_events:append_event",
+        "db/audit_events:append_events_batch",
+        "db/bids:get_highest_per_item",
+        "db/bids:list_by_room",
+        "db/finalizations:compute_and_store",
+        "db/finalizations:get_by_room",
+        "db/items:list_by_room",
+        "db/participants:create_participant",
+        "db/participants:create_participant_checked",
+        "db/participants:get_by_session",
+        "db/participants:list_by_room",
+        "db/rooms:create_room",
+        "db/rooms:get_room",
+        "db/rooms:get_room_by_join_code",
+        "db/rooms:lazy_expire",
+        "db/rooms:set_voting_locked",
+        "db/rooms:update_phase",
+        "db/votes:counts_by_room",
+        "db/votes:list_by_room"
+      ],
+      "inputs": {
+        "X-Session-Token": "string?",
+        "action": "string?",
+        "body_action": "string?",
+        "capacity": "int?",
+        "client_ip": "string?",
+        "display_name": "string?",
+        "headers": "dict?",
+        "join_code": "string?",
+        "min_increment": "int?",
+        "phase_action": "string?",
+        "point_budget": "int?",
+        "remote_addr": "string?",
+        "requested_action": "string?",
+        "requested_role": "string?",
+        "room_id": "string?",
+        "route_id": "string?",
+        "session_token": "string?",
+        "title": "string?",
+        "ttl_seconds": "int?"
+      },
+      "outputs": {
+        "bids": "list",
+        "error": "string",
+        "finalization": "any",
+        "items": "list",
+        "message": "string",
+        "participant": "dict",
+        "participants": "list",
+        "room": "dict",
+        "server_time": "string",
+        "session_token": "string",
+        "status": "any",
+        "status_code": "int",
+        "votes": "list"
+      }
+    },
+    "name": "room_lifecycle"
+  }
+}

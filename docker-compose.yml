@@ -1,0 +1,17 @@
+# Optional convenience wrapper for the single-container deployment.
+# Equivalent to: docker build -t ephemeral-auction . && docker run --rm -p 8080:8080 ephemeral-auction
+# Deliberately NO volumes: restart clears all rooms/users/bids/votes/audit records.
+services:
+  app:
+    build: .
+    image: ephemeral-auction:latest
+    container_name: ephemeral-auction
+    ports:
+      - "8080:8080"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      DATABASE_PATH: "/tmp/ephemeral_auction.db"
+      LOG_LEVEL: "INFO"
+    restart: "no"
+    # no volumes: section - intentional non-persistence
