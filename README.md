@@ -52,6 +52,7 @@ Then trigger TestingSubAgent external_http health (route_id health) and create_r
 - .dockerignore: excludes .git/caches/*.db/.env/logs only; does not exclude backend/, frontend/, server/, pages/, assets/.
 - No startup step runs migrations, network calls, or prompts.
 - BLOCKER TO CONFIRM EXTERNALLY: backend/_framework/http_server.py existence, 0.0.0.0:$PORT binding, and /health serving are framework-owned and not in infra_files; if missing/misbound, Architect must route to ProtocolAgent - Infra must not edit _framework/*.
+- Audit this round (docker tooling unavailable in JSON-only context, no live claim): CMD target `backend/_framework/http_server.py` is platform entrypoint per TitanKron layout but NOT listed in infra_files provided to Infra, so its existence/binding cannot be verified here - reported as blocker, not edited. Already-correct and left unchanged: requirements.txt (stdlib-only, no entries) and .dockerignore (excludes only .git/caches/*.db/.env/logs; does not exclude backend/, frontend/, pages/, server/, assets/, *.json). Discrepancies fixed: compose/.env.example missing HOST=0.0.0.0 and TITANKRON_FRONTEND_DIR=/app/frontend (now pinned in Dockerfile, compose, .env.example for same-origin UI+API on one port).
 
 ## Environment variables
 
