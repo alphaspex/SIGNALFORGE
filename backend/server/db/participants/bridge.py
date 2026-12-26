@@ -18,7 +18,7 @@ ACTION_CONTRACTS = {
     },
     "create_participant_checked": {
         "inputs": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
-        "outputs": {"code?": "int", "created_at": "string", "display_name": "string", "error?": "string", "id": "string", "role": "string", "room_id": "string", "session_token": "string"},
+        "outputs": {"code": "int", "created_at": "string", "display_name": "string", "error": "string", "id": "string", "role": "string", "room_id": "string", "session_token": "string"},
     },
     "promote_to_moderator": {
         "inputs": {"participant_id": "string", "room_id": "string"},

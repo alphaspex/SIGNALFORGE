@@ -431,9 +431,9 @@ def _normalize_participant_dict(d):
 def _participant_error_info(result):
     if not isinstance(result, dict):
         return ('failed to create participant', None)
-    err_val = result.get('error?') or result.get('error')
+    err_val = result.get('error') or result.get('error?')
     code_val = None
-    for _ck in ('code?', 'code', 'status'):
+    for _ck in ('code', 'code?', 'status'):
         _cv = result.get(_ck)
         if _is_int(_cv):
             code_val = _cv

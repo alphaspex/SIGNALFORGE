@@ -528,11 +528,11 @@
             "session_token": "string"
           },
           "outputs": {
-            "code?": "int",
+            "code": "int",
             "created_at": "string",
             "display_name": "string",
-            "error?": "string",
-            "id?": "string",
+            "error": "string",
+            "id": "string",
             "role": "string",
             "room_id": "string",
             "session_token": "string"
@@ -622,11 +622,14 @@
         "session_token": "string"
       },
       "outputs": {
+        "code": "int",
         "code?": "int",
         "count": "int",
         "created_at?": "string",
         "display_name?": "string",
+        "error": "string",
         "error?": "string",
+        "id": "string",
         "id?": "string",
         "participant": "dict?",
         "participants": "list",

@@ -102,6 +102,36 @@ def _participant_error(err_dict):
         return _participant_result(None, code=code_int, error=err_str)
     return _participant_result(None, code=500, error='internal error')
 
+def _checked_result(row=None, code=201, error='', echo=None):
+    try:
+        code_int = int(code)
+    except Exception:
+        code_int = 500
+    err_str = error if isinstance(error, str) else str(error or '')
+    def _s(k):
+        if isinstance(row, dict):
+            v = row.get(k)
+            if v is not None:
+                return v if isinstance(v, str) else str(v)
+        if isinstance(echo, dict):
+            v = echo.get(k)
+            if v is None:
+                return ''
+            return v if isinstance(v, str) else str(v)
+        return ''
+    return {'id': _s('id'), 'created_at': _s('created_at'), 'display_name': _s('display_name'), 'role': _s('role'), 'room_id': _s('room_id'), 'session_token': _s('session_token'), 'code': code_int, 'error': err_str}
+
+def _checked_error(err_dict, echo=None):
+    if isinstance(err_dict, dict):
+        try:
+            code_int = int(err_dict.get('code', err_dict.get('code?', 500)))
+        except Exception:
+            code_int = 500
+        err_val = err_dict.get('error', err_dict.get('error?', 'internal error'))
+        err_str = err_val if isinstance(err_val, str) and err_val else str(err_val or 'internal error')
+        return _checked_result(None, code=code_int, error=err_str, echo=echo)
+    return _checked_result(None, code=500, error='internal error', echo=echo)
+
 def _clean(v):
     return v.strip() if isinstance(v, str) else v
 
@@ -170,62 +200,69 @@ def handle(inputs, transport):
                     pass
                 return _participant_result(None, code=500, error=str(e) or 'internal error')
         elif action == 'create_participant_checked':
+            def _echo_from_inputs():
+                e = {}
+                for _k in ('display_name', 'role', 'room_id', 'session_token'):
+                    _v = inputs.get(_k)
+                    e[_k] = _v.strip() if isinstance(_v, str) else ''
+                return e
             vals, err = _validate_create(inputs)
             if err:
-                return _participant_error(err)
+                return _checked_error(err, echo=_echo_from_inputs())
             room_id, session_token, display_name, role = vals
+            _echo = {'display_name': display_name, 'role': role, 'room_id': room_id, 'session_token': session_token}
             try:
                 conn.execute('BEGIN IMMEDIATE')
                 room = conn.execute('SELECT id, capacity, phase, expires_at FROM rooms WHERE id = ?', (room_id,)).fetchone()
                 if room is None:
                     conn.execute('ROLLBACK')
-                    return _participant_result(None, code=404, error='room not found')
+                    return _checked_result(None, code=404, error='room not found', echo=_echo)
                 phase = room['phase']
                 if isinstance(phase, str) and phase.strip().lower() in CLOSED_PHASES:
                     conn.execute('ROLLBACK')
-                    return _participant_result(None, code=409, error='room is closed')
+                    return _checked_result(None, code=409, error='room is closed', echo=_echo)
                 expires_at = room['expires_at']
                 exp_dt = _parse_dt(expires_at)
                 now_dt = datetime.now(timezone.utc)
                 if exp_dt is not None and exp_dt <= now_dt:
                     conn.execute('ROLLBACK')
-                    return _participant_result(None, code=409, error='room is expired')
+                    return _checked_result(None, code=409, error='room is expired', echo=_echo)
                 if exp_dt is None and isinstance(expires_at, str) and expires_at.strip() and expires_at.strip() <= _now_iso():
                     conn.execute('ROLLBACK')
-                    return _participant_result(None, code=409, error='room is expired')
+                    return _checked_result(None, code=409, error='room is expired', echo=_echo)
                 capacity = room['capacity']
                 if capacity is not None:
                     cnt = conn.execute('SELECT COUNT(*) AS c FROM participants WHERE room_id = ?', (room_id,)).fetchone()['c']
                     if cnt >= capacity:
                         conn.execute('ROLLBACK')
-                        return _participant_result(None, code=409, error='room is at capacity')
+                        return _checked_result(None, code=409, error='room is at capacity', echo=_echo)
                 pid = _insert(conn, room_id, session_token, display_name, role)
                 conn.execute('COMMIT')
                 r = conn.execute('SELECT id, room_id, session_token, display_name, role, created_at FROM participants WHERE id = ?', (pid,)).fetchone()
                 row = _row(r)
                 if row is None:
-                    return _participant_result(None, code=500, error='internal error')
-                return _participant_result(row, code=201, error='')
+                    return _checked_result(None, code=500, error='internal error', echo=_echo)
+                return _checked_result(row, code=201, error='', echo=_echo)
             except sqlite3.IntegrityError as e:
                 try:
                     conn.execute('ROLLBACK')
                 except Exception:
                     pass
-                return _participant_error(_integrity_error(e))
+                return _checked_error(_integrity_error(e), echo=_echo)
             except sqlite3.OperationalError as e:
                 try:
                     conn.execute('ROLLBACK')
                 except Exception:
                     pass
                 if 'rooms' in str(e) and 'no such table' in str(e):
-                    return _participant_result(None, code=404, error='room not found')
-                return _participant_result(None, code=500, error=str(e) or 'internal error')
+                    return _checked_result(None, code=404, error='room not found', echo=_echo)
+                return _checked_result(None, code=500, error=str(e) or 'internal error', echo=_echo)
             except Exception as e:
                 try:
                     conn.execute('ROLLBACK')
                 except Exception:
                     pass
-                return _participant_result(None, code=500, error=str(e) or 'internal error')
+                return _checked_result(None, code=500, error=str(e) or 'internal error', echo=_echo)
         elif action == 'get_by_session':
             token = _clean(inputs.get('session_token'))
             if not isinstance(token, str) or not token:

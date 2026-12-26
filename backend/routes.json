@@ -906,11 +906,11 @@
             "session_token": "string"
           },
           "outputs": {
-            "code?": "int",
+            "code": "int",
             "created_at": "string",
             "display_name": "string",
-            "error?": "string",
-            "id?": "string",
+            "error": "string",
+            "id": "string",
             "role": "string",
             "room_id": "string",
             "session_token": "string"
@@ -1018,11 +1018,14 @@
       "name": "participants",
       "outbound_bridges": [],
       "outputs": {
+        "code": "int",
         "code?": "int",
         "count": "int",
         "created_at?": "string",
         "display_name?": "string",
+        "error": "string",
         "error?": "string",
+        "id": "string",
         "id?": "string",
         "participant": "dict?",
         "participants": "list",
@@ -1911,5 +1914,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-26T22:49:19.946Z"
+  "updated_at": "2026-12-26T22:52:50.350Z"
 }
