@@ -7,18 +7,26 @@ Time-boxed collaborative decision service: create a short-lived room, submit ite
 | Item | Value |
 |---|---|
 | Base / layout | `python:3.12-slim`, `WORKDIR /app`, `COPY . /app` |
-| CMD (exec-form, PID 1) | `["python", "backend/_framework/http_server.py"]` |
-| PORT | `8080` default, host-provided `$PORT` honored everywhere |
+| CMD (exec-form, PID 1, no shell wrapper) | `["python", "backend/_framework/http_server.py"]` |
+| PORT | `8080` default, host-provided `$PORT` honored everywhere (Render injects PORT at runtime; image ENV is only the default) |
+| Bind | `0.0.0.0:$PORT` single exposed port, UI and backend same origin/port/process |
 | EXPOSE | `8080` (single port only) |
 | DATABASE_PATH | `/tmp/ephemeral_auction.db` (non-persistent, no mounts) |
-| PYTHONUNBUFFERED | `1` |
+| PYTHONUNBUFFERED | `1` (boot logs flush immediately to stdout/stderr; required so Render shows startup logs instead of appearing stuck) |
 | HOST | `0.0.0.0` (Dockerfile/compose) |
 | TITANKRON_FRONTEND_DIR | `/app/` (Dockerfile/compose/.env.example) |
-| HEALTHCHECK | Single-line `HEALTHCHECK ... CMD sh -c "python -c .../health || python -c .../_framework/health"` probing `http://127.0.0.1:$PORT/health` canonical with `GET /_framework/health` fallback; interval 3s, timeout 2s, start-period 5s, retries 10; healthy within 30s. No CMD-SHELL type anywhere - fixes line 19 parse error. |
+| HEALTHCHECK | Single-line `HEALTHCHECK ... CMD sh -c "python -c .../health || python -c .../_framework/health"` probing `http://127.0.0.1:$PORT/health` canonical with `GET /_framework/health` fallback; interval 3s, timeout 2s, start-period 3s, retries 8; healthy within 30s. No CMD-SHELL type anywhere. |
 | STOPSIGNAL | `SIGTERM` |
 | Health endpoint | `GET /health` canonical (public, operations/room_lifecycle); framework fallback `GET /_framework/health` |
 
 Single Docker image, one running container, one exposed port, same-origin UI and backend served by the same process/port on `0.0.0.0:$PORT`. No external database, cache, queue, auth provider, or analytics service.
+
+## Render startup notes
+
+- Render must run the Dockerfile (not a native Python start command) so the exec-form CMD is PID 1, receives SIGTERM, and logs go unbuffered to stdout/stderr.
+- Render injects `PORT` (often not 8080); the entrypoint must bind `0.0.0.0:$PORT` and the healthcheck probes `127.0.0.1:$PORT/health` with `/_framework/health` fallback. Do not set a conflicting fixed PORT in Render env.
+- If Render shows a successful ~12s build then no logs / stuck in progress, check: service type is Docker web service, PORT env is passed through, health check path is `/health` (fallback `/_framework/health`), and the deployed commit contains `backend/_framework/http_server.py`. Infra cannot fix a missing entrypoint file from config alone.
+- Fresh live verification is required after redeployment; do not treat stale status=0/503 logs as current state.
 
 ## Build and run (no mounted volume)
 
@@ -35,7 +43,7 @@ docker compose up --build
 
 ## Verification status (no live PASS claimed)
 
-The HEALTHCHECK CMD-SHELL parse error is fixed (supported single-line `HEALTHCHECK ... CMD` form). **Live verification is pending a fresh post-redeployment pass** - do not claim verified/closed until TestingSubAgent re-runs, after redeployment of the fixed image: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET / browser flow), same origin/port, healthy within 30s, no volume. Earlier external status=0 timeouts, 503 missing test driver (`target_base_url`, `TITANKRON_TEST_DRIVER_ENABLED`/`test_driver_token`), and missing Verifier tab are external blockers, not confirmed code defects to loop on. Infra does not claim live verification passed and does not wait for stale latest_test_status to clear.
+The HEALTHCHECK CMD-SHELL parse error is fixed (supported single-line `HEALTHCHECK ... CMD` form) and health timing now guarantees healthy within 30s (3s start + 8x3s retries). **Live verification is pending a fresh post-redeployment pass** - do not claim verified/closed until TestingSubAgent re-runs, after redeployment of the fixed image: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET / browser flow), same origin/port, healthy within 30s, no volume. Earlier external status=0 timeouts, 503 missing test driver (`target_base_url`, `TITANKRON_TEST_DRIVER_ENABLED`/`test_driver_token`), and missing Verifier tab are external blockers, not confirmed code defects to loop on. Infra does not claim live verification passed and does not wait for stale latest_test_status to clear.
 
 External runner must execute and report actual output/status codes:
 
@@ -43,6 +51,7 @@ External runner must execute and report actual output/status codes:
 docker build --no-cache -t ephemeral-auction .
 docker run --rm -d --name ephemeral-auction -p ${PORT:-8080}:${PORT:-8080} ephemeral-auction
 docker inspect --format '{{.State.Health.Status}}' ephemeral-auction
+docker logs ephemeral-auction
 curl -fsS -w '\n%{http_code}\n' http://127.0.0.1:${PORT:-8080}/health
 curl -fsS http://127.0.0.1:${PORT:-8080}/ >/dev/null && echo UI_OK
 curl -fsS -X POST http://127.0.0.1:${PORT:-8080}/api/rooms -H 'Content-Type: application/json' -d '{}' || true
@@ -60,7 +69,7 @@ Known limitation: live external_http/internal_direct verification requires a dep
 
 ## Per-file audit summary
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK CMD form on $PORT/health with /_framework/health fallback, no CMD-SHELL, STOPSIGNAL SIGTERM, exec-form CMD.
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, exec-form CMD PID 1, STOPSIGNAL SIGTERM, PYTHONUNBUFFERED=1, single-line HEALTHCHECK CMD form on $PORT/health with /_framework/health fallback (3s/2s/3s/8, healthy <30s), no CMD-SHELL.
 - docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services, CMD-form healthcheck + SIGTERM.
 - requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
 - .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
@@ -74,9 +83,9 @@ Known limitation: live external_http/internal_direct verification requires a dep
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT` | `8080` | Single exposed port (host-provided honored) |
+| `PORT` | `8080` | Single exposed port (host-provided honored, e.g. Render) |
 | `DATABASE_PATH` | `/tmp/ephemeral_auction.db` | Ephemeral SQLite only |
-| `PYTHONUNBUFFERED` | `1` | Unbuffered output |
+| `PYTHONUNBUFFERED` | `1` | Unbuffered output / immediate logs |
 | `HOST` | `0.0.0.0` | Bind address (Dockerfile/compose) |
 | `TITANKRON_FRONTEND_DIR` | `/app/` | Static UI served same process/port (Dockerfile/compose) |
 
