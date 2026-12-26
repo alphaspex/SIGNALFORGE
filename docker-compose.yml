@@ -1,6 +1,9 @@
 # Optional convenience wrapper for the single-container deployment.
 # Equivalent to: docker build -t ephemeral-auction . && docker run --rm -p 8080:8080 ephemeral-auction
-# Deliberately NO volumes: restart clears all rooms/users/bids/votes/audit records.
+# Host-to-container mapping: "${PORT:-8080}:${PORT:-8080}" - the server binds
+# $PORT inside the container (framework reads PORT env), so host and container
+# ports move together; default is 8080:8080. Deliberately NO volumes and NO
+# external services: restart clears all rooms/users/bids/votes/audit records.
 services:
   app:
     build: .
@@ -9,9 +12,8 @@ services:
     ports:
       - "${PORT:-8080}:${PORT:-8080}"
     environment:
-      HOST: "0.0.0.0"
       PORT: "${PORT:-8080}"
       DATABASE_PATH: "/tmp/ephemeral_auction.db"
-      LOG_LEVEL: "INFO"
+      PYTHONUNBUFFERED: "1"
     restart: "no"
     # no volumes: section - intentional non-persistence

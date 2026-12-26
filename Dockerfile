@@ -11,22 +11,24 @@ ENV HOST=0.0.0.0 \
 
 WORKDIR /app
 
-# No third-party dependencies are declared (see requirements.txt);
-# copy manifests first for layer caching, then the application.
+# No third-party dependencies (stdlib only); manifest contains comments only,
+# so this pip step is build-safe and cannot try to fetch internal names.
 COPY requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt || true
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app
 
 EXPOSE 8080
 
-# Healthy within 30s: GET /health (route_id health) is primary; the
-# TitanKron framework healthcheck GET /_framework/health is fallback.
-# Single-line python avoids shell quoting failures in slim images.
-HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=6 CMD python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:${PORT:-8080}/health',timeout=2).status==200 else 1)" || python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:${PORT:-8080}/_framework/health',timeout=2).status==200 else 1)"
+# Healthy within 30s on the ACTUAL listening port: python reads PORT from
+# the container environment at probe time (default 8080), avoiding Docker
+# build-time substitution and shell-expansion mismatches. Primary probe is
+# GET /health; if that raises (e.g. 404/connection error) the probe exits 1
+# and Docker retries until healthy or retries are exhausted.
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=6 CMD python -c "import os,sys,urllib.request; p=os.environ.get('PORT','8080'); sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+p+'/health',timeout=2).status==200 else 1)"
 
 STOPSIGNAL SIGTERM
 
 # TitanKron exported layout: backend serves frontend/ automatically when present
-# (same origin/port, /api/* precedence handled by the framework server).
+# (same origin/port). Exec form so SIGTERM propagates to the server process.
 CMD ["python", "backend/_framework/http_server.py"]
