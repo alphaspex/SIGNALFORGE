@@ -1,0 +1,817 @@
+{
+  "db/bookings": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "db/bookings",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/bookings",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": "Insert a new booking record",
+        "list": "List bookings with pagination",
+        "read": "Fetch a single booking by id",
+        "update": "Update fields of an existing booking by id"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "call_type": "string?",
+        "company_id": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "prospect_email": "string",
+        "prospect_name": "string",
+        "selected_slot": "string",
+        "status": "string?"
+      },
+      "outputs": {
+        "create": "dict",
+        "list": "list",
+        "read": "dict?",
+        "update": "dict?"
+      }
+    },
+    "name": "bookings"
+  },
+  "db/companies": {
+    "bridge": {
+      "allowed_callers": [
+        "operations.dashboard",
+        "operations.email_generation",
+        "operations.research_engine"
+      ],
+      "feeds": "db/companies",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create",
+          "auth": "caller",
+          "method": "POST",
+          "path": "/companies/create",
+          "route_id": "companies_create",
+          "rules": [
+            {
+              "fn": "validate_caller_boundaries"
+            },
+            {
+              "fn": "validate_no_secret_leakage"
+            }
+          ]
+        },
+        {
+          "action": "read",
+          "auth": "caller",
+          "method": "GET",
+          "path": "/companies/read/{id}",
+          "route_id": "companies_read",
+          "rules": [
+            {
+              "fn": "validate_caller_boundaries"
+            },
+            {
+              "fn": "validate_no_secret_leakage"
+            }
+          ]
+        },
+        {
+          "action": "update",
+          "auth": "caller",
+          "method": "PUT",
+          "path": "/companies/update/{id}",
+          "route_id": "companies_update",
+          "rules": [
+            {
+              "fn": "validate_caller_boundaries"
+            },
+            {
+              "fn": "validate_no_secret_leakage"
+            }
+          ]
+        },
+        {
+          "action": "delete",
+          "auth": "caller",
+          "method": "DELETE",
+          "path": "/companies/delete/{id}",
+          "route_id": "companies_delete",
+          "rules": [
+            {
+              "fn": "validate_caller_boundaries"
+            },
+            {
+              "fn": "validate_no_secret_leakage"
+            }
+          ]
+        },
+        {
+          "action": "list",
+          "auth": "caller",
+          "method": "GET",
+          "path": "/companies/list",
+          "route_id": "companies_list",
+          "rules": [
+            {
+              "fn": "validate_caller_boundaries"
+            },
+            {
+              "fn": "validate_no_secret_leakage"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "action": "create",
+          "fn": "validate_caller_boundaries"
+        },
+        {
+          "action": "read",
+          "fn": "validate_caller_boundaries"
+        },
+        {
+          "action": "update",
+          "fn": "validate_caller_boundaries"
+        },
+        {
+          "action": "delete",
+          "fn": "validate_caller_boundaries"
+        },
+        {
+          "action": "list",
+          "fn": "validate_caller_boundaries"
+        },
+        {
+          "action": "create",
+          "fn": "validate_no_secret_leakage"
+        },
+        {
+          "action": "read",
+          "fn": "validate_no_secret_leakage"
+        },
+        {
+          "action": "update",
+          "fn": "validate_no_secret_leakage"
+        },
+        {
+          "action": "delete",
+          "fn": "validate_no_secret_leakage"
+        },
+        {
+          "action": "list",
+          "fn": "validate_no_secret_leakage"
+        }
+      ]
+    },
+    "dir": "server/db/companies",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": "Insert a new company and return the full row.",
+        "delete": "Delete a company by id and return confirmation.",
+        "list": "List companies with pagination (limit, offset).",
+        "read": "Fetch a single company by id.",
+        "update": "Update allowed fields of a company by id and return the updated row."
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "domain": "string?",
+        "employee_count": "int?",
+        "id": "int?",
+        "industry": "string?",
+        "limit": "int?",
+        "name": "string",
+        "offset": "int?",
+        "qualification_reasoning": "string?",
+        "qualification_score": "int?",
+        "revenue_range": "string?",
+        "sources": "list?",
+        "status": "string?"
+      },
+      "outputs": {
+        "create": "dict",
+        "delete": "dict",
+        "list": "list",
+        "read": "dict",
+        "update": "dict"
+      }
+    },
+    "name": "companies"
+  },
+  "db/dashboard_state": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "db/dashboard_state",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/dashboard_state",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": "dict",
+        "read": "dict?",
+        "update": "dict?"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "id": "int?",
+        "user_id": "string",
+        "view_prefs": "dict?"
+      },
+      "outputs": {
+        "create": "dict",
+        "read": "dict?",
+        "update": "dict?"
+      }
+    },
+    "name": "dashboard_state"
+  },
+  "db/emails": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "db/emails",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/emails",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "approve": "Approve an email and record approver/timestamp",
+        "create": "Insert a new email record",
+        "list": "List emails with pagination",
+        "read": "Fetch a single email by id",
+        "reject": "Reject an email",
+        "update": "Update fields of an existing email"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "approved_by": "string?",
+        "body": "string?",
+        "company_id": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "status": "string?",
+        "subject": "string?"
+      },
+      "outputs": {
+        "approve": "dict?",
+        "create": "dict?",
+        "list": "list",
+        "read": "dict?",
+        "reject": "dict?",
+        "update": "dict?"
+      }
+    },
+    "name": "emails"
+  },
+  "db/replies": {
+    "bridge": {
+      "allowed_callers": [
+        "operations.dashboard",
+        "operations.reply_handler"
+      ],
+      "feeds": "db/replies",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "create",
+          "auth": "public",
+          "method": "POST",
+          "path": "/replies/create",
+          "route_id": "replies.create",
+          "rules": [
+            {
+              "action": "create",
+              "field": "prospect_email",
+              "not_empty": true
+            },
+            {
+              "action": "create",
+              "field": "body",
+              "not_empty": true
+            },
+            {
+              "action": "create",
+              "field": "email_id",
+              "foreign_key": "emails"
+            },
+            {
+              "action": "create",
+              "default": "unread",
+              "field": "status"
+            },
+            {
+              "action": "create",
+              "default": false,
+              "field": "handoff_to_human"
+            }
+          ]
+        },
+        {
+          "action": "read",
+          "auth": "public",
+          "method": "GET",
+          "path": "/replies/read",
+          "route_id": "replies.read",
+          "rules": []
+        },
+        {
+          "action": "update",
+          "auth": "public",
+          "method": "PUT",
+          "path": "/replies/update",
+          "route_id": "replies.update",
+          "rules": []
+        },
+        {
+          "action": "list",
+          "auth": "public",
+          "method": "GET",
+          "path": "/replies/list",
+          "route_id": "replies.list",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "create",
+          "field": "prospect_email",
+          "not_empty": true
+        },
+        {
+          "action": "create",
+          "field": "body",
+          "not_empty": true
+        },
+        {
+          "action": "create",
+          "field": "email_id",
+          "foreign_key": "emails"
+        },
+        {
+          "action": "create",
+          "default": "unread",
+          "field": "status"
+        },
+        {
+          "action": "create",
+          "default": false,
+          "field": "handoff_to_human"
+        }
+      ]
+    },
+    "dir": "server/db/replies",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": "Insert a new reply and return the created row.",
+        "list": "List all replies ordered by created_at desc.",
+        "read": "Fetch a single reply by id.",
+        "update": "Update a reply by id and return the updated row."
+      },
+      "data": [],
+      "db_calls": [
+        "CREATE TABLE IF NOT EXISTS replies",
+        "INSERT INTO replies",
+        "SELECT FROM replies",
+        "UPDATE replies"
+      ],
+      "inputs": {
+        "action": "string?",
+        "body": "string?",
+        "email_id": "int?",
+        "handoff_to_human": "bool?",
+        "id": "int?",
+        "prospect_email": "string?",
+        "received_at": "string?",
+        "status": "string?"
+      },
+      "outputs": {
+        "create": "dict",
+        "list": "list",
+        "read": "dict?",
+        "update": "dict?"
+      }
+    },
+    "name": "replies"
+  },
+  "db/scores": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "db/scores",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/scores",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": "Insert a new score record",
+        "list": "List scores with pagination",
+        "read": "Fetch a single score by id",
+        "update": "Update fields of an existing score by id"
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "action": "string?",
+        "company_id": "int",
+        "created_at": "any?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "reasoning": "string?",
+        "score_type": "string",
+        "score_value": "int",
+        "sources": "list?"
+      },
+      "outputs": {
+        "create": "dict",
+        "list": "list",
+        "read": "dict?",
+        "update": "dict?"
+      }
+    },
+    "name": "scores"
+  },
+  "db/sources": {
+    "bridge": {
+      "allowed_callers": [
+        "operations.dashboard",
+        "operations.research_engine"
+      ],
+      "feeds": "db/sources",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": null,
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/db/sources",
+          "route_id": "sources.create",
+          "rules": [
+            {
+              "action": "create",
+              "field": "company_id",
+              "reference": "companies.id"
+            },
+            {
+              "action": "create",
+              "field": "url",
+              "not_empty": true
+            }
+          ]
+        },
+        {
+          "action": null,
+          "auth": "public",
+          "method": "GET",
+          "path": "/api/db/sources/{id}",
+          "route_id": "sources.read",
+          "rules": []
+        },
+        {
+          "action": null,
+          "auth": "public",
+          "method": "PUT",
+          "path": "/api/db/sources/{id}",
+          "route_id": "sources.update",
+          "rules": [
+            {
+              "action": "update",
+              "field": "company_id",
+              "reference": "companies.id"
+            },
+            {
+              "action": "update",
+              "field": "url",
+              "not_empty": true
+            }
+          ]
+        },
+        {
+          "action": null,
+          "auth": "public",
+          "method": "DELETE",
+          "path": "/api/db/sources/{id}",
+          "route_id": "sources.delete",
+          "rules": []
+        },
+        {
+          "action": null,
+          "auth": "public",
+          "method": "GET",
+          "path": "/api/db/sources",
+          "route_id": "sources.list",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "create",
+          "field": "company_id",
+          "reference": "companies.id"
+        },
+        {
+          "action": "create",
+          "field": "url",
+          "not_empty": true
+        },
+        {
+          "action": "update",
+          "field": "company_id",
+          "reference": "companies.id"
+        },
+        {
+          "action": "update",
+          "field": "url",
+          "not_empty": true
+        }
+      ]
+    },
+    "dir": "server/db/sources",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": "Insert a new source",
+        "delete": "Delete a source by id",
+        "list": "List sources with pagination",
+        "read": "Fetch a source by id",
+        "update": "Update a source by id"
+      },
+      "data": [],
+      "db_calls": [
+        "CREATE TABLE IF NOT EXISTS sources",
+        "DELETE FROM sources",
+        "INSERT INTO sources",
+        "SELECT FROM sources",
+        "UPDATE sources"
+      ],
+      "inputs": {
+        "action": "string?",
+        "company_id": "int?",
+        "credibility": "string?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "quote": "string?",
+        "url": "string?"
+      },
+      "outputs": {
+        "create": "dict",
+        "delete": "dict",
+        "list": "list",
+        "read": "dict?",
+        "update": "dict?"
+      }
+    },
+    "name": "sources"
+  },
+  "operations/call_booking": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/call_booking",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/operations/call_booking",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "book_slot": "POST /api/bookings/slots - select/book a call time slot",
+        "get_bookings": "GET /api/bookings/{company_id} - get bookings for a company",
+        "list_available": "GET /api/bookings/available - list available time slots"
+      },
+      "data": [],
+      "db_calls": [
+        "db/bookings create",
+        "db/bookings list",
+        "db/companies read"
+      ],
+      "inputs": {
+        "action": "string",
+        "call_type": "string?",
+        "company_id": "int",
+        "limit": "int?",
+        "offset": "int?",
+        "prospect_email": "string",
+        "prospect_name": "string",
+        "selected_slot": "string"
+      },
+      "outputs": {
+        "available_slots": "list?",
+        "booking": "dict?",
+        "bookings": "list?",
+        "error": "string?",
+        "status": "string?"
+      }
+    },
+    "name": "call_booking"
+  },
+  "operations/dashboard": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/dashboard",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/operations/dashboard",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "dashboard.bookings": "GET /api/dashboard/bookings - lists booked calls",
+        "dashboard.companies": "GET /api/dashboard/companies - joins companies with scores",
+        "dashboard.conversations": "GET /api/dashboard/conversations - joins emails with replies",
+        "dashboard.state": "POST /api/dashboard/state - saves user view preferences"
+      },
+      "data": [],
+      "db_calls": [
+        "db/bookings list",
+        "db/companies list",
+        "db/dashboard_state create",
+        "db/dashboard_state read",
+        "db/dashboard_state update",
+        "db/emails list",
+        "db/replies list",
+        "db/scores list"
+      ],
+      "inputs": {
+        "action": "string",
+        "limit": "int?",
+        "offset": "int?",
+        "updated_at": "string?",
+        "user_id": "string?",
+        "view_preferences": "dict?"
+      },
+      "outputs": {
+        "bookings": "list",
+        "companies": "list",
+        "conversations": "list",
+        "count": "int",
+        "dashboard_state": "dict"
+      }
+    },
+    "name": "dashboard"
+  },
+  "operations/email_generation": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/email_generation",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/operations/email_generation",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "approve": "Approves a draft email for sending",
+        "draft": "Drafts a personalized email from verified company facts",
+        "pending": "Lists draft emails for review",
+        "reject": "Rejects a draft email",
+        "send": "Sends an approved email"
+      },
+      "data": [],
+      "db_calls": [
+        "db/companies read",
+        "db/emails create",
+        "db/emails list",
+        "db/emails read",
+        "db/emails update"
+      ],
+      "inputs": {
+        "action": "string?",
+        "approved_by": "string?",
+        "company_id": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "recipient_name": "string?"
+      },
+      "outputs": {
+        "_response": "dict",
+        "approve": "dict",
+        "draft": "dict",
+        "pending": "dict",
+        "reject": "dict",
+        "send": "dict"
+      }
+    },
+    "name": "email_generation"
+  },
+  "operations/reply_handler": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/reply_handler",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/operations/reply_handler",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "handoff": "Handoff uncertain thread to human sales rep",
+        "list_unread": "List unread/unresolved replies",
+        "process": "Process inbound reply, classify objection/question/interest, create reply record, optionally mark email replied"
+      },
+      "data": [],
+      "db_calls": [
+        "db/emails update",
+        "db/replies create",
+        "db/replies list",
+        "db/replies read",
+        "db/replies update"
+      ],
+      "inputs": {
+        "action": "string?",
+        "body": "string?",
+        "email_id": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "prospect_email": "string?",
+        "received_at": "string?"
+      },
+      "outputs": {
+        "handoff": "dict",
+        "list_unread": "dict",
+        "process": "dict"
+      }
+    },
+    "name": "reply_handler"
+  },
+  "operations/research_engine": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/research_engine",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/operations/research_engine",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_company": "Research and qualify a company, create company row, score record, and source records.",
+        "list_companies": "List qualified companies with pagination.",
+        "read_company": "Get a single company with its scores and sources."
+      },
+      "data": [],
+      "db_calls": [
+        "db/companies create",
+        "db/companies list",
+        "db/companies read",
+        "db/scores create",
+        "db/scores read",
+        "db/sources create",
+        "db/sources list"
+      ],
+      "inputs": {
+        "action": "string",
+        "caller": "string?",
+        "company_id": "int?",
+        "id": "int?",
+        "limit": "int?",
+        "offset": "int?",
+        "payload": "dict?"
+      },
+      "outputs": {
+        "create_company": "dict",
+        "list_companies": "dict",
+        "read_company": "dict"
+      }
+    },
+    "name": "research_engine"
+  }
+}

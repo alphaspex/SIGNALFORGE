@@ -1,0 +1,35 @@
+{
+  "default_page": "dashboard",
+  "pages": {
+    "bookings": {
+      "actions": "pages/bookings/actions.js",
+      "bridge": "pages/bookings/bridge.js",
+      "html": "pages/bookings/bookings.html",
+      "title": "Call Booking"
+    },
+    "companies": {
+      "actions": "pages/companies/actions.js",
+      "bridge": "pages/companies/bridge.js",
+      "html": "pages/companies/companies.html",
+      "title": "Companies & Qualification"
+    },
+    "dashboard": {
+      "actions": "pages/dashboard/actions.js",
+      "bridge": "pages/dashboard/bridge.js",
+      "html": "pages/dashboard/dashboard.html",
+      "title": "Sales Team Dashboard"
+    },
+    "emails": {
+      "actions": "pages/emails/actions.js",
+      "bridge": "pages/emails/bridge.js",
+      "html": "pages/emails/emails.html",
+      "title": "Email Generation & Review"
+    },
+    "replies": {
+      "actions": "pages/replies/actions.js",
+      "bridge": "pages/replies/bridge.js",
+      "html": "pages/replies/replies.html",
+      "title": "Automated Reply Handling"
+    }
+  }
+}
