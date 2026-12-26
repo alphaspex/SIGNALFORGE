@@ -63,14 +63,14 @@
     tk.registerEndpoint('get_room_state', '/api/rooms/:room_id/state', {}, 'get_room_state', { method: 'GET' });
     tk.registerEndpoint('change_phase', '/api/rooms/:room_id/phase', { phase_action: 'string', session_token: 'string' }, 'change_phase', { method: 'POST' });
     tk.registerEndpoint('close_room', '/api/rooms/:room_id/close', { session_token: 'string' }, 'close_room', { method: 'POST' });
-    tk.registerEndpoint('create_item', '/api/rooms/:room_id/items', { title: 'string', description: 'string', category: 'string', base_cost: 'int', max_bid: 'int', session_token: 'string' }, 'create_item', { method: 'POST' });
-    tk.registerEndpoint('remove_item', '/api/rooms/:room_id/items/:item_id', { session_token: 'string' }, 'remove_item', { method: 'DELETE' });
-    tk.registerEndpoint('place_bid', '/api/rooms/:room_id/items/:item_id/bids', { amount: 'int', session_token: 'string' }, 'place_bid', { method: 'POST' });
-    tk.registerEndpoint('cast_vote', '/api/rooms/:room_id/items/:item_id/votes', { session_token: 'string' }, 'cast_vote', { method: 'POST' });
-    tk.registerEndpoint('lock_voting', '/api/rooms/:room_id/moderation/lock-voting', { session_token: 'string' }, 'lock_voting', { method: 'POST' });
-    tk.registerEndpoint('promote_participant', '/api/rooms/:room_id/participants/:participant_id/promote', { session_token: 'string' }, 'promote_participant', { method: 'POST' });
-    tk.registerEndpoint('finalize_room', '/api/rooms/:room_id/finalize', { session_token: 'string' }, 'finalize_room', { method: 'POST' });
-    tk.registerEndpoint('list_audit', '/api/rooms/:room_id/audit', {}, 'list_audit', { method: 'GET' });
+    tk.registerEndpoint('create_item', '/api/rooms/:room_id/items', { action: 'string', room_id: 'string', session_token: 'string?', title: 'string?', description: 'string?', category: 'string?', base_cost: 'int?', max_bid: 'int?' }, 'create_item', { method: 'POST' });
+    tk.registerEndpoint('remove_item', '/api/rooms/:room_id/items/:item_id', { action: 'string', room_id: 'string', item_id: 'string?', session_token: 'string?' }, 'remove_item', { method: 'DELETE' });
+    tk.registerEndpoint('place_bid', '/api/rooms/:room_id/items/:item_id/bids', { action: 'string', room_id: 'string', item_id: 'string?', amount: 'int?', session_token: 'string?' }, 'place_bid', { method: 'POST' });
+    tk.registerEndpoint('cast_vote', '/api/rooms/:room_id/items/:item_id/votes', { action: 'string', room_id: 'string', item_id: 'string?', session_token: 'string?' }, 'cast_vote', { method: 'POST' });
+    tk.registerEndpoint('lock_voting', '/api/rooms/:room_id/moderation/lock-voting', { action: 'string', room_id: 'string?', session_token: 'string?' }, 'lock_voting', { method: 'POST' });
+    tk.registerEndpoint('promote_participant', '/api/rooms/:room_id/participants/:participant_id/promote', { action: 'string', room_id: 'string?', participant_id: 'string?', session_token: 'string?' }, 'promote_participant', { method: 'POST' });
+    tk.registerEndpoint('finalize_room', '/api/rooms/:room_id/finalize', { action: 'string', room_id: 'string?', session_token: 'string?' }, 'finalize_room', { method: 'POST' });
+    tk.registerEndpoint('list_audit', '/api/rooms/:room_id/audit', { action: 'string', room_id: 'string?', session_token: 'string?' }, 'list_audit', { method: 'GET' });
   }
   if (typeof tk.registerRoute === 'function') {
     tk.registerRoute('room:load-state', 'get_room_state');
@@ -131,49 +131,49 @@
 
   tk.listen('room:create-item', async function (payload) {
     payload = payload || {};
-    var data = await request('room:create-item', 'POST', '/api/rooms/:room_id/items', { title: payload.title, description: payload.description, category: payload.category, base_cost: payload.base_cost, max_bid: payload.max_bid, session_token: sessionToken() }, payload);
+    var data = await request('room:create-item', 'POST', '/api/rooms/:room_id/items', { action: 'create_item', room_id: roomId(), session_token: sessionToken(), title: payload.title, description: payload.description, category: payload.category, base_cost: payload.base_cost, max_bid: payload.max_bid }, payload);
     if (data == null) return;
     tk.emit('room:mutation-success', { action: 'create-item', data: data });
   });
 
   tk.listen('room:remove-item', async function (payload) {
     payload = payload || {};
-    var data = await request('room:remove-item', 'DELETE', '/api/rooms/:room_id/items/:item_id', { session_token: sessionToken() }, payload);
+    var data = await request('room:remove-item', 'DELETE', '/api/rooms/:room_id/items/:item_id', { action: 'remove_item', room_id: roomId(), item_id: payload.item_id, session_token: sessionToken() }, payload);
     if (data == null) return;
     tk.emit('room:mutation-success', { action: 'remove-item', data: data });
   });
 
   tk.listen('room:place-bid', async function (payload) {
     payload = payload || {};
-    var data = await request('room:place-bid', 'POST', '/api/rooms/:room_id/items/:item_id/bids', { amount: payload.amount, session_token: sessionToken() }, payload);
+    var data = await request('room:place-bid', 'POST', '/api/rooms/:room_id/items/:item_id/bids', { action: 'place_bid', room_id: roomId(), item_id: payload.item_id, amount: payload.amount, session_token: sessionToken() }, payload);
     if (data == null) return;
     tk.emit('room:mutation-success', { action: 'place-bid', data: data });
   });
 
   tk.listen('room:cast-vote', async function (payload) {
     payload = payload || {};
-    var data = await request('room:cast-vote', 'POST', '/api/rooms/:room_id/items/:item_id/votes', { session_token: sessionToken() }, payload);
+    var data = await request('room:cast-vote', 'POST', '/api/rooms/:room_id/items/:item_id/votes', { action: 'cast_vote', room_id: roomId(), item_id: payload.item_id, session_token: sessionToken() }, payload);
     if (data == null) return;
     tk.emit('room:mutation-success', { action: 'cast-vote', data: data });
   });
 
   tk.listen('room:lock-voting', async function (payload) {
     payload = payload || {};
-    var data = await request('room:lock-voting', 'POST', '/api/rooms/:room_id/moderation/lock-voting', { session_token: sessionToken() }, payload);
+    var data = await request('room:lock-voting', 'POST', '/api/rooms/:room_id/moderation/lock-voting', { action: 'lock_voting', room_id: roomId(), session_token: sessionToken() }, payload);
     if (data == null) return;
     tk.emit('room:mutation-success', { action: 'lock-voting', data: data });
   });
 
   tk.listen('room:promote-participant', async function (payload) {
     payload = payload || {};
-    var data = await request('room:promote-participant', 'POST', '/api/rooms/:room_id/participants/:participant_id/promote', { session_token: sessionToken() }, payload);
+    var data = await request('room:promote-participant', 'POST', '/api/rooms/:room_id/participants/:participant_id/promote', { action: 'promote_participant', room_id: roomId(), participant_id: payload.participant_id, session_token: sessionToken() }, payload);
     if (data == null) return;
     tk.emit('room:mutation-success', { action: 'promote-participant', data: data });
   });
 
   tk.listen('room:finalize', async function (payload) {
     payload = payload || {};
-    var data = await request('room:finalize', 'POST', '/api/rooms/:room_id/finalize', { session_token: sessionToken() }, payload);
+    var data = await request('room:finalize', 'POST', '/api/rooms/:room_id/finalize', { action: 'finalize_room', room_id: roomId(), session_token: sessionToken() }, payload);
     if (data == null) return;
     tk.emit('room:finalized', { data: data });
     tk.emit('room:mutation-success', { action: 'finalize', data: data });
@@ -181,7 +181,8 @@
 
   tk.listen('room:list-audit', async function (payload) {
     payload = payload || {};
-    var data = await request('room:list-audit', 'GET', '/api/rooms/:room_id/audit', null, payload);
+    var auditPayload = { action: 'list_audit', room_id: roomId(), session_token: sessionToken() };
+    var data = await request('room:list-audit', 'GET', '/api/rooms/:room_id/audit', null, auditPayload);
     if (data == null) return;
     tk.emit('room:audit-loaded', { events: data.events, audit_summary: data.audit_summary, data: data });
   });

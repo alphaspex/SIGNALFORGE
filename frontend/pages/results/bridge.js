@@ -88,7 +88,7 @@
     var response;
     var data;
     try {
-      response = await fetch(roomPath('/api/rooms/:room_id/audit'), { method: 'GET', headers: buildHeaders(false) });
+      response = await fetch(roomPath('/api/rooms/:room_id/audit') + '?action=list_audit&room_id=' + encodeURIComponent(tk.getState('room_id')) + '&session_token=' + encodeURIComponent(tk.getState('session_token')), { method: 'GET', headers: buildHeaders(false) });
       data = await parseResponse(response);
     } catch (e) {
       emitError('list_audit', null, 0);
@@ -102,9 +102,9 @@
   }
 
   async function exportRoom(format, isRetry) {
-    var path = roomPath('/api/rooms/:room_id/export');
+    var path = roomPath('/api/rooms/:room_id/export') + '?action=export_room&room_id=' + encodeURIComponent(tk.getState('room_id')) + '&session_token=' + encodeURIComponent(tk.getState('session_token'));
     var hasFormat = (format === 'json' || format === 'text');
-    if (hasFormat && !isRetry) path += '?format=' + encodeURIComponent(format);
+    if (hasFormat && !isRetry) path += '&format=' + encodeURIComponent(format);
     var response;
     var data;
     try {
@@ -129,7 +129,7 @@
     var response;
     var data;
     try {
-      response = await fetch(roomPath('/api/rooms/:room_id/finalize'), { method: 'POST', headers: buildHeaders(true), body: JSON.stringify({}) });
+      response = await fetch(roomPath('/api/rooms/:room_id/finalize'), { method: 'POST', headers: buildHeaders(true), body: JSON.stringify({action:'finalize_room', room_id: tk.getState('room_id'), session_token: tk.getState('session_token')}) });
       data = await parseResponse(response);
     } catch (e) {
       emitError('finalize_room', null, 0);
@@ -146,9 +146,9 @@
 
   if (typeof tk.registerEndpoint === 'function') {
     tk.registerEndpoint('get_room_state', '/api/rooms/:room_id/state', {}, 'get_room_state', { method: 'GET' });
-    tk.registerEndpoint('list_audit', '/api/rooms/:room_id/audit', {}, 'list_audit', { method: 'GET' });
-    tk.registerEndpoint('export_room', '/api/rooms/:room_id/export', {}, 'export_room', { method: 'GET' });
-    tk.registerEndpoint('finalize_room', '/api/rooms/:room_id/finalize', {}, 'finalize_room', { method: 'POST' });
+    tk.registerEndpoint('list_audit', '/api/rooms/:room_id/audit', {type:'object', required:['action'], properties:{action:{type:'string'}, room_id:{type:'string'}, session_token:{type:'string'}}}, 'list_audit', { method: 'GET' });
+    tk.registerEndpoint('export_room', '/api/rooms/:room_id/export', {type:'object', required:['action'], properties:{action:{type:'string'}, room_id:{type:'string'}, session_token:{type:'string'}, format:{type:'string'}}}, 'export_room', { method: 'GET' });
+    tk.registerEndpoint('finalize_room', '/api/rooms/:room_id/finalize', {type:'object', required:['action'], properties:{action:{type:'string'}, room_id:{type:'string'}, session_token:{type:'string'}}}, 'finalize_room', { method: 'POST' });
   }
   if (typeof tk.registerRoute === 'function') {
     tk.registerRoute('results:load', 'get_room_state');

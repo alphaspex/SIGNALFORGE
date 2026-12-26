@@ -14,6 +14,7 @@
   function isNonEmptyString(v) { return typeof v === 'string' && v.trim().length > 0; }
   function isPosInt(v) { var n = Number(v); return Number.isInteger(n) && n > 0; }
   function isNonNegInt(v) { var n = Number(v); return Number.isInteger(n) && n >= 0; }
+  function urlValue(key) { try { var q = new URLSearchParams(window.location.search); var v = q.get(key); if (v) return v; var h = window.location.hash || ''; var m = h.match(new RegExp('[?&]' + key + '=([^&]+)')); if (m) return decodeURIComponent(m[1]); } catch (e) {} return ''; }
 
   var CONFIGS = {
     create_room: { route_id: 'create_room', auth: 'public', fields: ['title', 'ttl_seconds', 'capacity', 'point_budget', 'min_increment', 'display_name'] },
@@ -42,6 +43,13 @@
 
     var storedRoom = stored('room_id');
     var storedToken = stored('session_token');
+    var nine = ['cast_vote', 'create_item', 'place_bid', 'remove_item', 'export_room', 'finalize_room', 'list_audit', 'lock_voting', 'promote_participant'];
+    if (nine.indexOf(cfg.route_id) !== -1) {
+      payload.action = cfg.route_id;
+      if (!payload.room_id) payload.room_id = storedRoom || urlValue('room_id');
+      if (cfg.fields.indexOf('item_id') !== -1 && !payload.item_id) payload.item_id = urlValue('item_id');
+      if (cfg.fields.indexOf('participant_id') !== -1 && !payload.participant_id) payload.participant_id = urlValue('participant_id');
+    }
 
     if (cfg.fields.indexOf('room_id') !== -1) {
       if (!payload.room_id && storedRoom) payload.room_id = storedRoom;
@@ -59,7 +67,6 @@
     if (cfg.route_id === 'create_room') {
       if (!isNonEmptyString(payload.title)) return fail('create_room: title is required');
       if (!isNonEmptyString(payload.display_name)) return fail('create_room: display_name is required');
-      ['ttl_seconds', 'capacity', 'point_budget', 'min_increment'].forEach(function (k) { if (payload[k] !== undefined && payload[k] !== null && payload[k] !== '' && !isPosInt(payload[k])) payload[k] = payload[k]; });
       if (payload.ttl_seconds !== undefined && payload.ttl_seconds !== null && payload.ttl_seconds !== '' && !isPosInt(payload.ttl_seconds)) return fail('create_room: ttl_seconds must be a positive integer');
       if (payload.capacity !== undefined && payload.capacity !== null && payload.capacity !== '' && !isPosInt(payload.capacity)) return fail('create_room: capacity must be a positive integer');
       if (payload.point_budget !== undefined && payload.point_budget !== null && payload.point_budget !== '' && !isPosInt(payload.point_budget)) return fail('create_room: point_budget must be a positive integer');
@@ -93,15 +100,15 @@
   tk.registerEndpoint('get_room_state', '/api/rooms/:room_id/state', { type: 'object', properties: { room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id'] }, 'get_room_state', { method: 'GET' });
   tk.registerEndpoint('change_phase', '/api/rooms/:room_id/phase', { type: 'object', properties: { room_id: { type: 'string' }, phase_action: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id', 'phase_action'] }, 'change_phase', { method: 'POST' });
   tk.registerEndpoint('close_room', '/api/rooms/:room_id/close', { type: 'object', properties: { room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id'] }, 'close_room', { method: 'POST' });
-  tk.registerEndpoint('create_item', '/api/rooms/:room_id/items', { type: 'object', properties: { room_id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, category: { type: 'string' }, base_cost: { type: 'integer' }, max_bid: { type: 'integer' }, session_token: { type: 'string' } }, required: ['room_id', 'title'] }, 'create_item', { method: 'POST' });
-  tk.registerEndpoint('remove_item', '/api/rooms/:room_id/items/:item_id', { type: 'object', properties: { room_id: { type: 'string' }, item_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id', 'item_id'] }, 'remove_item', { method: 'DELETE' });
-  tk.registerEndpoint('place_bid', '/api/rooms/:room_id/items/:item_id/bids', { type: 'object', properties: { room_id: { type: 'string' }, item_id: { type: 'string' }, amount: { type: 'integer' }, session_token: { type: 'string' } }, required: ['room_id', 'item_id', 'amount'] }, 'place_bid', { method: 'POST' });
-  tk.registerEndpoint('cast_vote', '/api/rooms/:room_id/items/:item_id/votes', { type: 'object', properties: { room_id: { type: 'string' }, item_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id', 'item_id'] }, 'cast_vote', { method: 'POST' });
-  tk.registerEndpoint('lock_voting', '/api/rooms/:room_id/moderation/lock-voting', { type: 'object', properties: { room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id'] }, 'lock_voting', { method: 'POST' });
-  tk.registerEndpoint('promote_participant', '/api/rooms/:room_id/participants/:participant_id/promote', { type: 'object', properties: { room_id: { type: 'string' }, participant_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id', 'participant_id'] }, 'promote_participant', { method: 'POST' });
-  tk.registerEndpoint('finalize_room', '/api/rooms/:room_id/finalize', { type: 'object', properties: { room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id'] }, 'finalize_room', { method: 'POST' });
-  tk.registerEndpoint('list_audit', '/api/rooms/:room_id/audit', { type: 'object', properties: { room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['room_id'] }, 'list_audit', { method: 'GET' });
-  tk.registerEndpoint('export_room', '/api/rooms/:room_id/export', { type: 'object', properties: { room_id: { type: 'string' }, format: { type: 'string', enum: ['json', 'text'] }, session_token: { type: 'string' } }, required: ['room_id'] }, 'export_room', { method: 'GET' });
+  tk.registerEndpoint('create_item', '/api/rooms/:room_id/items', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, session_token: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, category: { type: 'string' }, base_cost: { type: 'integer' }, max_bid: { type: 'integer' } }, required: ['action', 'room_id'] }, 'create_item', { method: 'POST' });
+  tk.registerEndpoint('remove_item', '/api/rooms/:room_id/items/:item_id', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, item_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['action', 'room_id'] }, 'remove_item', { method: 'DELETE' });
+  tk.registerEndpoint('place_bid', '/api/rooms/:room_id/items/:item_id/bids', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, item_id: { type: 'string' }, amount: { type: 'integer' }, session_token: { type: 'string' } }, required: ['action', 'room_id'] }, 'place_bid', { method: 'POST' });
+  tk.registerEndpoint('cast_vote', '/api/rooms/:room_id/items/:item_id/votes', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, item_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['action', 'room_id'] }, 'cast_vote', { method: 'POST' });
+  tk.registerEndpoint('lock_voting', '/api/rooms/:room_id/moderation/lock-voting', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['action'] }, 'lock_voting', { method: 'POST' });
+  tk.registerEndpoint('promote_participant', '/api/rooms/:room_id/participants/:participant_id/promote', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, participant_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['action'] }, 'promote_participant', { method: 'POST' });
+  tk.registerEndpoint('finalize_room', '/api/rooms/:room_id/finalize', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['action'] }, 'finalize_room', { method: 'POST' });
+  tk.registerEndpoint('list_audit', '/api/rooms/:room_id/audit', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, session_token: { type: 'string' } }, required: ['action'] }, 'list_audit', { method: 'GET' });
+  tk.registerEndpoint('export_room', '/api/rooms/:room_id/export', { type: 'object', properties: { action: { type: 'string' }, room_id: { type: 'string' }, session_token: { type: 'string' }, format: { type: 'string' } }, required: ['action'] }, 'export_room', { method: 'GET' });
 
   tk.registerRoute('create_room', 'create_room');
   tk.registerRoute('join_room', 'join_room');
