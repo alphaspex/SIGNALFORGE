@@ -144,13 +144,13 @@ def _caller_from_transport(transport):
 
 def handle(inputs, transport=None):
     if not isinstance(inputs, dict):
-        return {'error': 'validation_error', 'message': 'inputs must be an object'}
+        return {'error?': 'validation_error', 'message?': 'inputs must be an object'}
     caller = _caller_from_transport(transport)
     if caller is not None and caller not in ALLOWED_CALLERS:
-        return {'error': 'forbidden', 'message': 'caller not allowed'}
+        return {'error?': 'forbidden', 'message?': 'caller not allowed'}
     action = inputs.get('action')
     if action not in KNOWN_ACTIONS:
-        return {'error': 'unknown_action', 'message': 'unknown action'}
+        return {'error?': 'unknown_action', 'message?': 'unknown action'}
     for rule in RULES:
         if rule.get('action') != action:
             continue
@@ -162,7 +162,7 @@ def handle(inputs, transport=None):
             continue
         ok, message = fn(inputs, transport)
         if not ok:
-            return {'error': 'validation_error', 'message': message}
+            return {'error?': 'validation_error', 'message?': message}
     try:
         from . import logic
     except Exception:

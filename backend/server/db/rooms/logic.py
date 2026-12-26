@@ -65,6 +65,30 @@ def _row_to_dict(row):
     }
 
 
+def _row_to_suffixed(row_or_dict):
+    if row_or_dict is None:
+        return None
+    d = row_or_dict if isinstance(row_or_dict, dict) else _row_to_dict(row_or_dict)
+    if d is None:
+        return None
+    out = {
+        'id?': str(d['id']),
+        'join_code?': str(d['join_code']),
+        'title?': str(d['title']),
+        'capacity?': int(d['capacity']),
+        'ttl_seconds?': int(d['ttl_seconds']),
+        'expires_at?': str(d['expires_at']),
+        'point_budget?': int(d['point_budget']),
+        'min_increment?': int(d['min_increment']),
+        'phase?': str(d['phase']),
+        'voting_locked?': int(d['voting_locked']),
+        'created_at?': str(d['created_at']),
+    }
+    if d.get('finalized_at') is not None:
+        out['finalized_at?'] = str(d['finalized_at'])
+    return out
+
+
 def _db_path():
     return os.environ.get('DATABASE_PATH') or '/tmp/ephemeral_auction.db'
 
@@ -103,7 +127,7 @@ def _connect(isolation_level=None):
 
 
 def _validation(message):
-    return {'error': 'validation_error', 'message': message}
+    return {'error?': 'validation_error', 'message?': message}
 
 
 def _validate_int(inputs, field, default, lo, hi):
@@ -137,16 +161,16 @@ def _create_room(inputs):
     title = title_raw.strip()
     if len(title) < 1 or len(title) > 120:
         return _validation('title must be 1-120 characters after trimming')
-    ttl_seconds, err = _validate_int(inputs, 'ttl_seconds', 3600, 10, 86400)
+    ttl_seconds, err = _validate_int(inputs, 'ttl_seconds?', 3600, 10, 86400)
     if err:
         return err
-    capacity, err = _validate_int(inputs, 'capacity', 20, 1, 100)
+    capacity, err = _validate_int(inputs, 'capacity?', 20, 1, 100)
     if err:
         return err
-    point_budget, err = _validate_int(inputs, 'point_budget', 100, 1, 100000)
+    point_budget, err = _validate_int(inputs, 'point_budget?', 100, 1, 100000)
     if err:
         return err
-    min_increment, err = _validate_int(inputs, 'min_increment', 1, 1, 1000)
+    min_increment, err = _validate_int(inputs, 'min_increment?', 1, 1, 1000)
     if err:
         return err
     room_id = uuid.uuid4().hex
@@ -158,15 +182,12 @@ def _create_room(inputs):
             join_code = _generate_join_code()
             try:
                 with conn:
-                    conn.execute(
-                        'INSERT INTO rooms (id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, phase, voting_locked, created_at, finalized_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        (room_id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, 'draft', 0, created_at, None),
-                    )
+                    conn.execute('INSERT INTO rooms (id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, phase, voting_locked, created_at, finalized_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (room_id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, 'draft', 0, created_at, None))
                 row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
-                return _row_to_dict(row)
+                return _row_to_suffixed(row)
             except sqlite3.IntegrityError:
                 continue
-        return {'error': 'join_code_collision', 'message': 'could not generate unique join_code'}
+        return {'error?': 'join_code_collision', 'message?': 'could not generate unique join_code'}
     finally:
         conn.close()
 
@@ -178,7 +199,7 @@ def _get_room(inputs):
     conn = _connect()
     try:
         row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
-        return _row_to_dict(row) if row else None
+        return _row_to_suffixed(row) if row else None
     finally:
         conn.close()
 
@@ -191,7 +212,7 @@ def _get_room_by_join_code(inputs):
     conn = _connect()
     try:
         row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE join_code=? ORDER BY created_at DESC LIMIT 1', (join_code,)).fetchone()
-        return _row_to_dict(row) if row else None
+        return _row_to_suffixed(row) if row else None
     finally:
         conn.close()
 
@@ -203,7 +224,7 @@ def _list_expired(inputs):
     conn = _connect()
     try:
         rows = conn.execute('SELECT ' + _COLUMNS + " FROM rooms WHERE ? >= expires_at AND phase!='closed' ORDER BY expires_at ASC", (now,)).fetchall()
-        return [_row_to_dict(r) for r in rows]
+        return [_row_to_suffixed(r) for r in rows]
     finally:
         conn.close()
 
@@ -220,11 +241,11 @@ def _update_phase(inputs):
         with conn:
             existing = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
             if existing is None:
-                return {'error': 'not_found', 'message': 'room not found'}
+                return {'error?': 'not_found', 'message?': 'room not found'}
             now_iso = _now_iso()
             conn.execute("UPDATE rooms SET phase=?, finalized_at=CASE WHEN ?='closed' AND finalized_at IS NULL THEN ? ELSE finalized_at END WHERE id=?", (phase, phase, now_iso, room_id))
             row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
-            return _row_to_dict(row)
+            return _row_to_suffixed(row)
     finally:
         conn.close()
 
@@ -238,10 +259,10 @@ def _set_voting_locked(inputs):
         with conn:
             existing = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
             if existing is None:
-                return {'error': 'not_found', 'message': 'room not found'}
+                return {'error?': 'not_found', 'message?': 'room not found'}
             conn.execute('UPDATE rooms SET voting_locked=1 WHERE id=?', (room_id,))
             row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
-            return _row_to_dict(row)
+            return _row_to_suffixed(row)
     finally:
         conn.close()
 
@@ -261,10 +282,9 @@ def _lazy_expire(inputs):
             row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
             if row is None:
                 conn.execute('ROLLBACK')
-                return {'error': 'not_found', 'message': 'room not found'}
+                return {'error?': 'not_found', 'message?': 'room not found'}
             current = _row_to_dict(row)
             expires_dt = _parse_iso(current['expires_at'])
-            expired_condition = False
             if expires_dt is not None:
                 expired_condition = (now_dt >= expires_dt)
             else:
@@ -273,10 +293,10 @@ def _lazy_expire(inputs):
                 conn.execute("UPDATE rooms SET phase='closed', finalized_at=? WHERE id=?", (now, room_id))
                 updated = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
                 conn.execute('COMMIT')
-                return {'expired': True, 'room': _row_to_dict(updated)}
+                return {'expired?': True, 'room?': _row_to_suffixed(updated)}
             else:
                 conn.execute('COMMIT')
-                return {'expired': False, 'room': current}
+                return {'expired?': False, 'room?': _row_to_suffixed(current)}
         except Exception:
             try:
                 conn.execute('ROLLBACK')
@@ -308,4 +328,4 @@ def handle(inputs, transport):
     elif action == 'lazy_expire':
         return _lazy_expire(inputs)
     else:
-        return {'error': 'unknown_action', 'message': 'unknown action'}
+        return {'error?': 'unknown_action', 'message?': 'unknown action'}

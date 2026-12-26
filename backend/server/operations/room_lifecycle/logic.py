@@ -126,6 +126,32 @@ def _unwrap(result, key):
         return result
     return result
 
+_ROOM_SUFFIX_MAP = (('id?', 'id'), ('title?', 'title'), ('capacity?', 'capacity'), ('min_increment?', 'min_increment'), ('point_budget?', 'point_budget'), ('ttl_seconds?', 'ttl_seconds'), ('join_code?', 'join_code'), ('phase?', 'phase'), ('created_at?', 'created_at'), ('expires_at?', 'expires_at'), ('voting_locked?', 'voting_locked'), ('finalized_at?', 'finalized_at'))
+
+def _normalize_room_dict(d):
+    if not isinstance(d, dict):
+        return None
+    out = {}
+    for _suf, _plain in _ROOM_SUFFIX_MAP:
+        if _suf in d:
+            out[_plain] = d.get(_suf)
+    return out
+
+def _normalize_room_db(result):
+    if not isinstance(result, dict):
+        return None
+    if isinstance(result.get('room?'), dict):
+        return _normalize_room_dict(result.get('room?'))
+    if any(_suf in result for _suf, _plain in _ROOM_SUFFIX_MAP):
+        return _normalize_room_dict(result)
+    return None
+
+def _room_db_error(result):
+    if isinstance(result, dict):
+        if result.get('error?') or result.get('error'):
+            return str(result.get('message?') or result.get('error?') or result.get('message') or result.get('error'))
+    return None
+
 def _is_error_result(result):
     return isinstance(result, dict) and ('error' in result or 'code' in result and 'message' in result)
 
@@ -186,11 +212,8 @@ def lazy_ttl(room, transport, now, actor=None, mutate=False):
     returned_room = None
     expired_flag = False
     if isinstance(result, dict):
-        if isinstance(result.get('room'), dict):
-            returned_room = result.get('room')
-        elif result.get('id'):
-            returned_room = result
-        if result.get('expired') is True:
+        returned_room = _normalize_room_db(result)
+        if result.get('expired?') is True:
             expired_flag = True
     effective = returned_room if returned_room else room
     if not expired_flag:
@@ -198,7 +221,7 @@ def lazy_ttl(room, transport, now, actor=None, mutate=False):
         if isinstance(exp, str) and isinstance(now, str) and exp <= now and effective.get('phase') != 'closed':
             if returned_room is not None:
                 expired_flag = True
-    if effective.get('phase') == 'closed' and old_phase != 'closed' and isinstance(result, dict) and result.get('expired') is True:
+    if effective.get('phase') == 'closed' and old_phase != 'closed' and isinstance(result, dict) and result.get('expired?') is True:
         expired_flag = True
     expired = bool(expired_flag)
     finalization = None
@@ -289,12 +312,11 @@ def _get_room(transport, room_id):
     except Exception:
         return None
     if isinstance(result, dict):
-        if isinstance(result.get('room'), dict):
-            return result.get('room')
-        if result.get('error'):
+        if _room_db_error(result):
             return None
-        if result.get('id'):
-            return result
+        _norm = _normalize_room_db(result)
+        if _norm and _norm.get('id'):
+            return _norm
     return None
 
 def _validate_opt_int(inputs, field, default, lo, hi):
@@ -399,10 +421,9 @@ def _handle_create_room(inputs, transport):
         return _err(400, 'bad_request', str(ex))
     room = None
     if isinstance(result, dict):
-        if isinstance(result.get('room'), dict): room = result.get('room')
-        elif result.get('id'): room = result
-        elif result.get('error'): return _err(400, 'bad_request', str(result.get('message') or result.get('error')))
-    if not room:
+        room = _normalize_room_db(result)
+        if not room and _room_db_error(result): return _err(400, 'bad_request', _room_db_error(result))
+    if not room or not room.get('id'):
         return _err(400, 'bad_request', 'failed to create room')
     token = secrets.token_urlsafe(32)
     pres = _create_participant(transport, room.get('id'), display_name, 'owner', token, allow_fallback=True)
@@ -437,9 +458,8 @@ def _handle_join_room(inputs, transport):
         rres = None
     room = None
     if isinstance(rres, dict):
-        if isinstance(rres.get('room'), dict): room = rres.get('room')
-        elif rres.get('id'): room = rres
-    if not room:
+        room = _normalize_room_db(rres)
+    if not room or not room.get('id'):
         return _err(404, 'not_found', 'room not found')
     effective, expired, _fin = lazy_ttl(room, transport, now, actor=None, mutate=True)
     if expired or (isinstance(effective, dict) and effective.get('phase') == 'closed'):
@@ -627,9 +647,9 @@ def _handle_change_phase(inputs, transport):
     except Exception as ex: return _err(400, 'bad_request', str(ex))
     effective_room = room
     if isinstance(ures, dict):
-        if isinstance(ures.get('room'), dict): effective_room = ures.get('room')
-        elif ures.get('id'): effective_room = ures
-        elif ures.get('error'): return _err(409, 'conflict', str(ures.get('message') or ures.get('error')))
+        _norm = _normalize_room_db(ures)
+        if _norm: effective_room = _norm
+        elif _room_db_error(ures): return _err(409, 'conflict', _room_db_error(ures))
     if isinstance(effective_room, dict) and effective_room.get('phase') is None:
         effective_room = dict(effective_room); effective_room['phase'] = new_phase
     finalization = None
@@ -724,8 +744,8 @@ def _handle_close_room(inputs, transport):
     except Exception as ex: return _err(400, 'bad_request', str(ex))
     effective_room = room
     if isinstance(ures, dict):
-        if isinstance(ures.get('room'), dict): effective_room = ures.get('room')
-        elif ures.get('id'): effective_room = ures
+        _norm = _normalize_room_db(ures)
+        if _norm: effective_room = _norm
     finalization = None
     try:
         fres = _call_db(transport, 'db/finalizations', 'compute_and_store', {'room_id': room_id, 'now': now, 'action': 'compute_and_store'})
