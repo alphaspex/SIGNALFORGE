@@ -910,7 +910,7 @@
             "created_at": "string",
             "display_name": "string",
             "error?": "string",
-            "id": "string",
+            "id?": "string",
             "role": "string",
             "room_id": "string",
             "session_token": "string"
@@ -1911,5 +1911,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-26T22:47:43.519Z"
+  "updated_at": "2026-12-26T22:49:19.946Z"
 }

@@ -146,7 +146,15 @@ def _create_room_result(room=None, error='', message='', expired=False, title=''
 
 
 def _db_path():
-    return os.environ.get('DATABASE_PATH') or os.environ.get('DB_FILE') or 'app.db'
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
+            return val
+    return '/tmp/ephemeral_auction.db'
 
 
 def _init_schema(conn):
@@ -169,14 +177,11 @@ def _init_schema(conn):
 
 
 def _connect(isolation_level=None):
-    path = _db_path()
-    if isolation_level is None:
-        conn = sqlite3.connect(path, timeout=5.0, check_same_thread=False)
-    else:
-        conn = sqlite3.connect(path, timeout=5.0, isolation_level=isolation_level, check_same_thread=False)
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA foreign_keys=ON')
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('PRAGMA busy_timeout=5000')
-    conn.execute('PRAGMA foreign_keys=ON')
     _init_schema(conn)
     conn.commit()
     return conn

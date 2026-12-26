@@ -25,27 +25,24 @@ RULES = [
 ]
 
 def _db_path():
-    for key in ('DATABASE_PATH', 'DATABASE_URL', 'DB_PATH', 'SQLITE_PATH', 'SQLITE_DB_PATH', 'TITANKRON_DATABASE_URL'):
-        val = os.environ.get(key)
-        if val:
-            v = val.strip()
-            for prefix in ('sqlite:///', 'sqlite://', 'sqlite:'):
-                if v.startswith(prefix):
-                    v = v[len(prefix):]
-                    break
-            v = v.strip()
-            if not v or v == ':memory:':
-                return '/tmp/ephemeral_auction.db'
-            return v
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
+            return val
     return '/tmp/ephemeral_auction.db'
 
 def _connect():
     conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    try:
-        conn.execute('PRAGMA foreign_keys = ON')
-    except Exception:
-        pass
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA journal_mode=WAL')
+    conn.execute('PRAGMA busy_timeout=5000')
+    _init(conn)  # existing schema initializer in this file (named _init, not _init_schema); idempotent CREATE IF NOT EXISTS, safe if handle/module-init also call it
+    conn.commit()
     return conn
 
 def _init(conn):

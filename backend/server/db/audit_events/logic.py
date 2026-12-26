@@ -25,29 +25,29 @@ _initialized = False
 
 
 def _db_path():
-    path = os.environ.get('AUDIT_EVENTS_DB_PATH') or os.environ.get('DATABASE_PATH') or os.environ.get('DB_PATH') or os.environ.get('SQLITE_PATH')
-    if path:
-        return path
-    try:
-        base = os.path.dirname(os.path.abspath(__file__))
-    except Exception:
-        base = '.'
-    return os.path.join(base, 'audit_events.db')
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
+            return val
+    return '/tmp/ephemeral_auction.db'
 
 
-def _get_conn():
-    path = _db_path()
-    if path != ':memory:':
-        directory = os.path.dirname(os.path.abspath(path))
-        if directory:
-            os.makedirs(directory, exist_ok=True)
-    conn = sqlite3.connect(path)
+def _connect():
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    try:
-        conn.execute('PRAGMA foreign_keys = ON')
-    except Exception:
-        pass
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA journal_mode=WAL')
+    conn.execute('PRAGMA busy_timeout=5000')
+    _ensure_schema(conn)
+    conn.commit()
     return conn
+
+
+_get_conn = _connect
 
 
 def _ensure_schema(conn):

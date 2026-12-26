@@ -9,27 +9,26 @@ ALLOWED_CALLERS = ['operations/room_lifecycle', 'operations/items_bidding_voting
 RULES = []
 
 
-def _db_path(transport):
-    if isinstance(transport, dict):
-        for key in ('db_path', 'database_path', 'db_file', 'database_file', 'path'):
-            val = transport.get(key)
-            if isinstance(val, str) and val:
-                return val
-    for key in ('DATABASE_PATH', 'DB_PATH', 'SQLITE_PATH', 'TITANKRON_DB_PATH', 'DATABASE_FILE', 'DB_FILE', 'SQLITE_DB_PATH'):
-        val = os.environ.get(key)
-        if val:
+def _db_path():
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
             return val
-    return 'app.db'
+    return '/tmp/ephemeral_auction.db'
 
 
-def _connect(transport):
-    path = _db_path(transport)
-    conn = sqlite3.connect(path, isolation_level=None)
+def _connect(transport=None):
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    try:
-        conn.execute('PRAGMA foreign_keys = ON')
-    except Exception:
-        pass
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA journal_mode=WAL')
+    conn.execute('PRAGMA busy_timeout=5000')
+    _init_schema(conn)
+    conn.commit()
     return conn
 
 

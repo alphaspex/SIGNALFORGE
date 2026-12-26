@@ -8,62 +8,26 @@ ALLOWED_CALLERS = ['operations/room_lifecycle', 'operations/items_bidding_voting
 RULES = []
 
 
-def _db_path(transport):
-    if isinstance(transport, dict):
-        for k in ('db_path', 'database_path', 'sqlite_path', 'db_file'):
-            v = transport.get(k)
-            if v:
-                return str(v)
-    for k in ('TITANKRON_DB_PATH', 'DATABASE_PATH', 'DB_PATH', 'SQLITE_PATH', 'DB_FILE', 'DATABASE_FILE', 'SQLITE_DB_PATH'):
-        v = os.environ.get(k)
-        if v:
-            return v
-    url = os.environ.get('DATABASE_URL') or os.environ.get('DB_URL') or ''
-    if url:
-        if url.startswith('sqlite:///'):
-            return url[len('sqlite:///'):]
-        if url.startswith('sqlite://'):
-            return url[len('sqlite://'):]
-        if url.startswith('sqlite:'):
-            return url[len('sqlite:'):]
-        return url
-    # Fallback: scan for an existing sqlite file containing rooms table
-    try:
-        candidates = []
-        for root, dirs, files in os.walk('.'):
-            # prune deep / hidden
-            if root.count(os.sep) > 4:
-                dirs[:] = []
-                continue
-            for f in files:
-                if f.endswith(('.db', '.sqlite', '.sqlite3')):
-                    candidates.append(os.path.join(root, f))
-        for cand in candidates:
-            try:
-                conn = sqlite3.connect(cand)
-                try:
-                    cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='rooms'")
-                    if cur.fetchone():
-                        return cand
-                finally:
-                    conn.close()
-            except Exception:
-                continue
-        if candidates:
-            return candidates[0]
-    except Exception:
-        pass
-    return os.environ.get('DB_PATH', 'app.db')
+def _db_path():
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
+            return val
+    return '/tmp/ephemeral_auction.db'
 
 
-def _connect(transport):
-    path = _db_path(transport)
-    conn = sqlite3.connect(path, isolation_level=None)
+def _connect():
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    try:
-        conn.execute('PRAGMA foreign_keys = ON')
-    except Exception:
-        pass
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA journal_mode=WAL')
+    conn.execute('PRAGMA busy_timeout=5000')
+    _init_schema(conn)
+    conn.commit()
     return conn
 
 
@@ -108,7 +72,7 @@ def handle(inputs, transport):
         created_at_in = _require_str(inputs, 'created_at')
     elif action == 'compute_and_store':
         now_in = _require_str(inputs, 'now')
-    conn = _connect(transport)
+    conn = _connect()
     try:
         _init_schema(conn)
         if action == 'get_by_room':

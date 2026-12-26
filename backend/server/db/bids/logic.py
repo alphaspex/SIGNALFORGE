@@ -3,27 +3,16 @@ import sqlite3
 import uuid
 
 
-def _db_path(transport=None):
-    if isinstance(transport, dict):
-        for key in ("db_path", "database_path", "sqlite_path", "db_file"):
-            val = transport.get(key)
-            if isinstance(val, str) and val:
-                return val
-    for key in ("DB_PATH", "DATABASE_PATH", "SQLITE_PATH", "SQLITE_DB_PATH", "DB_FILE"):
-        val = os.environ.get(key)
-        if val:
+def _db_path():
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
             return val
-    for key in ("DATABASE_URL", "DB_URL"):
-        val = os.environ.get(key)
-        if val:
-            if val.startswith("sqlite:///"):
-                return val[len("sqlite:///"):]
-            if val.startswith("sqlite://"):
-                return val[len("sqlite://"):]
-            if val.startswith("sqlite:"):
-                return val[len("sqlite:"):]
-            return val
-    return "app.db"
+    return '/tmp/ephemeral_auction.db'
 
 
 def _ensure_schema(conn):
@@ -33,19 +22,14 @@ def _ensure_schema(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_bids_bidder_room ON bids(bidder_participant_id,room_id)")
 
 
-def _connect(transport=None):
-    path = _db_path(transport)
-    conn = sqlite3.connect(path, timeout=30, isolation_level=None)
+def _connect(transport=None):  # transport kept only for existing call-site compatibility, ignored for path
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA foreign_keys=ON")
-    except Exception:
-        pass
-    try:
-        conn.execute("PRAGMA busy_timeout=5000")
-    except Exception:
-        pass
-    _ensure_schema(conn)
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA journal_mode=WAL')
+    conn.execute('PRAGMA busy_timeout=5000')
+    _ensure_schema(conn)  # existing schema initializer in this file (named _ensure_schema, not _init_schema); preserve it
+    conn.commit()
     return conn
 
 

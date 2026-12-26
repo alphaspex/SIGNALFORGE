@@ -51,6 +51,29 @@ def _is_connection(obj):
     return obj is not None and (hasattr(obj, 'execute') or hasattr(obj, 'cursor'))
 
 
+def _db_path():
+    for key in ('DATABASE_PATH','DATABASE_URL','DB_PATH','SQLITE_PATH','SQLITE_DB_PATH','TITANKRON_DATABASE_URL'):
+        val = (os.environ.get(key) or '').strip()
+        for prefix in ('sqlite:///','sqlite://','sqlite:'):
+            if val.startswith(prefix):
+                val = val[len(prefix):].strip()
+                break
+        if val and val != ':memory:':
+            return val
+    return '/tmp/ephemeral_auction.db'
+
+
+def _connect():
+    conn = sqlite3.connect(_db_path(), timeout=30, isolation_level=None, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA journal_mode=WAL')
+    conn.execute('PRAGMA busy_timeout=5000')
+    _ensure_schema(conn)
+    conn.commit()
+    return conn
+
+
 def _resolve_connection(transport):
     if _is_connection(transport):
         return transport, False
@@ -74,17 +97,7 @@ def _resolve_connection(transport):
     cursor = _transport_get(transport, 'cursor')
     if cursor is not None and hasattr(cursor, 'connection'):
         return cursor.connection, False
-    db_path = os.environ.get('DATABASE_URL') or os.environ.get('DB_PATH') or os.environ.get('DATABASE_PATH')
-    if db_path and db_path.startswith('sqlite://'):
-        db_path = db_path[len('sqlite://'):]
-    if not db_path:
-        db_path = ':memory:'
-    conn = sqlite3.connect(db_path)
-    try:
-        conn.execute('PRAGMA foreign_keys = ON')
-    except Exception:
-        pass
-    return conn, True
+    return _connect(), True
 
 
 def _execute(conn, sql, params=()):
