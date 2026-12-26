@@ -13,6 +13,8 @@ RULES = {}
 _JOIN_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 _PHASES = ('draft', 'bidding', 'voting', 'closed')
 _COLUMNS = 'id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, phase, voting_locked, created_at, finalized_at'
+# create_room service-level outputs (exactly 16): capacity?:int, created_at?:string, error?:string, expired?:boolean, expires_at?:string, finalized_at?:string, id?:string, join_code?:string, message?:string, min_increment?:int, phase?:string, point_budget?:int, room?:dict, title?:string, ttl_seconds?:int, voting_locked?:int
+_CREATE_ROOM_OUTPUTS = {'capacity?': 'int', 'created_at?': 'string', 'error?': 'string', 'expired?': 'boolean', 'expires_at?': 'string', 'finalized_at?': 'string', 'id?': 'string', 'join_code?': 'string', 'message?': 'string', 'min_increment?': 'int', 'phase?': 'string', 'point_budget?': 'int', 'room?': 'dict', 'title?': 'string', 'ttl_seconds?': 'int', 'voting_locked?': 'int'}
 
 
 def _now_iso():
@@ -89,6 +91,60 @@ def _row_to_suffixed(row_or_dict):
     return out
 
 
+def _create_room_result(room=None, error='', message='', expired=False, title='', capacity=0, ttl_seconds=0, point_budget=0, min_increment=0):
+    if isinstance(room, dict) and room:
+        room_dict = {
+            'id': str(room.get('id') or ''),
+            'join_code': str(room.get('join_code') or ''),
+            'title': str(room.get('title') or ''),
+            'capacity': int(room.get('capacity') or 0),
+            'ttl_seconds': int(room.get('ttl_seconds') or 0),
+            'point_budget': int(room.get('point_budget') or 0),
+            'min_increment': int(room.get('min_increment') or 0),
+            'phase': str(room.get('phase') or ''),
+            'voting_locked': int(room.get('voting_locked') or 0),
+            'created_at': str(room.get('created_at') or ''),
+            'expires_at': str(room.get('expires_at') or ''),
+            'finalized_at': str(room.get('finalized_at')) if room.get('finalized_at') is not None else '',
+        }
+        return {
+            'capacity?': room_dict['capacity'],
+            'created_at?': room_dict['created_at'],
+            'error?': str(error or ''),
+            'expired?': bool(expired),
+            'expires_at?': room_dict['expires_at'],
+            'finalized_at?': room_dict['finalized_at'],
+            'id?': room_dict['id'],
+            'join_code?': room_dict['join_code'],
+            'message?': str(message or ''),
+            'min_increment?': room_dict['min_increment'],
+            'phase?': room_dict['phase'],
+            'point_budget?': room_dict['point_budget'],
+            'room?': room_dict,
+            'title?': room_dict['title'],
+            'ttl_seconds?': room_dict['ttl_seconds'],
+            'voting_locked?': room_dict['voting_locked'],
+        }
+    return {
+        'capacity?': int(capacity or 0),
+        'created_at?': '',
+        'error?': str(error or ''),
+        'expired?': bool(expired),
+        'expires_at?': '',
+        'finalized_at?': '',
+        'id?': '',
+        'join_code?': '',
+        'message?': str(message or ''),
+        'min_increment?': int(min_increment or 0),
+        'phase?': '',
+        'point_budget?': int(point_budget or 0),
+        'room?': {},
+        'title?': str(title or ''),
+        'ttl_seconds?': int(ttl_seconds or 0),
+        'voting_locked?': 0,
+    }
+
+
 def _db_path():
     return os.environ.get('DATABASE_PATH') or '/tmp/ephemeral_auction.db'
 
@@ -155,41 +211,45 @@ def _generate_join_code():
 
 
 def _create_room(inputs):
-    title_raw = inputs.get('title')
-    if not isinstance(title_raw, str):
-        return _validation('title is required and must be a string')
-    title = title_raw.strip()
-    if len(title) < 1 or len(title) > 120:
-        return _validation('title must be 1-120 characters after trimming')
-    ttl_seconds, err = _validate_int(inputs, 'ttl_seconds?', 3600, 10, 86400)
-    if err:
-        return err
-    capacity, err = _validate_int(inputs, 'capacity?', 20, 1, 100)
-    if err:
-        return err
-    point_budget, err = _validate_int(inputs, 'point_budget?', 100, 1, 100000)
-    if err:
-        return err
-    min_increment, err = _validate_int(inputs, 'min_increment?', 1, 1, 1000)
-    if err:
-        return err
-    room_id = uuid.uuid4().hex
-    created_at = _now_iso()
-    expires_at = _add_seconds(created_at, ttl_seconds)
-    conn = _connect()
+    title_raw = inputs.get('title') if isinstance(inputs, dict) else None
+    safe_title = title_raw.strip() if isinstance(title_raw, str) else ''
     try:
-        for _attempt in range(20):
-            join_code = _generate_join_code()
-            try:
-                with conn:
-                    conn.execute('INSERT INTO rooms (id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, phase, voting_locked, created_at, finalized_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (room_id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, 'draft', 0, created_at, None))
-                row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
-                return _row_to_suffixed(row)
-            except sqlite3.IntegrityError:
-                continue
-        return {'error?': 'join_code_collision', 'message?': 'could not generate unique join_code'}
-    finally:
-        conn.close()
+        if not isinstance(title_raw, str):
+            return _create_room_result(error='validation_error', message='title is required and must be a string', title=safe_title)
+        title = title_raw.strip()
+        if len(title) < 1 or len(title) > 120:
+            return _create_room_result(error='validation_error', message='title must be 1-120 characters after trimming', title=title)
+        ttl_seconds, err = _validate_int(inputs, 'ttl_seconds?', 3600, 10, 86400)
+        if err:
+            return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title)
+        capacity, err = _validate_int(inputs, 'capacity?', 20, 1, 100)
+        if err:
+            return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title, ttl_seconds=ttl_seconds)
+        point_budget, err = _validate_int(inputs, 'point_budget?', 100, 1, 100000)
+        if err:
+            return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title, ttl_seconds=ttl_seconds, capacity=capacity)
+        min_increment, err = _validate_int(inputs, 'min_increment?', 1, 1, 1000)
+        if err:
+            return _create_room_result(error=err.get('error?') or 'validation_error', message=err.get('message?') or 'validation_error', title=title, ttl_seconds=ttl_seconds, capacity=capacity, point_budget=point_budget)
+        room_id = uuid.uuid4().hex
+        created_at = _now_iso()
+        expires_at = _add_seconds(created_at, ttl_seconds)
+        conn = _connect()
+        try:
+            for _attempt in range(20):
+                join_code = _generate_join_code()
+                try:
+                    with conn:
+                        conn.execute('INSERT INTO rooms (id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, phase, voting_locked, created_at, finalized_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (room_id, join_code, title, capacity, ttl_seconds, expires_at, point_budget, min_increment, 'draft', 0, created_at, None))
+                    row = conn.execute('SELECT ' + _COLUMNS + ' FROM rooms WHERE id=?', (room_id,)).fetchone()
+                    return _create_room_result(room=_row_to_dict(row), error='', message='')
+                except sqlite3.IntegrityError:
+                    continue
+            return _create_room_result(error='join_code_collision', message='could not generate unique join_code', title=title, capacity=capacity, ttl_seconds=ttl_seconds, point_budget=point_budget, min_increment=min_increment)
+        finally:
+            conn.close()
+    except Exception as exc:
+        return _create_room_result(error='internal_error', message=str(exc) or 'internal_error', title=safe_title)
 
 
 def _get_room(inputs):
@@ -314,7 +374,10 @@ def handle(inputs, transport):
     if not action and isinstance(transport, dict):
         action = transport.get('action')
     if action == 'create_room':
-        return _create_room(inputs)
+        try:
+            return _create_room(inputs)
+        except Exception as exc:
+            return _create_room_result(error='internal_error', message=str(exc) or 'internal_error')
     elif action == 'get_room':
         return _get_room(inputs)
     elif action == 'get_room_by_join_code':

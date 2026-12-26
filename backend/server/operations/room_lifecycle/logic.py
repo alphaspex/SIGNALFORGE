@@ -132,24 +132,34 @@ def _normalize_room_dict(d):
     if not isinstance(d, dict):
         return None
     out = {}
-    for _suf, _plain in _ROOM_SUFFIX_MAP:
-        if _suf in d:
-            out[_plain] = d.get(_suf)
+    _allowed = {plain for _suf, plain in _ROOM_SUFFIX_MAP}
+    for _k, _v in d.items():
+        if not isinstance(_k, str):
+            continue
+        _plain = _k[:-1] if _k.endswith('?') else _k
+        if _plain in _allowed:
+            out[_plain] = _v
     return out
 
 def _normalize_room_db(result):
     if not isinstance(result, dict):
         return None
+    out = _normalize_room_dict(result) or {}
+    _nested = None
     if isinstance(result.get('room?'), dict):
-        return _normalize_room_dict(result.get('room?'))
-    if any(_suf in result for _suf, _plain in _ROOM_SUFFIX_MAP):
-        return _normalize_room_dict(result)
-    return None
+        _nested = result.get('room?')
+    elif isinstance(result.get('room'), dict):
+        _nested = result.get('room')
+    if isinstance(_nested, dict) and _nested:
+        out.update(_normalize_room_dict(_nested) or {})
+    if not out:
+        return None
+    return out
 
 def _room_db_error(result):
     if isinstance(result, dict):
         if result.get('error?') or result.get('error'):
-            return str(result.get('message?') or result.get('error?') or result.get('message') or result.get('error'))
+            return str(result.get('error?') or result.get('message?') or result.get('error') or result.get('message') or 'failed to create room')
     return None
 
 def _is_error_result(result):
@@ -370,8 +380,8 @@ def _create_participant(transport, room_id, display_name, role, token, allow_fal
         result = _call_db(transport, 'db/participants', 'create_participant_checked', payload)
     except Exception as e:
         result = {'error': str(e)}
-    if allow_fallback and isinstance(result, dict) and result.get('error'):
-        msg = str(result.get('message') or result.get('error') or '').lower()
+    if allow_fallback and isinstance(result, dict) and (result.get('error') or result.get('error?')):
+        msg = str(result.get('message') or result.get('message?') or result.get('error') or result.get('error?') or '').lower()
         if any(s in msg for s in ('unknown', 'not found', 'unavailable', 'no such', 'unsupported', 'invalid action')):
             try:
                 result2 = _call_db(transport, 'db/participants', 'create_participant', payload)
@@ -419,18 +429,27 @@ def _handle_create_room(inputs, transport):
         result = _call_db(transport, 'db/rooms', 'create_room', _room_payload)
     except Exception as ex:
         return _err(400, 'bad_request', str(ex))
-    room = None
-    if isinstance(result, dict):
-        room = _normalize_room_db(result)
-        if not room and _room_db_error(result): return _err(400, 'bad_request', _room_db_error(result))
+    if not isinstance(result, dict):
+        return _err(400, 'bad_request', 'failed to create room')
+    _rerr = result.get('error?') if isinstance(result.get('error?'), str) and result.get('error?') else (result.get('error') if isinstance(result.get('error'), str) and result.get('error') else None)
+    room = _normalize_room_db(result)
+    if _rerr:
+        return _err(400, 'bad_request', str(result.get('error?') or result.get('message?') or result.get('error') or result.get('message') or 'failed to create room'))
     if not room or not room.get('id'):
+        _msg = result.get('message?') or result.get('message')
+        if isinstance(_msg, str) and _msg:
+            return _err(400, 'bad_request', str(_msg))
         return _err(400, 'bad_request', 'failed to create room')
     token = secrets.token_urlsafe(32)
     pres = _create_participant(transport, room.get('id'), display_name, 'owner', token, allow_fallback=True)
+    if isinstance(pres, dict):
+        _perr = pres.get('error?') if isinstance(pres.get('error?'), str) and pres.get('error?') else (pres.get('error') if isinstance(pres.get('error'), str) and pres.get('error') else None)
+        if _perr:
+            return _err(400, 'bad_request', str(pres.get('error?') or pres.get('message?') or pres.get('error') or pres.get('message') or 'failed to create participant'))
     participant = _extract_participant(pres)
     if not participant:
-        if isinstance(pres, dict) and pres.get('error'):
-            return _err(400, 'bad_request', str(pres.get('message') or pres.get('error')))
+        if isinstance(pres, dict) and (pres.get('error') or pres.get('error?')):
+            return _err(400, 'bad_request', str(pres.get('error?') or pres.get('message?') or pres.get('error') or pres.get('message') or 'failed to create participant'))
         return _err(400, 'bad_request', 'failed to create participant')
     _audit_single(transport, room.get('id'), 'room_created', participant, now, {'room_id': room.get('id'), 'title': title})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner', 'session_token': token})
