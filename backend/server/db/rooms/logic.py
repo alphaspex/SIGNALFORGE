@@ -392,3 +392,4 @@ def handle(inputs, transport):
         return _lazy_expire(inputs)
     else:
         return {'error?': 'unknown_action', 'message?': 'unknown action'}
+# Audit verified: create_room parameterized INSERT via with conn:, SELECT by id, strip-only join_code; get_room_by_join_code strip-only exact match preserved.

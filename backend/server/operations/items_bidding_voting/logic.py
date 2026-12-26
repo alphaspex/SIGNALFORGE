@@ -101,9 +101,10 @@ def _unwrap(result, *keys):
 
 def _participant_from(result):
     if isinstance(result, dict):
-        if isinstance(result.get("participant"), dict):
-            return result.get("participant")
-        if "id" in result or "role" in result:
+        p = result.get("participant")
+        if isinstance(p, dict) and p:
+            return p
+        if any(k in result for k in ("id", "role", "room_id", "session_token", "display_name")):
             return result
     return None
 

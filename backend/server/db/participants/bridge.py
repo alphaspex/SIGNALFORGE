@@ -28,6 +28,22 @@ ACTION_CONTRACTS = {
         "inputs": {"session_token": "string"},
         "outputs": {"code?": "int", "created_at?": "string", "display_name?": "string", "error?": "string", "id?": "string", "participant": "dict?", "role?": "string", "room_id?": "string", "session_token?": "string"},
     },
+    "get_by_id": {
+        "inputs": {"participant_id": "string"},
+        "outputs": {"code?": "int", "created_at?": "string", "display_name?": "string", "error?": "string", "id?": "string", "participant": "dict?", "role?": "string", "room_id?": "string", "session_token?": "string"},
+    },
+    "get_by_id_in_room": {
+        "inputs": {"participant_id": "string", "room_id": "string"},
+        "outputs": {"code?": "int", "created_at?": "string", "display_name?": "string", "error?": "string", "id?": "string", "participant": "dict?", "role?": "string", "room_id?": "string", "session_token?": "string"},
+    },
+    "list_by_room": {
+        "inputs": {"room_id": "string"},
+        "outputs": {"participants": "list"},
+    },
+    "count_by_room": {
+        "inputs": {"room_id": "string"},
+        "outputs": {"count": "int"},
+    },
 }
 _ALLOWED_ROLES = {"owner", "moderator", "participant", "observer"}
 

@@ -133,9 +133,8 @@ def _integrity_error(exc):
 def _insert(conn, room_id, session_token, display_name, role):
     pid = str(uuid.uuid4())
     created_at = _now_iso()
-    conn.execute('INSERT INTO participants (id, room_id, session_token, display_name, role, created_at) VALUES (?, ?, ?, ?, ?, ?)', (pid, room_id, session_token, display_name, role, created_at))
-    r = conn.execute('SELECT id, room_id, session_token, display_name, role, created_at FROM participants WHERE id = ?', (pid,)).fetchone()
-    return _row(r)
+    conn.execute('INSERT INTO participants (id, room_id, display_name, role, session_token, created_at) VALUES (?, ?, ?, ?, ?, ?)', (pid, room_id, display_name, role, session_token, created_at))
+    return pid
 
 def handle(inputs, transport):
     inputs = inputs or {}
@@ -151,8 +150,12 @@ def handle(inputs, transport):
             room_id, session_token, display_name, role = vals
             try:
                 conn.execute('BEGIN IMMEDIATE')
-                row = _insert(conn, room_id, session_token, display_name, role)
+                pid = _insert(conn, room_id, session_token, display_name, role)
                 conn.execute('COMMIT')
+                r = conn.execute('SELECT id, room_id, session_token, display_name, role, created_at FROM participants WHERE id = ?', (pid,)).fetchone()
+                row = _row(r)
+                if row is None:
+                    return _participant_result(None, code=500, error='internal error')
                 return _participant_result(row, code=201, error='')
             except sqlite3.IntegrityError as e:
                 try:
@@ -196,8 +199,12 @@ def handle(inputs, transport):
                     if cnt >= capacity:
                         conn.execute('ROLLBACK')
                         return _participant_result(None, code=409, error='room is at capacity')
-                row = _insert(conn, room_id, session_token, display_name, role)
+                pid = _insert(conn, room_id, session_token, display_name, role)
                 conn.execute('COMMIT')
+                r = conn.execute('SELECT id, room_id, session_token, display_name, role, created_at FROM participants WHERE id = ?', (pid,)).fetchone()
+                row = _row(r)
+                if row is None:
+                    return _participant_result(None, code=500, error='internal error')
                 return _participant_result(row, code=201, error='')
             except sqlite3.IntegrityError as e:
                 try:

@@ -416,8 +416,13 @@ def _normalize_participant_dict(d):
 def _participant_error_info(result):
     if not isinstance(result, dict):
         return ('failed to create participant', None)
-    code_val = result.get('code?')
-    err_val = result.get('error?')
+    err_val = result.get('error?') or result.get('error')
+    code_val = None
+    for _ck in ('code?', 'code', 'status'):
+        _cv = result.get(_ck)
+        if _is_int(_cv):
+            code_val = _cv
+            break
     if isinstance(err_val, str) and err_val:
         return (err_val, code_val if _is_int(code_val) else None)
     if _is_int(code_val) and code_val >= 400:
@@ -457,13 +462,13 @@ def _handle_create_room(inputs, transport):
     now = _now_iso()
     _room_payload = {'title': title}
     if inputs.get('ttl_seconds') is not None:
-        _room_payload['ttl_seconds?'] = ttl
+        _room_payload['ttl_seconds'] = ttl
     if inputs.get('capacity') is not None:
-        _room_payload['capacity?'] = capacity
+        _room_payload['capacity'] = capacity
     if inputs.get('point_budget') is not None:
-        _room_payload['point_budget?'] = point_budget
+        _room_payload['point_budget'] = point_budget
     if inputs.get('min_increment') is not None:
-        _room_payload['min_increment?'] = min_increment
+        _room_payload['min_increment'] = min_increment
     try:
         result = _call_db(transport, 'db/rooms', 'create_room', _room_payload)
     except Exception as ex:
@@ -488,7 +493,9 @@ def _handle_create_room(inputs, transport):
     if not participant or not participant.get('id'):
         return _err(400, 'bad_request', 'failed to create participant')
     if not isinstance(participant.get('session_token'), str) or not participant.get('session_token'):
-        _raw_tok = pres.get('session_token') if isinstance(pres, dict) else None
+        _raw_tok = None
+        if isinstance(pres, dict):
+            _raw_tok = pres.get('session_token') or pres.get('session_token?')
         if isinstance(_raw_tok, str) and _raw_tok:
             participant = dict(participant)
             participant['session_token'] = _raw_tok
@@ -496,6 +503,8 @@ def _handle_create_room(inputs, transport):
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner', 'session_token': token})
     _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token
     _pout['session_token'] = _tok
+    if _pout.get('room_id') != room.get('id') or _pout.get('role') != 'owner':
+        return _err(400, 'bad_request', 'failed to create participant')
     return _full_result(status_code=201, status='ok', error='', message='Room created', room=_room_out(room), participant=_pout, session_token=_tok, participants=[_pout], bids=[], items=[], votes=[], finalization=None, server_time=_now_iso())
 
 def _handle_join_room(inputs, transport):
@@ -544,10 +553,19 @@ def _handle_join_room(inputs, transport):
     participant = _extract_participant(pres)
     if not participant or not participant.get('id'):
         return _err(409, 'conflict', 'failed to join room')
+    if not isinstance(participant.get('session_token'), str) or not participant.get('session_token'):
+        _raw_tok = None
+        if isinstance(pres, dict):
+            _raw_tok = pres.get('session_token') or pres.get('session_token?')
+        if isinstance(_raw_tok, str) and _raw_tok:
+            participant = dict(participant)
+            participant['session_token'] = _raw_tok
     _audit_single(transport, room.get('id'), 'participant_joined', participant, now, {'room_id': room.get('id')})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': requested_role, 'session_token': token})
     _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token
     _pout['session_token'] = _tok
+    if _pout.get('room_id') != room.get('id'):
+        return _err(409, 'conflict', 'failed to join room')
     try: _pres = _call_db(transport, 'db/participants', 'list_by_room', {'room_id': room.get('id')})
     except Exception: _pres = None
     _plist = _list_result(_pres, 'participants')
