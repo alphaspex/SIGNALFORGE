@@ -89,15 +89,15 @@ def _participant_result(row=None, code=201, error=''):
                 return ''
             return v if isinstance(v, str) else str(v)
         return ''
-    return {'code': code_int, 'error': err_str, 'created_at': _s('created_at'), 'display_name': _s('display_name'), 'id': _s('id'), 'role': _s('role'), 'room_id': _s('room_id'), 'session_token': _s('session_token')}
+    return {'code?': code_int, 'error?': err_str, 'created_at': _s('created_at'), 'display_name': _s('display_name'), 'id': _s('id'), 'role': _s('role'), 'room_id': _s('room_id'), 'session_token': _s('session_token')}
 
 def _participant_error(err_dict):
     if isinstance(err_dict, dict):
         try:
-            code_int = int(err_dict.get('code', 500))
+            code_int = int(err_dict.get('code?', err_dict.get('code', 500)))
         except Exception:
             code_int = 500
-        err_val = err_dict.get('error', 'internal error')
+        err_val = err_dict.get('error?', err_dict.get('error', 'internal error'))
         err_str = err_val if isinstance(err_val, str) and err_val else str(err_val or 'internal error')
         return _participant_result(None, code=code_int, error=err_str)
     return _participant_result(None, code=500, error='internal error')

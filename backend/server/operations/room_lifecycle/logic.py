@@ -382,9 +382,10 @@ def _create_participant(transport, room_id, display_name, role, token, allow_fal
         result = _call_db(transport, 'db/participants', 'create_participant_checked', payload)
     except Exception as e:
         result = {'error': str(e)}
-    if allow_fallback and isinstance(result, dict) and (result.get('error') or result.get('error?')):
-        msg = str(result.get('message') or result.get('message?') or result.get('error') or result.get('error?') or '').lower()
-        if any(s in msg for s in ('unknown', 'not found', 'unavailable', 'no such', 'unsupported', 'invalid action')):
+    if allow_fallback and isinstance(result, dict):
+        _err_q = result.get('error?')
+        msg = _err_q.lower() if isinstance(_err_q, str) else ''
+        if msg and any(s in msg for s in ('unknown', 'not found', 'unavailable', 'no such', 'unsupported', 'invalid action')):
             try:
                 result2 = _call_db(transport, 'db/participants', 'create_participant', payload)
                 if result2 is not None:
@@ -410,18 +411,12 @@ def _normalize_participant_dict(d):
 def _participant_error_info(result):
     if not isinstance(result, dict):
         return ('failed to create participant', None)
-    _err_s = result.get('error?') if isinstance(result.get('error?'), str) and result.get('error?') else (result.get('error') if isinstance(result.get('error'), str) and result.get('error') else None)
-    if 'code?' in result:
-        _code = result.get('code?')
-    elif 'code' in result:
-        _code = result.get('code')
-    else:
-        _code = None
-    _msg = result.get('error?') or result.get('message?') or result.get('error') or result.get('message') or 'failed to create participant'
-    if _err_s:
-        return (str(_msg), _code if _is_int(_code) else None)
-    if _is_int(_code) and _code >= 400:
-        return (str(_msg), _code)
+    code_val = result.get('code?')
+    err_val = result.get('error?')
+    if isinstance(err_val, str) and err_val:
+        return (err_val, code_val if _is_int(code_val) else None)
+    if _is_int(code_val) and code_val >= 400:
+        return (err_val if isinstance(err_val, str) and err_val else 'failed to create participant', code_val)
     return None
 
 def _extract_participant(result):
@@ -481,12 +476,16 @@ def _handle_create_room(inputs, transport):
         return _err(400, 'bad_request', 'failed to create room')
     token = secrets.token_urlsafe(32)
     pres = _create_participant(transport, room.get('id'), display_name, 'owner', token, allow_fallback=True)
+    code_val = pres.get('code?') if isinstance(pres, dict) else None
+    err_val = pres.get('error?') if isinstance(pres, dict) else None
     _perr_info = _participant_error_info(pres)
     if _perr_info:
         return _err(400, 'bad_request', _perr_info[0])
-    participant = _extract_participant(pres)
-    if not participant or not participant.get('id'):
+    if err_val != '' or not _is_int(code_val) or code_val >= 400:
+        return _err(400, 'bad_request', err_val if isinstance(err_val, str) and err_val else 'failed to create participant')
+    if not isinstance(pres, dict) or not isinstance(pres.get('id'), str) or not pres.get('id') or not isinstance(pres.get('session_token'), str) or not pres.get('session_token'):
         return _err(400, 'bad_request', 'failed to create participant')
+    participant = {'id': pres.get('id'), 'room_id': pres.get('room_id'), 'display_name': pres.get('display_name'), 'role': pres.get('role'), 'session_token': pres.get('session_token'), 'created_at': pres.get('created_at')}
     _audit_single(transport, room.get('id'), 'room_created', participant, now, {'room_id': room.get('id'), 'title': title})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner', 'session_token': token})
     _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token

@@ -1,4 +1,4 @@
-ALLOWED_CALLERS = ['operations/room_lifecycle', 'operations/items_bidding_voting', 'operations/moderation_finalization']
+ALLOWED_CALLERS = ['operations/items_bidding_voting', 'operations/moderation_finalization', 'operations/room_lifecycle']
 OUTBOUND_BRIDGES = []
 ROUTES = []
 RULES = [
