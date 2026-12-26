@@ -19,10 +19,11 @@ Or with Compose (optional):
 docker compose up --build
 ```
 
+- Entrypoint: `backend/_framework/http_server.py` via exec-form CMD `["python", "backend/_framework/http_server.py"]` (PID 1)
 - UI: http://localhost:8080/
 - Health check: http://localhost:8080/health (framework fallback: `/_framework/health`)
 - One exposed port (8080 default; runtime `PORT` honored), same origin for UI and backend, no external database / cache / queue / auth / analytics services.
-- Container binds `0.0.0.0:$PORT` (HOST/PORT read at startup, not baked at build) and becomes healthy within 30s via HEALTHCHECK on `127.0.0.1:$PORT/health`.
+- Container binds `0.0.0.0:$PORT` (PORT read at startup, not baked at build) and becomes healthy within 30s via HEALTHCHECK on `127.0.0.1:$PORT/health`.
 
 Stop gracefully (SIGTERM is the container stop signal):
 
@@ -48,18 +49,16 @@ docker stop ephemeral-auction  # SIGTERM graceful
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `8080` | Single exposed port (runtime, host-provided honored) |
 | `DATABASE_PATH` | `/tmp/ephemeral_auction.db` | Non-persistent SQLite path (ephemeral storage only) |
-| `LOG_LEVEL` | `INFO` | Structured log level; no secrets are logged |
-| `TITANKRON_FRONTEND_DIR` | unset | Optional override for static frontend directory |
+| `PYTHONUNBUFFERED` | `1` | Unbuffered Python output for prompt logs |
 
 Copy `.env.example` to `.env` for local runs. Never commit real secrets.
 
 ## Local run without Docker
 
 ```bash
-python backend/_framework/http_server.py   # binds HOST/PORT, serves frontend/ if present
+python backend/_framework/http_server.py   # binds 0.0.0.0:$PORT, serves frontend/ if present
 ```
 
 ## Demo flow
