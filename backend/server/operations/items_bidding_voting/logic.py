@@ -75,19 +75,18 @@ def _is_int(v):
 def _session_token(inputs):
     if not isinstance(inputs, dict):
         return None
+    tok = inputs.get("session_token")
+    if isinstance(tok, str) and tok.strip():
+        return tok.strip()
+    tok2 = inputs.get("X-Session-Token")
+    if isinstance(tok2, str) and tok2.strip():
+        return tok2.strip()
     headers = inputs.get("headers")
     if isinstance(headers, dict):
         for k, v in headers.items():
             if isinstance(k, str) and k.lower() == "x-session-token":
                 if isinstance(v, str) and v.strip():
                     return v.strip()
-    for k, v in inputs.items():
-        if isinstance(k, str) and k.lower() == "x-session-token":
-            if isinstance(v, str) and v.strip():
-                return v.strip()
-    tok = inputs.get("session_token")
-    if isinstance(tok, str) and tok.strip():
-        return tok.strip()
     return None
 
 
@@ -100,13 +99,27 @@ def _unwrap(result, *keys):
 
 
 def _participant_from(result):
-    if isinstance(result, dict):
-        p = result.get("participant")
-        if isinstance(p, dict) and p:
-            return p
-        if any(k in result for k in ("id", "role", "room_id", "session_token", "display_name")):
-            return result
-    return None
+    if not isinstance(result, dict):
+        return None
+    nested = result.get("participant")
+    participant = nested if isinstance(nested, dict) else result
+    merged = dict(participant) if isinstance(participant, dict) else {}
+    fields = ("id", "room_id", "role", "session_token", "display_name")
+    aliases = {"id": ("participant_id",)}
+    for field in fields:
+        value = merged.get(field)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            fallback = result.get(field)
+            if fallback is None or (isinstance(fallback, str) and not fallback.strip()):
+                for alias in aliases.get(field, ()):
+                    if alias in result:
+                        fallback = result.get(alias)
+                        break
+            if fallback is not None and not (isinstance(fallback, str) and not fallback.strip()):
+                merged[field] = fallback
+    if not any(merged.get(f) is not None and not (isinstance(merged.get(f), str) and not merged.get(f).strip()) for f in fields):
+        return None
+    return merged
 
 
 def _room_from(result):
@@ -191,19 +204,33 @@ def _auth_room(transport, inputs, room_id):
         pres = transport["call_db"]("db/participants", "get_by_session", {"session_token": token})
     except Exception:
         return _err(401, "unauthorized", "invalid session")
+    if isinstance(pres, dict):
+        code = pres.get("code")
+        if pres.get("error") or (_is_int(code) and code >= 400):
+            return _err(401, "unauthorized", "invalid session")
     participant = _participant_from(pres)
     if not participant:
         return _err(401, "unauthorized", "invalid session")
+    pid = participant.get("id")
+    if pid is None or (isinstance(pid, str) and not pid.strip()):
+        return _err(401, "unauthorized", "invalid session")
+    proom = participant.get("room_id")
+    if proom is None or (isinstance(proom, str) and not proom.strip()):
+        return _err(401, "unauthorized", "invalid session")
+    if not isinstance(proom, str) or not isinstance(room_id, str):
+        return _err(401, "unauthorized", "invalid session")
+    if proom.strip() != room_id.strip():
+        return _err(401, "unauthorized", "participant does not belong to this room")
+    if isinstance(pid, str):
+        participant["id"] = pid.strip()
+    participant["room_id"] = proom.strip()
     try:
         rres = transport["call_db"]("db/rooms", "get_room", {"room_id": room_id})
     except Exception:
         return _err(404, "not_found", "room not found")
     room = _room_from(rres)
     if not room:
-        # downstream error dict without room -> 404
         return _err(404, "not_found", "room not found")
-    if participant.get("room_id") != room_id:
-        return _err(401, "unauthorized", "participant does not belong to this room")
     return (participant, room, now)
 
 

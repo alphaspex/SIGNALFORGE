@@ -110,16 +110,17 @@ def _headers(inputs):
 def _extract_token(inputs):
     if not isinstance(inputs, dict):
         return None
-    h = _headers(inputs)
-    for k, v in h.items():
-        if isinstance(k, str) and k.lower() == 'x-session-token' and isinstance(v, str) and v.strip():
-            return v.strip()
-    for k, v in inputs.items():
-        if isinstance(k, str) and k.lower() == 'x-session-token' and isinstance(v, str) and v.strip():
-            return v.strip()
     v = inputs.get('session_token')
     if isinstance(v, str) and v.strip():
         return v.strip()
+    v = inputs.get('X-Session-Token')
+    if isinstance(v, str) and v.strip():
+        return v.strip()
+    h = inputs.get('headers')
+    if isinstance(h, dict):
+        for k, val in h.items():
+            if isinstance(k, str) and k.lower() == 'x-session-token' and isinstance(val, str) and val.strip():
+                return val.strip()
     return None
 
 def _unwrap(result, key):
@@ -141,7 +142,10 @@ def _normalize_room_dict(d):
             continue
         _plain = _k[:-1] if _k.endswith('?') else _k
         if _plain in _allowed:
+            if _plain in ('id', 'join_code') and isinstance(_v, str):
+                _v = _v.strip()
             out[_plain] = _v
+    return out
     return out
 
 def _normalize_room_db(result):
@@ -176,15 +180,25 @@ def auth_from_header(inputs, transport):
         result = _call_db(transport, 'db/participants', 'get_by_session', {'session_token': token})
     except Exception:
         return None, _err(401, 'unauthorized', 'invalid session token')
-    participant = None
-    if isinstance(result, dict):
-        if isinstance(result.get('participant'), dict):
-            participant = _normalize_participant_dict(result.get('participant')) or result.get('participant')
-        elif isinstance(result.get('participant?'), dict):
-            participant = _normalize_participant_dict(result.get('participant?')) or result.get('participant?')
-        elif result.get('id') or result.get('id?'):
-            participant = _normalize_participant_dict(result) or result
-    if not participant or not participant.get('id'):
+    if not isinstance(result, dict):
+        return None, _err(401, 'unauthorized', 'invalid session token')
+    _err_val = result.get('error?') or result.get('error')
+    _code_val = result.get('code?')
+    if (isinstance(_err_val, str) and _err_val) or (_is_int(_code_val) and _code_val >= 400):
+        return None, _err(401, 'unauthorized', 'invalid session token')
+    participant = {}
+    if isinstance(result.get('participant'), dict):
+        participant = _normalize_participant_dict(result.get('participant')) or {}
+    elif isinstance(result.get('participant?'), dict):
+        participant = _normalize_participant_dict(result.get('participant?')) or {}
+    _flat = _normalize_participant_dict(result) or {}
+    for _k in ('id', 'room_id', 'role', 'session_token', 'display_name', 'created_at'):
+        if not participant.get(_k) and _flat.get(_k):
+            participant[_k] = _flat.get(_k)
+    for _k in ('id', 'room_id'):
+        if isinstance(participant.get(_k), str):
+            participant[_k] = participant.get(_k).strip()
+    if not participant or not participant.get('id') or not participant.get('room_id'):
         return None, _err(401, 'unauthorized', 'invalid session token')
     return participant, None
 
@@ -308,8 +322,8 @@ def _room_out(room):
     else:
         voting_locked = bool(vl)
     return {
-        'id': room.get('id'),
-        'join_code': room.get('join_code'),
+        'id': room.get('id').strip() if isinstance(room.get('id'), str) else room.get('id'),
+        'join_code': room.get('join_code').strip() if isinstance(room.get('join_code'), str) else room.get('join_code'),
         'title': room.get('title'),
         'capacity': room.get('capacity'),
         'ttl_seconds': room.get('ttl_seconds'),
@@ -499,6 +513,12 @@ def _handle_create_room(inputs, transport):
         if isinstance(_raw_tok, str) and _raw_tok:
             participant = dict(participant)
             participant['session_token'] = _raw_tok
+    _ret_tok = participant.get('session_token') if isinstance(participant, dict) else None
+    if isinstance(_ret_tok, str) and _ret_tok.strip():
+        if _ret_tok.strip() != token.strip():
+            return _err(400, 'bad_request', 'failed to create participant')
+        participant = dict(participant)
+        participant['session_token'] = token
     _audit_single(transport, room.get('id'), 'room_created', participant, now, {'room_id': room.get('id'), 'title': title})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': 'owner', 'session_token': token})
     _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token
@@ -560,6 +580,12 @@ def _handle_join_room(inputs, transport):
         if isinstance(_raw_tok, str) and _raw_tok:
             participant = dict(participant)
             participant['session_token'] = _raw_tok
+    _ret_tok = participant.get('session_token') if isinstance(participant, dict) else None
+    if isinstance(_ret_tok, str) and _ret_tok.strip():
+        if _ret_tok.strip() != token.strip():
+            return _err(409, 'conflict', 'failed to join room')
+        participant = dict(participant)
+        participant['session_token'] = token
     _audit_single(transport, room.get('id'), 'participant_joined', participant, now, {'room_id': room.get('id')})
     _pout = _participant_out(participant, {'room_id': room.get('id'), 'display_name': display_name, 'role': requested_role, 'session_token': token})
     _tok = _pout.get('session_token') if isinstance(_pout.get('session_token'), str) and _pout.get('session_token') else token
@@ -594,7 +620,7 @@ def _handle_get_room_state(inputs, transport):
     room = _get_room(transport, room_id)
     if not room:
         return _err(404, 'not_found', 'room not found')
-    if participant.get('room_id') != room_id:
+    if ((_trim_str(participant.get('room_id')) if isinstance(participant.get('room_id'), str) else participant.get('room_id')) != room_id):
         return _err(401, 'unauthorized', 'invalid session token')
     now = _now_iso()
     effective, expired, fin_from_lazy = lazy_ttl(room, transport, now, actor=participant, mutate=False)
@@ -708,7 +734,7 @@ def _handle_change_phase(inputs, transport):
     room = _get_room(transport, room_id)
     if not room:
         return _err(404, 'not_found', 'room not found')
-    if participant.get('room_id') != room_id:
+    if ((_trim_str(participant.get('room_id')) if isinstance(participant.get('room_id'), str) else participant.get('room_id')) != room_id):
         return _err(401, 'unauthorized', 'invalid session token')
     if participant.get('role') not in ('owner', 'moderator'):
         return _err(403, 'forbidden', 'forbidden')
@@ -782,7 +808,7 @@ def _handle_close_room(inputs, transport):
     room = _get_room(transport, room_id)
     if not room:
         return _err(404, 'not_found', 'room not found')
-    if participant.get('room_id') != room_id:
+    if ((_trim_str(participant.get('room_id')) if isinstance(participant.get('room_id'), str) else participant.get('room_id')) != room_id):
         return _err(401, 'unauthorized', 'invalid session token')
     if participant.get('role') != 'owner':
         return _err(403, 'forbidden', 'forbidden')

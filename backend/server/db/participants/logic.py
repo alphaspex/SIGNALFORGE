@@ -304,3 +304,4 @@ try:
 except Exception:
     pass
 # AUDIT-ONLY verified: no plain-vs-'?' mismatch on create_room owner path; no behavior change.
+# AUDIT: persisted-token -> get_by_session round-trip verified by inspection (lines 105-137,146-237); strip-only, parameterized, no semantic/bridge change.

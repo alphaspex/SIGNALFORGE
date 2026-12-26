@@ -161,3 +161,21 @@ RULES = [
     {"action": "place_bid", "route_id": "place_bid", "fn": "validate_place_bid"},
     {"action": "cast_vote", "route_id": "cast_vote", "fn": "validate_cast_vote"},
 ]
+
+OUTBOUND_ACTION_CONTRACTS = {
+    "db/participants": {
+        "get_by_session": {
+            "inputs": {"session_token": "string"},
+            "outputs": {
+                "id?": "string",
+                "room_id?": "string",
+                "role?": "string",
+                "session_token?": "string",
+                "display_name?": "string",
+                "participant?": "dict",
+                "code?": "int",
+                "error?": "string",
+            },
+        }
+    }
+}

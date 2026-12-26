@@ -228,7 +228,7 @@ OUTBOUND_BRIDGES = [
 
 ALLOWED_CALLERS = []
 
-# X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field
+# Token precedence: session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token (merged body/top-level, strip) takes precedence, then top-level X-Session-Token (strip), then headers dict
 RULES = [
     {"action": "health", "route_id": "health", "fn": "validate_health", "auth": "public"},
     {"action": "create_room", "route_id": "create_room", "fn": "validate_create_room", "auth": "public"},
@@ -238,21 +238,24 @@ RULES = [
     {"action": "close_room", "route_id": "close_room", "fn": "validate_close_room", "auth": "required"},
 ]
 
-# Dual-acceptance: X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
-# Dual-acceptance: X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
+# Dual-acceptance: session_token > X-Session-Token > headers dict (case-insensitive x-session-token). session_token (merged body/top-level, strip) takes precedence, then top-level X-Session-Token (strip), then headers dict. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
+# Dual-acceptance: session_token > X-Session-Token > headers dict (case-insensitive x-session-token). session_token (merged body/top-level, strip) takes precedence, then top-level X-Session-Token (strip), then headers dict. headers/session_token/X-Session-Token are optional in every contract below; auth mode per route is unchanged (public routes do not require a token).
 ACTION_CONTRACTS = {
-    "health": {"route_id": "health", "action": "health", "auth": "public", "inputs": {"headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
-    "create_room": {"route_id": "create_room", "action": "create_room", "auth": "public", "inputs": {"title": "string", "display_name": "string", "ttl_seconds": "int?", "capacity": "int?", "point_budget": "int?", "min_increment": "int?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field; Outbound db/rooms:create_room translation: HTTP capacity->'capacity?' etc. with defaults forwarded by logic; transport call_db('db/rooms','create_room') payload keys {\"title\":\"string\", \"capacity?\":\"int\", \"min_increment?\":\"int\", \"point_budget?\":\"int\", \"ttl_seconds?\":\"int\"} - always all five keys supplied by logic.py"},
-    "join_room": {"route_id": "join_room", "action": "join_room", "auth": "public", "inputs": {"join_code": "string", "display_name": "string", "requested_role": "string?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "rate_limit": "10/min/IP", "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
-    "get_room_state": {"route_id": "get_room_state", "action": "get_room_state", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
-    "change_phase": {"route_id": "change_phase", "action": "change_phase", "auth": "required", "inputs": {"room_id": "string", "phase_action": "string", "action": "string?", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
-    "close_room": {"route_id": "close_room", "action": "close_room", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field"},
+    "health": {"route_id": "health", "action": "health", "auth": "public", "inputs": {"headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token takes precedence, then top-level X-Session-Token, then headers dict"},
+    "create_room": {"route_id": "create_room", "action": "create_room", "auth": "public", "inputs": {"title": "string", "display_name": "string", "ttl_seconds": "int?", "capacity": "int?", "point_budget": "int?", "min_increment": "int?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "note": "session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token takes precedence, then top-level X-Session-Token, then headers dict; Outbound db/rooms:create_room translation: HTTP capacity->'capacity?' etc. with defaults forwarded by logic; transport call_db('db/rooms','create_room') payload keys {\"title\":\"string\", \"capacity?\":\"int\", \"min_increment?\":\"int\", \"point_budget?\":\"int\", \"ttl_seconds?\":\"int\"} - always all five keys supplied by logic.py"},
+    "join_room": {"route_id": "join_room", "action": "join_room", "auth": "public", "inputs": {"join_code": "string", "display_name": "string", "requested_role": "string?", "headers": "dict?", "session_token": "string?", "X-Session-Token": "string?"}, "rate_limit": "10/min/IP", "note": "session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token takes precedence, then top-level X-Session-Token, then headers dict"},
+    "get_room_state": {"route_id": "get_room_state", "action": "get_room_state", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token takes precedence, then top-level X-Session-Token, then headers dict"},
+    "change_phase": {"route_id": "change_phase", "action": "change_phase", "auth": "required", "inputs": {"room_id": "string", "phase_action": "string", "action": "string?", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token takes precedence, then top-level X-Session-Token, then headers dict"},
+    "close_room": {"route_id": "close_room", "action": "close_room", "auth": "required", "inputs": {"room_id": "string", "session_token": "string?", "headers": "dict?", "X-Session-Token": "string?"}, "note": "session_token > X-Session-Token > headers dict (case-insensitive x-session-token); session_token takes precedence, then top-level X-Session-Token, then headers dict"},
 }
 
 # Outbound db contracts (declaration/documentation only; handle() routing/normalization unchanged).
 # db/rooms:create_room via transport call_db('db/rooms','create_room') always receives all five keys supplied by logic.py.
+# db/participants:get_by_session outputs flat+participant (participant dict? plus id?/room_id?/role?/session_token?/display_name?/created_at?/error?/code?)
 OUTBOUND_ACTION_CONTRACTS = {
     "db/rooms:create_room": {"title": "string", "capacity?": "int", "min_increment?": "int", "point_budget?": "int", "ttl_seconds?": "int"},
+    "db/rooms:get_room_by_join_code": {"join_code": "string"},
+    "db/participants:get_by_session": {"session_token": "string"},
     "db/participants:create_participant": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
     "db/participants:create_participant_checked": {"display_name": "string", "role": "string", "room_id": "string", "session_token": "string"},
     "db/audit_events:append_event": {"room_id": "string", "event_type": "string", "actor_display_name": "string", "actor_participant_id": "string?", "created_at": "string", "details": "dict"},
@@ -410,10 +413,18 @@ def handle(inputs, transport=None):
             merged["phase_action"] = phase_action
             merged["body_action"] = phase_action
             merged["requested_action"] = phase_action
-    # X-Session-Token header (case-insensitive, from headers dict or top-level X-Session-Token) takes precedence over session_token body field
-    session_token = _header_value(headers, "X-Session-Token") or merged.get("X-Session-Token") or merged.get("session_token")
+    # Token precedence: session_token > X-Session-Token > headers dict (case-insensitive x-session-token)
+    session_token = merged.get("session_token")
     if isinstance(session_token, str):
         session_token = session_token.strip()
+    if not session_token:
+        session_token = merged.get("X-Session-Token")
+        if isinstance(session_token, str):
+            session_token = session_token.strip()
+    if not session_token and isinstance(headers, dict):
+        session_token = _header_value(headers, "X-Session-Token")
+        if isinstance(session_token, str):
+            session_token = session_token.strip()
     if session_token:
         merged["session_token"] = session_token
     if headers:

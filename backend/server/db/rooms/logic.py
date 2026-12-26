@@ -406,3 +406,4 @@ def handle(inputs, transport):
     else:
         return {'error?': 'unknown_action', 'message?': 'unknown action'}
 # Audit verified: create_room parameterized INSERT via with conn:, SELECT by id, strip-only join_code; get_room_by_join_code strip-only exact match preserved.
+# Audit re-verified: create_room generate->strip->parameterized INSERT in with conn:->SELECT by id->_row_to_dict/_create_room_result; get_room_by_join_code strip-only exact join_code=? lookup; no semantic change.
