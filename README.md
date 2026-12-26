@@ -2,7 +2,7 @@
 
 Time-boxed collaborative decision service: create a short-lived room, submit items, bid limited points, vote, and finalize a deterministic allocation before the room expires. **All state is ephemeral** - restarting the container removes every room, user, bid, vote, and audit record.
 
-## Locked deployment contract (audited this round)
+## Locked deployment contract
 
 | Item | Value |
 |---|---|
@@ -14,18 +14,18 @@ Time-boxed collaborative decision service: create a short-lived room, submit ite
 | PYTHONUNBUFFERED | `1` |
 | HOST | `0.0.0.0` (Dockerfile/compose) |
 | TITANKRON_FRONTEND_DIR | `/app/frontend` (Dockerfile/compose) |
-| HEALTHCHECK | `2s interval / 2s timeout / 2s start-period / 10 retries` probing `http://127.0.0.1:$PORT/health` (runtime PORT via os.environ) with `/_framework/health` fallback; healthy <30s |
+| HEALTHCHECK | `2s interval / 2s timeout / 2s start-period / 10 retries` probing `http://127.0.0.1:${PORT:-8080}/health` with `/_framework/health` fallback; healthy <30s |
 | STOPSIGNAL | `SIGTERM` |
-| Health endpoint | `GET /health` (route_id: health) |
+| Health endpoint | `GET /health` (public, operations/room_lifecycle) |
+
+Single Docker image, one running container, one exposed port, same-origin UI and backend served by the same process/port. No external database, cache, queue, auth provider, or analytics service.
 
 ## Build and run (no mounted volume)
 
 ```bash
 docker build --no-cache -t ephemeral-auction .
 docker run --rm --name ephemeral-auction -p 8080:8080 ephemeral-auction
-# Host-provided port:
 docker run --rm --name ephemeral-auction -e PORT=9000 -p 9000:9000 ephemeral-auction
-# Or:
 docker compose up --build
 ```
 
@@ -35,13 +35,13 @@ docker compose up --build
 
 ## Verification commands (external runner must execute; no live PASS claimed here)
 
-Docker tooling is unavailable in this JSON-only Infra context, so no live build/run PASS is claimed. Previous external_http timeouts on GET /health and POST /api/rooms cannot be reproduced or fixed live from here; the external runner must run:
+Static re-emission alone is not live proof. Live verification requires a deployed target responding on `GET /health` and `POST /api/rooms`. Docker tooling is unavailable in this JSON-only Infra context, so no live build/run PASS is claimed. External runner must run and report actual output/status codes:
 
 ```bash
 docker build --no-cache -t ephemeral-auction .
 docker run --rm -d --name ephemeral-auction -p ${PORT:-8080}:${PORT:-8080} ephemeral-auction
 docker inspect --format '{{.State.Health.Status}}' ephemeral-auction
-curl -fsS http://127.0.0.1:${PORT:-8080}/health
+curl -fsS -w '\n%{http_code}\n' http://127.0.0.1:${PORT:-8080}/health
 curl -fsS http://127.0.0.1:${PORT:-8080}/ >/dev/null && echo UI_OK
 curl -fsS -X POST http://127.0.0.1:${PORT:-8080}/api/rooms -H 'Content-Type: application/json' -d '{}' || true
 docker compose config
@@ -56,16 +56,15 @@ Then re-run TestingSubAgent external_http: health-001 (GET /health), create-room
 
 ## Per-file audit summary
 
-- Dockerfile: audited/fixed as in contract table; HEALTHCHECK hardened to runtime PORT.
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, HEALTHCHECK on ${PORT:-8080}/health, STOPSIGNAL SIGTERM, exec-form CMD.
 - docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services.
 - requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
 - .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
-- .env.example: only PORT, DATABASE_PATH, PYTHONUNBUFFERED; no secrets.
-- README.md: this operational documentation.
+- .env.example: only PORT, HOST, DATABASE_PATH, PYTHONUNBUFFERED, TITANKRON_FRONTEND_DIR; no secrets.
 
 ## Missing-runtime-file blocker for Architect
 
-`backend/_framework/http_server.py`, `frontend/`, `pages/`, `server/operations/`, `server/db/`, `assets/` are NOT in `infra_files` provided to Infra, so existence, `0.0.0.0:$PORT` binding, and `/health` serving cannot be verified here and Infra must not edit `_framework/*` or app code. `COPY . /app` + `.dockerignore` include them unexcluded when present. If absent at build time, report exact missing path(s) `backend/_framework/http_server.py` and/or `frontend/` and route to ProtocolAgent/Designer via Architect. This is the likely cause of external_http timeouts if the entrypoint is missing/misbound - Infra cannot fix it within boundaries.
+`backend/_framework/http_server.py`, `frontend/`, `pages/`, `server/operations/`, `server/db/`, `assets/` are NOT in `infra_files` provided to Infra, so existence, `0.0.0.0:$PORT` binding, and `/health` serving cannot be verified here and Infra must not edit `_framework/*` or app code. Required env names for entrypoint: `HOST`, `PORT`, `DATABASE_PATH`, `PYTHONUNBUFFERED`, `TITANKRON_FRONTEND_DIR` (documented in .env.example, defaults aligned in Dockerfile/compose). `COPY . /app` + `.dockerignore` include them unexcluded when present. If absent at build time, report exact missing path(s) `backend/_framework/http_server.py` and/or `frontend/` and route to ProtocolAgent/Designer via Architect.
 
 ## Environment variables
 
