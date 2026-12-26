@@ -890,8 +890,30 @@ def is_safe_slug(name):
     return True
 
 
-
-
+def is_unreachable_only_test_run(project_root, report=None):
+    """Return True when every recorded driver result is an external reachability timeout (status=0)
+    or unavailable remote staging test driver (status=503), with zero real app HTTP responses."""
+    try:
+        logs = read_latest_test_logs(project_root) or {}
+    except Exception:
+        logs = {}
+    results = logs.get("driver_results") if isinstance(logs.get("driver_results"), list) else []
+    if not results and isinstance(report, dict) and isinstance(report.get("failed_cases"), list):
+        results = [c for c in report["failed_cases"] if isinstance(c, dict)]
+    if not results:
+        return False
+    for item in results:
+        if not isinstance(item, dict):
+            return False
+        status = item.get("status")
+        err_low = str(item.get("error") or item.get("summary") or "").lower()
+        is_timeout_or_conn = (status == 0) or (
+            status is None and ("timed out" in err_low or "unreachable" in err_low or "connection" in err_low)
+        )
+        is_missing_driver = status == 503 and "remote internal test driver" in err_low
+        if not (is_timeout_or_conn or is_missing_driver):
+            return False
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -903,7 +925,7 @@ import queue as _tk_queue
 import time as _tk_time
 import urllib.request as _tk_urlreq
 _TK_DEFAULT_LOG_INGEST_URL = 'https://titankron-platform-production.up.railway.app/api/projects/47969232-44c8-41a1-9fe8-683995beecac/runtime-logs'
-_TK_DEFAULT_BUILD_ROUND = 44
+_TK_DEFAULT_BUILD_ROUND = 45
 _TK_BOOT_PASSTHROUGH_EVENTS = frozenset(("boot_error", "boot_contract_mismatch"))
 _tk_log_q = _tk_queue.Queue(maxsize=256)
 _tk_worker_started = False

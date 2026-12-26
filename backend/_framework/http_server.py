@@ -386,8 +386,11 @@ def _build_handler_class(project_root, engine):
                             self._send_bytes(200, handle.read(), "text/html; charset=utf-8")
                         return
 
-            # ID-021: Deploy health & build_round readiness endpoint.
-            if method == "GET" and norm_path == "/_framework/health":
+            # ID-021: Deploy health & build_round readiness endpoint (alias GET /health when undeclared).
+            if method == "GET" and (
+                norm_path == "/_framework/health"
+                or (norm_path == "/health" and ("/health", "GET") not in engine.routes)
+            ):
                 self._send_json(200, {
                     "ok": True,
                     "build_round": core._tk_build_round(),

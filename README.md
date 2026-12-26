@@ -14,11 +14,11 @@ Time-boxed collaborative decision service: create a short-lived room, submit ite
 | PYTHONUNBUFFERED | `1` |
 | HOST | `0.0.0.0` (Dockerfile/compose) |
 | TITANKRON_FRONTEND_DIR | `/app/` (Dockerfile/compose/.env.example) |
-| HEALTHCHECK | single-line `HEALTHCHECK --interval=3s --timeout=2s --start-period=5s --retries=10 CMD python -c ...` probing `http://127.0.0.1:$PORT/health` (PORT env default 8080); healthy within 30s. No `CMD-SHELL` anywhere - fixes the line 19 parse error. |
+| HEALTHCHECK | Single-line `HEALTHCHECK ... CMD sh -c "python -c .../health || python -c .../_framework/health"` probing `http://127.0.0.1:$PORT/health` canonical with `GET /_framework/health` fallback; interval 3s, timeout 2s, start-period 5s, retries 10; healthy within 30s. No CMD-SHELL type anywhere - fixes line 19 parse error. |
 | STOPSIGNAL | `SIGTERM` |
-| Health endpoint | `GET /health` (public, operations/room_lifecycle) |
+| Health endpoint | `GET /health` canonical (public, operations/room_lifecycle); framework fallback `GET /_framework/health` |
 
-Single Docker image, one running container, one exposed port, same-origin UI and backend served by the same process/port. No external database, cache, queue, auth provider, or analytics service.
+Single Docker image, one running container, one exposed port, same-origin UI and backend served by the same process/port on `0.0.0.0:$PORT`. No external database, cache, queue, auth provider, or analytics service.
 
 ## Build and run (no mounted volume)
 
@@ -30,12 +30,12 @@ docker compose up --build
 ```
 
 - UI: http://localhost:8080/ (same origin/port as backend)
-- Health: http://localhost:8080/health
+- Health: http://localhost:8080/health (fallback http://localhost:8080/_framework/health)
 - Graceful shutdown: `docker stop ephemeral-auction` (SIGTERM, exec-form CMD as PID 1)
 
 ## Verification status (no live PASS claimed)
 
-The HEALTHCHECK `CMD-SHELL` parse error is fixed (supported single-line `HEALTHCHECK ... CMD python -c` form). Earlier live errors (health-001, create-room-001, frontend-home-001 timeouts / internal_direct 503 / no Verifier tab) were missing live access when deployment was not live, not confirmed product defects. **Live verification is pending a fresh post-redeployment pass** - do not claim verified/closed until TestingSubAgent re-runs, after redeployment of the fixed image: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET / browser flow), same origin/port, healthy within 30s, no volume. If a defect is reproduced live, report it specifically rather than opening speculative work. Infra does not claim live verification passed.
+The HEALTHCHECK CMD-SHELL parse error is fixed (supported single-line `HEALTHCHECK ... CMD` form). **Live verification is pending a fresh post-redeployment pass** - do not claim verified/closed until TestingSubAgent re-runs, after redeployment of the fixed image: health-001 (GET /health), create-room-001 (POST /api/rooms), frontend-home-001 (GET / browser flow), same origin/port, healthy within 30s, no volume. Earlier external status=0 timeouts, 503 missing test driver (`target_base_url`, `TITANKRON_TEST_DRIVER_ENABLED`/`test_driver_token`), and missing Verifier tab are external blockers, not confirmed code defects to loop on. Infra does not claim live verification passed and does not wait for stale latest_test_status to clear.
 
 External runner must execute and report actual output/status codes:
 
@@ -60,7 +60,7 @@ Known limitation: live external_http/internal_direct verification requires a dep
 
 ## Per-file audit summary
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK CMD form on $PORT/health, no CMD-SHELL, STOPSIGNAL SIGTERM, exec-form CMD.
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK CMD form on $PORT/health with /_framework/health fallback, no CMD-SHELL, STOPSIGNAL SIGTERM, exec-form CMD.
 - docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services, CMD-form healthcheck + SIGTERM.
 - requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
 - .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
@@ -103,4 +103,4 @@ BASE_URL=http://127.0.0.1:8080 python -m unittest tests.test_acceptance.Integrat
 
 ## Known limitations
 
-Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only. Live verification pending fresh live check after redeployment with fixed image; earlier health-001/create-room-001/frontend-home-001 errors were timeouts/missing live access, not confirmed product defects.
+Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only. Live verification pending fresh live check after redeployment with fixed image; earlier timeouts/503/missing Verifier tab were external blockers, not confirmed product defects.
