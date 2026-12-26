@@ -14,9 +14,9 @@ services:
       TITANKRON_FRONTEND_DIR: "/app/"
     restart: "no"
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:${PORT:-8080}/health',timeout=2)\" || python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:${PORT:-8080}/_framework/health',timeout=2)\""]
-      interval: 2s
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/health',timeout=2)"]
+      interval: 3s
       timeout: 2s
-      start_period: 2s
+      start_period: 5s
       retries: 10
     stop_signal: SIGTERM

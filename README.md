@@ -14,7 +14,7 @@ Time-boxed collaborative decision service: create a short-lived room, submit ite
 | PYTHONUNBUFFERED | `1` |
 | HOST | `0.0.0.0` (Dockerfile/compose) |
 | TITANKRON_FRONTEND_DIR | `/app/` (Dockerfile/compose/.env.example) |
-| HEALTHCHECK | single-line `2s interval / 2s timeout / 2s start-period / 10 retries` probing `http://127.0.0.1:${PORT:-8080}/health` with `/_framework/health` fallback; healthy <30s |
+| HEALTHCHECK | single-line `HEALTHCHECK --interval=3s --timeout=2s --start-period=5s --retries=10 CMD python -c ...` probing `http://127.0.0.1:$PORT/health` (PORT env default 8080); healthy within 30s |
 | STOPSIGNAL | `SIGTERM` |
 | Health endpoint | `GET /health` (public, operations/room_lifecycle) |
 
@@ -33,9 +33,11 @@ docker compose up --build
 - Health: http://localhost:8080/health
 - Graceful shutdown: `docker stop ephemeral-auction` (SIGTERM, exec-form CMD as PID 1)
 
-## Verification commands (external runner must execute; no live PASS claimed here)
+## Verification status (no live PASS claimed)
 
-Static re-emission alone is not live proof. Live verification requires a deployed target responding on `GET /health` and `POST /api/rooms`. Docker tooling is unavailable in this JSON-only Infra context, so no live build/run PASS is claimed. External runner must run and report actual output/status codes:
+The 3 earlier live test errors (health-001, create-room-001, frontend-home-001) were timeouts/missing live access when deployment was not live, not confirmed product defects. Live verification remains pending a fresh live check after redeployment with the fixed image. Infra does not claim live verification passed.
+
+External runner must execute and report actual output/status codes:
 
 ```bash
 docker build --no-cache -t ephemeral-auction .
@@ -58,15 +60,15 @@ Known limitation: live external_http/internal_direct verification requires a dep
 
 ## Per-file audit summary
 
-- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK on ${PORT:-8080}/health with /_framework/health fallback, STOPSIGNAL SIGTERM, exec-form CMD.
-- docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services, healthcheck + SIGTERM.
+- Dockerfile: python:3.12-slim, WORKDIR /app, COPY . /app, EXPOSE 8080, single-line HEALTHCHECK CMD form on $PORT/health, STOPSIGNAL SIGTERM, exec-form CMD.
+- docker-compose.yml: 1 service, 1 port `${PORT:-8080}:${PORT:-8080}`, no volumes/depends_on/external services, CMD-form healthcheck + SIGTERM.
 - requirements.txt: stdlib-only, no entries; internal `logic` not a PyPI package.
 - .dockerignore: excludes only .git/caches/*.db/.env/logs; runtime dirs unexcluded.
-- .env.example: only PORT, HOST, DATABASE_PATH, PYTHONUNBUFFERED, TITANKRON_FRONTEND_DIR=/app/; no secrets.
+- .env.example: only PORT, DATABASE_PATH, PYTHONUNBUFFERED, TITANKRON_FRONTEND_DIR=/app/; no secrets.
 
 ## Missing-runtime-file blocker for Architect
 
-`backend/_framework/http_server.py`, `frontend/`, `pages/`, `server/operations/`, `server/db/`, `assets/` are NOT in `infra_files` provided to Infra, so existence, `0.0.0.0:$PORT` binding, and `/health` serving cannot be verified here and Infra must not edit `_framework/*` or app code. Required env names for entrypoint: `HOST`, `PORT`, `DATABASE_PATH`, `PYTHONUNBUFFERED`, `TITANKRON_FRONTEND_DIR` (documented in .env.example, defaults aligned in Dockerfile/compose). `COPY . /app` + `.dockerignore` include them unexcluded when present. If absent at build time, report exact missing path(s) `backend/_framework/http_server.py` and/or `frontend/` and route to ProtocolAgent/Designer via Architect.
+`backend/_framework/http_server.py`, `frontend/`, `pages/`, `server/operations/`, `server/db/`, `assets/` are NOT in `infra_files` provided to Infra, so existence, `0.0.0.0:$PORT` binding, and `/health` serving cannot be verified here and Infra must not edit `_framework/*` or app code. Required env names for entrypoint: `HOST`, `PORT`, `DATABASE_PATH`, `PYTHONUNBUFFERED`, `TITANKRON_FRONTEND_DIR`. `COPY . /app` + `.dockerignore` include them unexcluded when present. If absent at build time, report exact missing path(s) and route to ProtocolAgent/Designer via Architect.
 
 ## Environment variables
 
@@ -101,4 +103,4 @@ BASE_URL=http://127.0.0.1:8080 python -m unittest tests.test_acceptance.Integrat
 
 ## Known limitations
 
-Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only. Live external_http/internal_direct verification requires deployed target_base_url and TITANKRON_TEST_DRIVER_ENABLED/test_driver_token configured by runner, not by image code.
+Ephemeral by design, no persistence/mounts, single instance/container, polling updates, in-memory rate limiting, SQLite in `/tmp` only. Live verification pending fresh live check after redeployment with fixed image; earlier health-001/create-room-001/frontend-home-001 errors were timeouts/missing live access, not confirmed product defects.
