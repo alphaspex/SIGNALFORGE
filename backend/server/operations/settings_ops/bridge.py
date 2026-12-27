@@ -5,7 +5,13 @@ logic-layer passcode contract (AGENT_PASSCODE env, X-Agent-Passcode
 header, 401 before DB) remains the single source of truth.
 """
 
-import logic
+import os
+import importlib.util
+
+_logic_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logic.py")
+_logic_spec = importlib.util.spec_from_file_location("logic", _logic_path)
+logic = importlib.util.module_from_spec(_logic_spec)
+_logic_spec.loader.exec_module(logic)
 
 
 ROUTES = [

@@ -1,7 +1,7 @@
 import os
 import importlib.util
 
-_logic_spec = importlib.util.spec_from_file_location("db_tasks_logic", os.path.join(os.path.dirname(__file__), "logic.py"))
+_logic_spec = importlib.util.spec_from_file_location("db_tasks_logic", os.path.join(os.path.dirname(os.path.abspath(__file__)), "logic.py"))
 _logic = importlib.util.module_from_spec(_logic_spec)
 _logic_spec.loader.exec_module(_logic)
 handle = _logic.handle
