@@ -48,10 +48,10 @@
   }
 
   tk.registerEndpoint('note_list_ops.list_notes', '/api/notes', { q: 'string?', tag: 'string?', pinned: 'any?', page: 'any?' }, 'note_list_ops.list_notes', { method: 'GET' });
-  tk.registerEndpoint('note_detail_ops.get_note', '/api/notes/{id}', { id: 'int' }, 'note_detail_ops.get_note', { method: 'GET' });
-  tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST' });
-  tk.registerEndpoint('note_write_ops.update_note', '/api/notes/{id}', { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.update_note', { method: 'PUT' });
-  tk.registerEndpoint('note_detail_ops.delete_note', '/api/notes/{id}', { id: 'int' }, 'note_detail_ops.delete_note', { method: 'DELETE' });
+  tk.registerEndpoint('note_detail_ops.get_note', '/api/notes/{id}', { id: 'int' }, 'note_detail_ops.get_note', { method: 'GET', schema: { id: 'int' } });
+  tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST', schema: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
+  tk.registerEndpoint('note_write_ops.update_note', '/api/notes/{id}', { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.update_note', { method: 'PUT', schema: { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
+  tk.registerEndpoint('note_detail_ops.delete_note', '/api/notes/{id}', { id: 'int' }, 'note_detail_ops.delete_note', { method: 'DELETE', schema: { id: 'int' } });
 
   tk.registerRoute('note_list_ops.list_notes', 'note_list_ops.list_notes');
   tk.registerRoute('note_detail_ops.get_note', 'note_detail_ops.get_note');

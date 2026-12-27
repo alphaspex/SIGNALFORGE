@@ -22,7 +22,7 @@ ROUTES = [
 
 FEEDS = 'operations/task_list_ops'
 
-OUTBOUND_BRIDGES = [{'target': 'db/tasks', 'actions': ['list_tasks']}]
+OUTBOUND_BRIDGES = [{"target": "db/tasks", "actions": ["list_tasks"]}]
 
 ALLOWED_CALLERS = ["frontend"]
 

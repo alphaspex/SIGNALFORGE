@@ -2345,7 +2345,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "artifact_create_ops.create_artifact",
-          "schema": {},
+          "schema": {
+            "media_type": "string?",
+            "name": "string",
+            "task_id": "int?",
+            "text_content": "string"
+          },
           "url": "/api/artifacts"
         },
         "artifact_detail_ops.delete_artifact": {
@@ -2353,7 +2358,9 @@
           "headers": null,
           "method": "DELETE",
           "route_id": "artifact_detail_ops.delete_artifact",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/artifacts/{id}"
         },
         "artifact_detail_ops.get_artifact": {
@@ -2361,7 +2368,9 @@
           "headers": null,
           "method": "GET",
           "route_id": "artifact_detail_ops.get_artifact",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/artifacts/{id}"
         },
         "artifact_list_ops.list_artifacts": {
@@ -2415,7 +2424,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "note_write_ops.create_note",
-          "schema": {},
+          "schema": {
+            "body": "string?",
+            "pinned": "boolean?",
+            "tags": "list?",
+            "title": "string"
+          },
           "url": "/api/notes"
         },
         "task_create_ops.create_task": {
@@ -2423,7 +2437,14 @@
           "headers": null,
           "method": "POST",
           "route_id": "task_create_ops.create_task",
-          "schema": {},
+          "schema": {
+            "description": "string?",
+            "due_at": "string?",
+            "priority": "string?",
+            "status": "string?",
+            "tags": "list?",
+            "title": "string"
+          },
           "url": "/api/tasks"
         }
       },
@@ -2453,7 +2474,9 @@
           "headers": null,
           "method": "DELETE",
           "route_id": "note_detail_ops.delete_note",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/notes/{id}"
         },
         "note_detail_ops.get_note": {
@@ -2461,7 +2484,9 @@
           "headers": null,
           "method": "GET",
           "route_id": "note_detail_ops.get_note",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/notes/{id}"
         },
         "note_list_ops.list_notes": {
@@ -2477,7 +2502,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "note_write_ops.create_note",
-          "schema": {},
+          "schema": {
+            "body": "string?",
+            "pinned": "boolean?",
+            "tags": "list?",
+            "title": "string"
+          },
           "url": "/api/notes"
         },
         "note_write_ops.update_note": {
@@ -2485,7 +2515,13 @@
           "headers": null,
           "method": "PUT",
           "route_id": "note_write_ops.update_note",
-          "schema": {},
+          "schema": {
+            "body": "string?",
+            "id": "int",
+            "pinned": "boolean?",
+            "tags": "list?",
+            "title": "string?"
+          },
           "url": "/api/notes/{id}"
         }
       },
@@ -2719,7 +2755,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "artifact_create_ops.create_artifact",
-          "schema": {},
+          "schema": {
+            "media_type": "string?",
+            "name": "string",
+            "task_id": "int?",
+            "text_content": "string"
+          },
           "url": "/api/artifacts"
         },
         "artifact_list_ops.list_artifacts": {
@@ -2743,7 +2784,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "run_event_create_ops.create_run_event",
-          "schema": {},
+          "schema": {
+            "content": "string",
+            "severity": "string?",
+            "task_id": "int",
+            "type": "string"
+          },
           "url": "/api/run-events"
         },
         "run_event_list_ops.list_run_events": {
@@ -2759,7 +2805,14 @@
           "headers": null,
           "method": "POST",
           "route_id": "task_create_ops.create_task",
-          "schema": {},
+          "schema": {
+            "description": "string?",
+            "due_at": "string?",
+            "priority": "string?",
+            "status": "string?",
+            "tags": "list?",
+            "title": "string"
+          },
           "url": "/api/tasks"
         },
         "task_delete_ops.delete_task": {
@@ -2767,7 +2820,9 @@
           "headers": null,
           "method": "DELETE",
           "route_id": "task_delete_ops.delete_task",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/tasks/{id}"
         },
         "task_detail_ops.get_task": {
@@ -2775,7 +2830,9 @@
           "headers": null,
           "method": "GET",
           "route_id": "task_detail_ops.get_task",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/tasks/{id}"
         },
         "task_detail_ops.update_task": {
@@ -2783,7 +2840,15 @@
           "headers": null,
           "method": "PUT",
           "route_id": "task_detail_ops.update_task",
-          "schema": {},
+          "schema": {
+            "description": "string?",
+            "due_at": "string?",
+            "id": "int",
+            "priority": "string?",
+            "status": "string?",
+            "tags": "list?",
+            "title": "string?"
+          },
           "url": "/api/tasks/{id}"
         },
         "task_list_ops.list_tasks": {
@@ -2839,5 +2904,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-27T20:47:24.287Z"
+  "updated_at": "2026-12-27T20:54:45.097Z"
 }

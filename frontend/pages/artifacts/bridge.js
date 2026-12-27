@@ -9,9 +9,9 @@
   try {
     if (hasTk() && typeof tk.registerEndpoint === 'function') {
       tk.registerEndpoint('artifact_list_ops.list_artifacts', '/api/artifacts', { q: 'string?', media_type: 'string?', task_id: 'int?', page: 'int?' }, 'artifact_list_ops.list_artifacts', { method: 'GET' });
-      tk.registerEndpoint('artifact_create_ops.create_artifact', '/api/artifacts', { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' }, 'artifact_create_ops.create_artifact', { method: 'POST' });
-      tk.registerEndpoint('artifact_detail_ops.get_artifact', '/api/artifacts/{id}', { id: 'int' }, 'artifact_detail_ops.get_artifact', { method: 'GET' });
-      tk.registerEndpoint('artifact_detail_ops.delete_artifact', '/api/artifacts/{id}', { id: 'int' }, 'artifact_detail_ops.delete_artifact', { method: 'DELETE' });
+      tk.registerEndpoint('artifact_create_ops.create_artifact', '/api/artifacts', { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' }, 'artifact_create_ops.create_artifact', { method: 'POST', schema: { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' }, inputs: { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' } });
+      tk.registerEndpoint('artifact_detail_ops.get_artifact', '/api/artifacts/{id}', { id: 'int' }, 'artifact_detail_ops.get_artifact', { method: 'GET', schema: { id: 'int' }, inputs: { id: 'int' } });
+      tk.registerEndpoint('artifact_detail_ops.delete_artifact', '/api/artifacts/{id}', { id: 'int' }, 'artifact_detail_ops.delete_artifact', { method: 'DELETE', schema: { id: 'int' }, inputs: { id: 'int' } });
     }
     if (hasTk() && typeof tk.registerRoute === 'function') {
       tk.registerRoute('artifact_list_ops.list_artifacts', 'artifact_list_ops.list_artifacts_result');

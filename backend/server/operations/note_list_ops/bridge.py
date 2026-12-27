@@ -16,7 +16,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/notes', 'actions': ['list_notes']}]
+OUTBOUND_BRIDGES = [{"target": "db/notes", "actions": ["list_notes"]}]
 
 ALLOWED_CALLERS = ["frontend"]
 
@@ -24,7 +24,7 @@ RULES = {
     "list_notes": {
         "auth": "passcode",
         "allowed_callers": ["frontend"],
-        "outbound_bridges": [{'target': 'db/notes', 'actions': ['list_notes']}],
+        "outbound_bridges": [{"target": "db/notes", "actions": ["list_notes"]}],
         "inputs": {
             "q": "string?",
             "tag": "string?",
