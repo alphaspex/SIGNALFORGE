@@ -5,7 +5,7 @@ logic-layer passcode contract (AGENT_PASSCODE env, X-Agent-Passcode
 header, 401 before DB) remains the single source of truth.
 """
 
-from . import logic
+import logic
 
 
 ROUTES = [

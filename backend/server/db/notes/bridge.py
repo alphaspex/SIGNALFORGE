@@ -147,7 +147,13 @@ RULES = [
 ]
 
 
-from .logic import handle as _logic_handle
+import importlib.util as _ilu
+import os as _os
+_logic_path = _os.path.join(_os.path.dirname(__file__), 'logic.py')
+_spec = _ilu.spec_from_file_location('_notes_logic', _logic_path)
+_logic = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_logic)
+_logic_handle = _logic.handle
 
 
 def handle(inputs, transport):
