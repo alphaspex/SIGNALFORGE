@@ -5,7 +5,7 @@ RULES = [
     {"name": "fk_cascade_from_tasks", "fn": "fk_cascade_from_tasks"},
     {"name": "ops_enforces_limits", "fn": "ops_enforces_limits"},
 ]
-
+FEEDS = "db/run_events"
 _TYPE_ENUM = ("message", "decision", "tool_result", "error", "status_change")
 _SEVERITY_ENUM = ("info", "warning", "error")
 

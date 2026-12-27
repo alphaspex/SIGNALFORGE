@@ -208,11 +208,11 @@ def handle(inputs, transport):
         items.append(item)
 
     total = result.get('total')
-    if isinstance(total, bool) or not isinstance(total, int):
+    if isinstance(total, bool) or not isinstance(total, int) or total < 0:
         total = len(items)
 
     result_page = result.get('page')
-    if isinstance(result_page, bool) or not isinstance(result_page, int):
+    if isinstance(result_page, bool) or not isinstance(result_page, int) or result_page < 1:
         result_page = page
 
     page_size = result.get('page_size')
@@ -220,7 +220,7 @@ def handle(inputs, transport):
         page_size = 50
 
     pages = result.get('pages')
-    if isinstance(pages, bool) or not isinstance(pages, int):
+    if isinstance(pages, bool) or not isinstance(pages, int) or pages < 0:
         pages = int(math.ceil(total / page_size)) if total > 0 else 0
 
     return {

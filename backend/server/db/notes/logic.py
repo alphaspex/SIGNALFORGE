@@ -63,9 +63,7 @@ def _escape_like(s):
     return str(s).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 def _is_valid_pinned(v):
-    if isinstance(v, bool):
-        return int(v) in (0, 1)
-    return isinstance(v, int) and v in (0, 1)
+    return isinstance(v, int) and not isinstance(v, bool) and v in (0, 1)
 
 def handle(inputs, transport):
     if inputs is None:
@@ -87,7 +85,7 @@ def handle(inputs, transport):
             created_at = inputs.get("created_at")
             if created_at is None:
                 return {"error": "created_at is required"}
-            updated_at = inputs.get("updated_at") if isinstance(inputs.get("updated_at"), str) and inputs.get("updated_at") else created_at
+            updated_at = created_at
             body = inputs.get("body") if inputs.get("body") is not None else ""
             tags_json = inputs.get("tags_json") if inputs.get("tags_json") is not None else "[]"
             pinned_int = inputs.get("pinned_int") if inputs.get("pinned_int") is not None else 0
@@ -107,7 +105,7 @@ def handle(inputs, transport):
             note_id = inputs.get("id")
             if note_id is None:
                 return {"error": "id is required"}
-            # updated_at optional; preserve existing unless supplied
+            # updated_at/created_at never accepted from callers; preserve existing
             existing = _get_by_id(conn, note_id)
             if existing is None:
                 return {"note": None}
@@ -127,10 +125,7 @@ def handle(inputs, transport):
                     return {"error": "pinned_int must be 0 or 1"}
                 sets.append("pinned = ?")
                 params.append(int(inputs.get("pinned_int")))
-            _upd = inputs.get("updated_at")
-            if isinstance(_upd, str) and _upd:
-                sets.append("updated_at = ?")
-                params.append(_upd)
+            # updated_at never accepted from callers; preserve existing updated_at
             if sets:
                 params.append(note_id)
                 sql = "UPDATE notes SET " + ", ".join(sets) + " WHERE id = ?"
@@ -245,7 +240,7 @@ def handle(inputs, transport):
             created_at = inputs.get("created_at")
             if created_at is None:
                 return {"error": "created_at is required"}
-            updated_at = inputs.get("updated_at") if isinstance(inputs.get("updated_at"), str) and inputs.get("updated_at") else created_at
+            updated_at = created_at
             conn.execute("INSERT INTO notes (id, title, body, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (note_id, title, body, tags_json, int(pinned_int), created_at, updated_at))
             conn.commit()
             return {"note": _get_by_id(conn, note_id)}

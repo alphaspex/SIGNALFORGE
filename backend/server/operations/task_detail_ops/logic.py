@@ -19,8 +19,9 @@ RULES = {
         'status': "if present must be one of {'todo','in_progress','blocked','done'}",
         'priority': "if present must be one of {'low','medium','high'}",
         'tags': 'if present must be a list of non-empty strings, deduped preserving order',
+        'tags_json': 'if present and tags absent must be JSON list of non-empty strings',
         'due_at': 'if present may be None or a non-empty string',
-        'not_found': "{'status_code': 404, 'error': 'task not found'}",
+        'not_found': "{'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}} with NO 'error' key",
     },
     'unknown_action': "{'status_code': 400, 'error': 'unknown action'}",
 }
@@ -181,6 +182,30 @@ def _handle_update_task(inputs, transport):
                 cleaned.append(stripped)
         updates['tags_json'] = json.dumps(cleaned)
         updates['_tags_list'] = cleaned
+    elif 'tags_json' in inputs:
+        raw_tags = inputs.get('tags_json')
+        if isinstance(raw_tags, list):
+            value = raw_tags
+        elif isinstance(raw_tags, str):
+            try:
+                value = json.loads(raw_tags)
+            except Exception:
+                return {'status_code': 400, 'error': 'tags must be a list of strings'}
+            if not isinstance(value, list):
+                return {'status_code': 400, 'error': 'tags must be a list of strings'}
+        else:
+            return {'status_code': 400, 'error': 'tags must be a list of strings'}
+        cleaned = []
+        seen = set()
+        for item in value:
+            if not isinstance(item, str) or item.strip() == '':
+                return {'status_code': 400, 'error': 'tags must be a list of strings'}
+            stripped = item.strip()
+            if stripped not in seen:
+                seen.add(stripped)
+                cleaned.append(stripped)
+        updates['tags_json'] = json.dumps(cleaned)
+        updates['_tags_list'] = cleaned
     if 'due_at' in inputs:
         value = inputs.get('due_at')
         if value is not None and (not isinstance(value, str) or value.strip() == ''):
@@ -189,9 +214,9 @@ def _handle_update_task(inputs, transport):
     try:
         existing_result = _call_db(transport, 'db/tasks', 'get_task', {'id': task_id})
     except Exception:
-        return {'status_code': 404, 'error': 'task not found'}
+        return {'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}}
     if _is_missing_task(existing_result):
-        return {'status_code': 404, 'error': 'task not found'}
+        return {'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}}
     existing_task = _unwrap_task(existing_result)
     tags_list = updates.pop('_tags_list', None)
     args = {'id': task_id, 'updated_at': _now_iso()}
@@ -199,7 +224,7 @@ def _handle_update_task(inputs, transport):
     try:
         result = _call_db(transport, 'db/tasks', 'update_task', args)
     except Exception:
-        return {'status_code': 404, 'error': 'task not found'}
+        return {'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}}
     if _is_missing_task(result):
         merged = dict(existing_task) if isinstance(existing_task, dict) else {}
         for key, val in updates.items():

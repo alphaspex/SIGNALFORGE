@@ -44,11 +44,29 @@ def _now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _unwrap(result):
+    if isinstance(result, (tuple, list)):
+        for el in result:
+            if isinstance(el, dict) and ('profile' in el or 'error' in el or any(k in el for k in _PROFILE_KEYS)):
+                return _unwrap(el)
+        for el in result:
+            if isinstance(el, dict):
+                return _unwrap(el)
+        for el in result:
+            if isinstance(el, (tuple, list)):
+                unwrapped = _unwrap(el)
+                if unwrapped is not None:
+                    return unwrapped
+        return None
+    return result
+
+
 def _extract_profile(result):
+    result = _unwrap(result)
     if not isinstance(result, dict):
         return None
     if 'profile' in result:
-        profile = result.get('profile')
+        profile = _unwrap(result.get('profile'))
         if isinstance(profile, dict):
             return profile
         return None
@@ -58,17 +76,26 @@ def _extract_profile(result):
 
 
 def _error_value(result):
+    result = _unwrap(result)
     if isinstance(result, dict) and 'error' in result and result.get('error') is not None:
         return result.get('error')
+    if isinstance(result, dict) and isinstance(result.get('profile'), dict):
+        profile = result.get('profile')
+        if 'error' in profile and profile.get('error') is not None:
+            return profile.get('error')
     return None
 
 
 def _normalize(profile):
+    if not isinstance(profile, dict):
+        return {'error': 'profile not found'}
     return {k: profile[k] for k in _PROFILE_KEYS if k in profile}
 
 
 def _call_db(transport, action, payload):
-    return transport['call_db']('db/agent_profiles', action, payload)
+    raw = transport['call_db']('db/agent_profiles', action, payload)
+    unwrapped = _unwrap(raw)
+    return unwrapped if unwrapped is not None else raw
 
 
 def _handle_get_profile(inputs, transport):
@@ -170,8 +197,18 @@ def handle(inputs, transport):
         action = transport.get('action')
     if not action and isinstance(inputs, dict):
         action = inputs.get('action')
-    if action == 'get_profile':
-        return _handle_get_profile(inputs, transport)
-    if action == 'update_profile':
-        return _handle_update_profile(inputs, transport)
-    return {'error': 'unknown action'}
+    try:
+        if action == 'get_profile':
+            result = _handle_get_profile(inputs, transport)
+        elif action == 'update_profile':
+            result = _handle_update_profile(inputs, transport)
+        else:
+            return {'error': 'unknown action'}
+    except Exception as e:
+        return {'error': str(e)}
+    if isinstance(result, dict):
+        return result
+    unwrapped = _unwrap(result)
+    if isinstance(unwrapped, dict):
+        return unwrapped
+    return {'error': str(result) if result is not None else 'profile not found'}

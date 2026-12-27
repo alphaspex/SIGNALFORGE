@@ -145,3 +145,23 @@ RULES = [
     {'name': 'pinned_db_int_ops_bool', 'action': 'insert_with_id', 'field': 'pinned_int', 'fn': 'pinned_db_int_ops_bool'},
     {'name': 'tags_json_string', 'action': 'insert_with_id', 'field': 'tags_json', 'fn': 'tags_json_string'},
 ]
+
+
+from .logic import handle as _logic_handle
+
+
+def handle(inputs, transport):
+    _ok, _msg = _validate_common(inputs, transport)
+    if not _ok:
+        return {'ok': False, 'error': _msg}
+    _result = _logic_handle(inputs, transport)
+    if isinstance(_result, tuple):
+        if len(_result) == 2:
+            _ok2, _msg2 = _result
+            if _ok2:
+                return {'ok': True}
+            return {'ok': False, 'error': _msg2}
+        return {'ok': False, 'error': 'invalid result'}
+    if isinstance(_result, dict):
+        return _result
+    return {'ok': False, 'error': 'invalid result'}

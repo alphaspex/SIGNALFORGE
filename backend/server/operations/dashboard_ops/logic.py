@@ -106,24 +106,11 @@ def handle(inputs, transport):
             if isinstance(metrics.get('counts'), dict):
                 metrics_counts = metrics.get('counts')
         else:
-            try:
-                fallback = _call_db(transport, 'db/tasks', 'count_by_status', {})
-            except Exception:
-                fallback = None
-            sc = _status_counts(fallback) if isinstance(fallback, dict) else {}
-            if sc:
-                in_progress = _to_int(sc.get('in_progress', sc.get('in progress', 0)), 0)
-                blocked = _to_int(sc.get('blocked', 0), 0)
-                open_tasks = 0
-                for status, cnt in sc.items():
-                    if status not in ('done', 'cancelled', 'canceled', 'completed'):
-                        open_tasks += _to_int(cnt, 0)
-                completed_today = 0
-            else:
-                open_tasks = 0
-                in_progress = 0
-                blocked = 0
-                completed_today = 0
+            open_tasks = 0
+            in_progress = 0
+            blocked = 0
+            completed_today = 0
+            metrics_counts = {}
         count_tasks_res = _call_db(transport, 'db/tasks', 'count_tasks', {})
         tasks_count = _extract_count(count_tasks_res, 'count', 'total', 'tasks')
         if tasks_count is None:

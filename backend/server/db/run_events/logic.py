@@ -1,32 +1,20 @@
 import os
 import sqlite3
 import math
+try:
+    from . import bridge
+except Exception:
+    bridge = None
 
+DB_FILE = getattr(bridge, 'DB_FILE', None) or os.path.join(os.getcwd(), 'server', 'db', 'app.db')
 ROUTES = []
 OUTBOUND_BRIDGES = []
-ALLOWED_CALLERS = ['dashboard_ops', 'task_detail_ops', 'run_event_list_ops', 'run_event_create_ops', 'search_ops', 'export_ops', 'import_ops', 'reset_ops']
+ALLOWED_CALLERS = ['operations/dashboard_ops', 'operations/export_ops', 'operations/import_ops', 'operations/reset_ops', 'operations/run_event_create_ops', 'operations/run_event_list_ops', 'operations/search_ops', 'operations/task_detail_ops']
 RULES = ['fk_cascade_from_tasks', 'ops_enforces_limits']
 DATA = []
 
 _VALID_TYPES = ('message', 'decision', 'tool_result', 'error', 'status_change')
 _VALID_SEVERITIES = ('info', 'warning', 'error')
-
-
-def _resolve_db_path(transport):
-    if isinstance(transport, dict):
-        for key in ('db_path', 'database_path', 'sqlite_path', 'path'):
-            val = transport.get(key)
-            if isinstance(val, str) and val:
-                return val
-    for key in ('DATABASE_PATH', 'DB_PATH', 'SQLITE_PATH', 'SQLITE_DB_PATH', 'TITANKRON_DATABASE_PATH', 'TITANKRON_DB_PATH', 'DATABASE_URL'):
-        val = os.environ.get(key)
-        if val:
-            if val.startswith('sqlite:///'):
-                return val[len('sqlite:///'):]
-            if val.startswith('sqlite://'):
-                return val[len('sqlite://'):]
-            return val
-    return os.path.join(os.getcwd(), 'server', 'db', 'app.db')
 
 
 def _get_connection(transport):
@@ -40,7 +28,18 @@ def _get_connection(transport):
             conn = getter()
             if isinstance(conn, sqlite3.Connection):
                 return conn, False
-    path = _resolve_db_path(transport)
+    if bridge is not None:
+        getter = getattr(bridge, 'get_connection', None)
+        if callable(getter):
+            try:
+                conn = getter()
+                if isinstance(conn, sqlite3.Connection):
+                    return conn, True
+            except Exception:
+                pass
+    path = DB_FILE
+    if isinstance(path, str) and path.startswith('sqlite:///'):
+        path = path[len('sqlite:///'):]
     if path != ':memory:':
         directory = os.path.dirname(os.path.abspath(path))
         if directory:
@@ -52,10 +51,10 @@ def _get_connection(transport):
 
 def _init_schema(conn):
     conn.execute('PRAGMA foreign_keys=ON')
-    conn.execute("CREATE TABLE IF NOT EXISTS run_events (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, type TEXT NOT NULL CHECK (type IN ('message','decision','tool_result','error','status_change')), content TEXT NOT NULL, severity TEXT NOT NULL DEFAULT 'info' CHECK (severity IN ('info','warning','error')), created_at TEXT NOT NULL)")
-    conn.execute('CREATE INDEX IF NOT EXISTS idx_run_events_task_id ON run_events(task_id)')
-    conn.execute('CREATE INDEX IF NOT EXISTS idx_run_events_created_at ON run_events(created_at DESC)')
-    conn.execute('CREATE INDEX IF NOT EXISTS idx_run_events_type ON run_events(type)')
+    conn.execute("CREATE TABLE IF NOT EXISTS main.run_events (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, type TEXT NOT NULL CHECK (type IN ('message','decision','tool_result','error','status_change')), content TEXT NOT NULL, severity TEXT NOT NULL DEFAULT 'info' CHECK (severity IN ('info','warning','error')), created_at TEXT NOT NULL)")
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_run_events_task_id ON main.run_events(task_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_run_events_created_at ON main.run_events(created_at DESC)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_run_events_type ON main.run_events(type)')
     conn.commit()
 
 

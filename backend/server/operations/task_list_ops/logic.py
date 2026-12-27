@@ -1,6 +1,3 @@
-import json
-import math
-
 ALLOWED_CALLERS = ['frontend']
 
 OUTBOUND_BRIDGES = [{'target': 'db/tasks', 'actions': ['list_tasks']}]
@@ -23,29 +20,6 @@ _VALID_SORT = {'updated_desc', 'created_desc', 'due_at_asc', 'priority'}
 
 def _is_present(value):
     return value is not None and value != ''
-
-
-def _parse_tags(item):
-    if not isinstance(item, dict):
-        return []
-    raw = item.get('tags')
-    if raw is None:
-        raw = item.get('tags_json')
-    if raw is None:
-        return []
-    if isinstance(raw, list):
-        return list(raw)
-    if isinstance(raw, str):
-        if raw.strip() == '':
-            return []
-        try:
-            parsed = json.loads(raw)
-        except Exception:
-            return []
-        if isinstance(parsed, list):
-            return parsed
-        return []
-    return []
 
 
 def _list_tasks(inputs, transport):
@@ -106,61 +80,16 @@ def _list_tasks(inputs, transport):
         result = transport['call_db']('db/tasks', 'list_tasks', args)
     except Exception as e:
         return {'error': str(e)}
-    if isinstance(result, dict) and 'error' in result and result.get('error') is not None:
-        return {'error': str(result.get('error'))}
     if not isinstance(result, dict):
-        return {'error': str(result)}
-    raw_items = result.get('items')
-    if not isinstance(raw_items, list):
-        raw_items = []
-    items = []
-    for it in raw_items:
-        if not isinstance(it, dict):
-            it = {}
-        description = it.get('description')
-        if description is None:
-            description = ''
-        items.append({
-            'id': it.get('id'),
-            'title': it.get('title'),
-            'description': description,
-            'status': it.get('status'),
-            'priority': it.get('priority'),
-            'tags': _parse_tags(it),
-            'due_at': it.get('due_at'),
-            'created_at': it.get('created_at'),
-            'updated_at': it.get('updated_at'),
-        })
-    total = result.get('total')
-    if total is None:
-        total = len(items)
-    try:
-        total = int(total)
-    except Exception:
-        total = len(items)
-    page_out = result.get('page')
-    if page_out is None:
-        page_out = page
-    try:
-        page_out = int(page_out)
-    except Exception:
-        page_out = page
-    page_size_out = result.get('page_size')
-    if page_size_out is None:
-        page_size_out = 50
-    try:
-        page_size_out = int(page_size_out)
-    except Exception:
-        page_size_out = 50
-    pages = result.get('pages')
-    if pages is None:
-        pages = int(math.ceil(total / page_size_out)) if total and page_size_out else 0
-    else:
-        try:
-            pages = int(pages)
-        except Exception:
-            pages = int(math.ceil(total / page_size_out)) if total and page_size_out else 0
-    return {'items': items, 'page': page_out, 'page_size': page_size_out, 'pages': pages, 'total': total}
+        return {'error': str(result) if result else 'db/tasks list_tasks failed'}
+    if result.get('error') not in (None, ''):
+        return {'error': str(result.get('error'))}
+    for key in ('items', 'page', 'page_size', 'pages', 'total'):
+        if key not in result:
+            return {'error': f'invalid db response: missing {key}'}
+    if not isinstance(result['items'], list):
+        return {'error': 'invalid db response: items must be a list'}
+    return {'items': result['items'], 'page': result['page'], 'page_size': result['page_size'], 'pages': result['pages'], 'total': result['total']}
 
 
 ROUTES = {'list_tasks': _list_tasks}

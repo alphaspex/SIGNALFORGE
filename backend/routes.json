@@ -537,13 +537,16 @@
         "priority": "string?",
         "status": "string?",
         "tags": "list?",
+        "tags_json": "string?",
         "title": "string?"
       },
       "kind": "operations",
       "method": "PUT",
       "outputs": {
+        "counts": "dict?",
+        "error": "string?",
         "status_code": "int",
-        "task": "dict"
+        "task": "dict?"
       },
       "path": "/api/tasks/{id}",
       "route_id": "task_detail_ops.update_task",
@@ -910,8 +913,7 @@
         "q": "string?",
         "tag": "string?",
         "tags_json": "string?",
-        "title": "string?",
-        "updated_at": "string?"
+        "title": "string?"
       },
       "kind": "db",
       "name": "notes",
@@ -2236,11 +2238,14 @@
             "priority": "string?",
             "status": "string?",
             "tags": "list?",
+            "tags_json": "string?",
             "title": "string?"
           },
           "outputs": {
+            "counts": "dict?",
+            "error": "string?",
             "status_code": "int",
-            "task": "dict"
+            "task": "dict?"
           }
         }
       },
@@ -2263,6 +2268,7 @@
         "priority": "string?",
         "status": "string?",
         "tags": "list?",
+        "tags_json": "string?",
         "title": "string?"
       },
       "kind": "operations",
@@ -2902,5 +2908,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-27T23:40:41.841Z"
+  "updated_at": "2026-12-27T23:43:19.414Z"
 }

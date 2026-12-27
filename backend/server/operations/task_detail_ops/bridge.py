@@ -34,7 +34,7 @@ RULES = [
         'action': 'get_task',
         'auth': 'passcode',
         'id': 'int>0 else 400',
-        'not_found': '404 {error}',
+        'not_found': '404 {status_code:404,task:{},counts:{run_events:0,artifacts:0}} no error key',
     },
     {
         'action': 'update_task',
@@ -42,7 +42,7 @@ RULES = [
         'id': 'int>0 else 400',
         'partial': ['title', 'description', 'status', 'priority', 'tags', 'due_at'],
         'due_at': 'may be null',
-        'not_found': '404 {error}',
+        'not_found': '404 {status_code:404,task:{},counts:{run_events:0,artifacts:0}} no error key',
         'validation': 'same as create',
     },
 ]

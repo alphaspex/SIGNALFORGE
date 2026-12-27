@@ -9,12 +9,12 @@ ALLOWED_CALLERS = ['operations/artifact_create_ops', 'operations/dashboard_ops',
 RULES = ['tags_stored_as_json_string', 'ops_enforces_limits_and_enums']
 
 _SCHEMA = """
-CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'backlog' CHECK (status IN ('backlog','queued','in_progress','blocked','done','cancelled')), priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')), tags TEXT NOT NULL DEFAULT '[]', due_at TEXT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
-CREATE INDEX IF NOT EXISTS idx_tasks_priority ON tasks(priority);
-CREATE INDEX IF NOT EXISTS idx_tasks_updated_at ON tasks(updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON tasks(due_at);
-CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON tasks(created_at DESC);
+CREATE TABLE IF NOT EXISTS main.tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'backlog' CHECK (status IN ('backlog','queued','in_progress','blocked','done','cancelled')), priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')), tags TEXT NOT NULL DEFAULT '[]', due_at TEXT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON main.tasks(status);
+CREATE INDEX IF NOT EXISTS idx_tasks_priority ON main.tasks(priority);
+CREATE INDEX IF NOT EXISTS idx_tasks_updated_at ON main.tasks(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON main.tasks(due_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON main.tasks(created_at DESC);
 """
 
 _CONN = None
@@ -79,7 +79,7 @@ def _row_to_dict(row):
     }
 
 def _fetch_task(conn, task_id):
-    cur = conn.execute('SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM tasks WHERE id = ?', (task_id,))
+    cur = conn.execute('SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM main.tasks WHERE id = ?', (task_id,))
     row = cur.fetchone()
     return _row_to_dict(row) if row else None
 
@@ -111,7 +111,7 @@ def handle(inputs, transport=None):
         created_at = inputs.get('created_at')
         updated_at = inputs.get('updated_at')
         with conn:
-            cur = conn.execute('INSERT INTO tasks (title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (title, description, status, priority, tags_json, due_at, created_at, updated_at))
+            cur = conn.execute('INSERT INTO main.tasks (title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (title, description, status, priority, tags_json, due_at, created_at, updated_at))
             new_id = cur.lastrowid
         return _fetch_task(conn, new_id) or {}
 
@@ -141,24 +141,24 @@ def handle(inputs, transport=None):
         set_clauses.append('updated_at = ?')
         params.append(updated_at)
         params.append(task_id)
-        sql = 'UPDATE tasks SET ' + ', '.join(set_clauses) + ' WHERE id = ?'
+        sql = 'UPDATE main.tasks SET ' + ', '.join(set_clauses) + ' WHERE id = ?'
         with conn:
             conn.execute(sql, tuple(params))
         return _fetch_task(conn, task_id) or {}
 
     if action == 'delete_task':
         with conn:
-            cur = conn.execute('DELETE FROM tasks WHERE id = ?', (inputs.get('id'),))
+            cur = conn.execute('DELETE FROM main.tasks WHERE id = ?', (inputs.get('id'),))
             deleted = cur.rowcount > 0
         return {'deleted': bool(deleted)}
 
     if action == 'count_tasks':
-        cur = conn.execute('SELECT COUNT(*) AS c FROM tasks')
+        cur = conn.execute('SELECT COUNT(*) AS c FROM main.tasks')
         row = cur.fetchone()
         return {'count': int(row['c'])}
 
     if action == 'count_by_status':
-        cur = conn.execute('SELECT status, COUNT(*) AS c FROM tasks GROUP BY status')
+        cur = conn.execute('SELECT status, COUNT(*) AS c FROM main.tasks GROUP BY status')
         counts = {}
         for r in cur.fetchall():
             counts[r['status']] = int(r['c'])
@@ -211,7 +211,7 @@ def handle(inputs, transport=None):
         order_by = sort_map.get(sort, sort_map['updated_desc'])
         where_sql = (' WHERE ' + ' AND '.join(where_clauses)) if where_clauses else ''
         if tag_json_substr is not None:
-            sql = 'SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM tasks' + where_sql + ' ORDER BY ' + order_by
+            sql = 'SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM main.tasks' + where_sql + ' ORDER BY ' + order_by
             cur = conn.execute(sql, tuple(params))
             rows = [_row_to_dict(r) for r in cur.fetchall()]
             filtered = []
@@ -228,12 +228,12 @@ def handle(inputs, transport=None):
             items = filtered[start:start + page_size]
             return {'items': items, 'total': int(total), 'page': int(page), 'page_size': int(page_size), 'pages': int(pages)}
         else:
-            count_sql = 'SELECT COUNT(*) AS c FROM tasks' + where_sql
+            count_sql = 'SELECT COUNT(*) AS c FROM main.tasks' + where_sql
             cur = conn.execute(count_sql, tuple(params))
             total = int(cur.fetchone()['c'])
             pages = int(math.ceil(total / page_size)) if total > 0 else 0
             offset = (page - 1) * page_size
-            sql = 'SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM tasks' + where_sql + ' ORDER BY ' + order_by + ' LIMIT ? OFFSET ?'
+            sql = 'SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM main.tasks' + where_sql + ' ORDER BY ' + order_by + ' LIMIT ? OFFSET ?'
             cur = conn.execute(sql, tuple(params + [page_size, offset]))
             items = [_row_to_dict(r) for r in cur.fetchall()]
             return {'items': items, 'total': int(total), 'page': int(page), 'page_size': int(page_size), 'pages': int(pages)}
@@ -244,18 +244,18 @@ def handle(inputs, transport=None):
             limit = int(inputs.get('limit', 50))
         except Exception:
             limit = 50
-        cur = conn.execute("SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM tasks WHERE (LOWER(title) LIKE '%'||LOWER(?)||'%' OR LOWER(description) LIKE '%'||LOWER(?)||'%' OR LOWER(tags) LIKE '%'||LOWER(?)||'%') ORDER BY updated_at DESC, id DESC LIMIT ?", (q, q, q, limit))
+        cur = conn.execute("SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM main.tasks WHERE (LOWER(title) LIKE '%'||LOWER(?)||'%' OR LOWER(description) LIKE '%'||LOWER(?)||'%' OR LOWER(tags) LIKE '%'||LOWER(?)||'%') ORDER BY updated_at DESC, id DESC LIMIT ?", (q, q, q, limit))
         items = [_row_to_dict(r) for r in cur.fetchall()]
         return {'items': items}
 
     if action == 'list_all':
-        cur = conn.execute('SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM tasks ORDER BY id ASC')
+        cur = conn.execute('SELECT id, title, description, status, priority, tags, due_at, created_at, updated_at FROM main.tasks ORDER BY id ASC')
         items = [_row_to_dict(r) for r in cur.fetchall()]
         return {'items': items}
 
     if action == 'clear_all':
         with conn:
-            cur = conn.execute('DELETE FROM tasks')
+            cur = conn.execute('DELETE FROM main.tasks')
             cleared = cur.rowcount
         return {'cleared': int(cleared) if cleared is not None and cleared >= 0 else 0}
 
@@ -278,21 +278,21 @@ def handle(inputs, transport=None):
         created_at = inputs.get('created_at')
         updated_at = inputs.get('updated_at')
         with conn:
-            conn.execute('INSERT INTO tasks (id, title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (task_id, title, description, status, priority, tags_json, due_at, created_at, updated_at))
+            conn.execute('INSERT INTO main.tasks (id, title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (task_id, title, description, status, priority, tags_json, due_at, created_at, updated_at))
         return _fetch_task(conn, task_id) or {}
 
     if action == 'metrics_for_dashboard':
         now_iso = inputs.get('now_iso')
         start_of_day_iso = inputs.get('start_of_day_iso')
-        cur = conn.execute("SELECT COUNT(*) AS c FROM tasks WHERE status NOT IN ('done','cancelled')")
+        cur = conn.execute("SELECT COUNT(*) AS c FROM main.tasks WHERE status NOT IN ('done','cancelled')")
         open_tasks = int(cur.fetchone()['c'])
-        cur = conn.execute('SELECT COUNT(*) AS c FROM tasks WHERE status = ?', ('in_progress',))
+        cur = conn.execute('SELECT COUNT(*) AS c FROM main.tasks WHERE status = ?', ('in_progress',))
         in_progress = int(cur.fetchone()['c'])
-        cur = conn.execute('SELECT COUNT(*) AS c FROM tasks WHERE status = ?', ('blocked',))
+        cur = conn.execute('SELECT COUNT(*) AS c FROM main.tasks WHERE status = ?', ('blocked',))
         blocked = int(cur.fetchone()['c'])
-        cur = conn.execute('SELECT COUNT(*) AS c FROM tasks WHERE status = ? AND updated_at >= ? AND updated_at <= ?', ('done', start_of_day_iso, now_iso))
+        cur = conn.execute('SELECT COUNT(*) AS c FROM main.tasks WHERE status = ? AND updated_at >= ? AND updated_at <= ?', ('done', start_of_day_iso, now_iso))
         completed_today = int(cur.fetchone()['c'])
-        cur = conn.execute('SELECT status, COUNT(*) AS c FROM tasks GROUP BY status')
+        cur = conn.execute('SELECT status, COUNT(*) AS c FROM main.tasks GROUP BY status')
         counts = {}
         for r in cur.fetchall():
             counts[r['status']] = int(r['c'])
