@@ -6,6 +6,7 @@ ROUTES = []
 OUTBOUND_BRIDGES = []
 ALLOWED_CALLERS = ['dashboard_ops', 'task_detail_ops', 'run_event_list_ops', 'run_event_create_ops', 'search_ops', 'export_ops', 'import_ops', 'reset_ops']
 RULES = ['fk_cascade_from_tasks', 'ops_enforces_limits']
+DATA = []
 
 _VALID_TYPES = ('message', 'decision', 'tool_result', 'error', 'status_change')
 _VALID_SEVERITIES = ('info', 'warning', 'error')

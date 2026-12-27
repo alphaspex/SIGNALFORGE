@@ -123,9 +123,7 @@
           }
         }
       },
-      "data": [
-        "agent_profiles"
-      ],
+      "data": [],
       "db_calls": [
         "agent_profiles"
       ],
@@ -321,9 +319,7 @@
           }
         }
       },
-      "data": [
-        "artifacts"
-      ],
+      "data": [],
       "db_calls": [
         "artifacts"
       ],
@@ -633,9 +629,7 @@
           "q": "string"
         }
       },
-      "data": [
-        "run_events"
-      ],
+      "data": [],
       "db_calls": [],
       "inputs": {
         "content": "string?",
