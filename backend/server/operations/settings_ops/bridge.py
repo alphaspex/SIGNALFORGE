@@ -5,10 +5,7 @@ logic-layer passcode contract (AGENT_PASSCODE env, X-Agent-Passcode
 header, 401 before DB) remains the single source of truth.
 """
 
-try:
-    from . import logic
-except Exception:  # pragma: no cover - direct script execution fallback
-    import logic
+from . import logic
 
 
 ROUTES = [
