@@ -358,6 +358,7 @@
   "db/notes": {
     "bridge": {
       "allowed_callers": [
+        "operations/dashboard_ops",
         "operations/export_ops",
         "operations/import_ops",
         "operations/note_detail_ops",

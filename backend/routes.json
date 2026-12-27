@@ -891,6 +891,7 @@
         "update_note"
       ],
       "allowed_callers": [
+        "operations/dashboard_ops",
         "operations/export_ops",
         "operations/import_ops",
         "operations/note_detail_ops",
@@ -2904,5 +2905,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-27T21:49:27.728Z"
+  "updated_at": "2026-12-27T21:51:26.357Z"
 }
