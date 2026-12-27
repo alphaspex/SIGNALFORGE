@@ -2,11 +2,11 @@
   "db/agent_profiles": {
     "bridge": {
       "allowed_callers": [
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "profile_ops",
-        "reset_ops"
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/profile_ops",
+        "operations/reset_ops"
       ],
       "feeds": "db/agent_profiles",
       "outbound_bridges": [],
@@ -149,15 +149,15 @@
   "db/artifacts": {
     "bridge": {
       "allowed_callers": [
-        "artifact_create_ops",
-        "artifact_detail_ops",
-        "artifact_list_ops",
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "search_ops",
-        "task_detail_ops"
+        "operations/artifact_create_ops",
+        "operations/artifact_detail_ops",
+        "operations/artifact_list_ops",
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/search_ops",
+        "operations/task_detail_ops"
       ],
       "feeds": "db/artifacts",
       "outbound_bridges": [],
@@ -358,13 +358,13 @@
   "db/notes": {
     "bridge": {
       "allowed_callers": [
-        "export_ops",
-        "import_ops",
-        "note_detail_ops",
-        "note_list_ops",
-        "note_write_ops",
-        "reset_ops",
-        "search_ops"
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/note_detail_ops",
+        "operations/note_list_ops",
+        "operations/note_write_ops",
+        "operations/reset_ops",
+        "operations/search_ops"
       ],
       "feeds": "db/notes",
       "outbound_bridges": [],
@@ -563,14 +563,14 @@
   "db/run_events": {
     "bridge": {
       "allowed_callers": [
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "run_event_create_ops",
-        "run_event_list_ops",
-        "search_ops",
-        "task_detail_ops"
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/run_event_create_ops",
+        "operations/run_event_list_ops",
+        "operations/search_ops",
+        "operations/task_detail_ops"
       ],
       "feeds": "db/run_events",
       "outbound_bridges": [],
@@ -667,10 +667,10 @@
   "db/settings": {
     "bridge": {
       "allowed_callers": [
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "settings_ops"
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/settings_ops"
       ],
       "feeds": "db/settings",
       "outbound_bridges": [],
@@ -788,17 +788,17 @@
   "db/tasks": {
     "bridge": {
       "allowed_callers": [
-        "artifact_create_ops",
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "run_event_create_ops",
-        "search_ops",
-        "task_create_ops",
-        "task_delete_ops",
-        "task_detail_ops",
-        "task_list_ops"
+        "operations/artifact_create_ops",
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/run_event_create_ops",
+        "operations/search_ops",
+        "operations/task_create_ops",
+        "operations/task_delete_ops",
+        "operations/task_detail_ops",
+        "operations/task_list_ops"
       ],
       "feeds": "db/tasks",
       "outbound_bridges": [],
@@ -1519,16 +1519,7 @@
           "method": "GET",
           "path": "/health",
           "route_id": "health_ops.get_health",
-          "rules": [
-            {
-              "action": "get_health",
-              "route_id": "health_ops.get_health",
-              "rules": [
-                "no_auth",
-                "no_db"
-              ]
-            }
-          ]
+          "rules": []
         }
       ],
       "rules": [

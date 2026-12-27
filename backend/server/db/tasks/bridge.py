@@ -9,18 +9,20 @@ __all__ = [
 ]
 
 ALLOWED_CALLERS = [
-    "artifact_create_ops",
-    "dashboard_ops",
-    "export_ops",
-    "import_ops",
-    "reset_ops",
-    "run_event_create_ops",
-    "search_ops",
-    "task_create_ops",
-    "task_delete_ops",
-    "task_detail_ops",
-    "task_list_ops",
+    "operations/artifact_create_ops",
+    "operations/dashboard_ops",
+    "operations/export_ops",
+    "operations/import_ops",
+    "operations/reset_ops",
+    "operations/run_event_create_ops",
+    "operations/search_ops",
+    "operations/task_create_ops",
+    "operations/task_delete_ops",
+    "operations/task_detail_ops",
+    "operations/task_list_ops",
 ]
+
+FEEDS = "db/tasks"
 
 OUTBOUND_BRIDGES = []
 

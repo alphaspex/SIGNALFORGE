@@ -1,4 +1,5 @@
-ALLOWED_CALLERS = ['export_ops', 'import_ops', 'reset_ops', 'settings_ops']
+ALLOWED_CALLERS = ["operations/export_ops", "operations/import_ops", "operations/reset_ops", "operations/settings_ops"]
+FEEDS = "db/settings"
 OUTBOUND_BRIDGES = []
 ROUTES = []
 RULES = [

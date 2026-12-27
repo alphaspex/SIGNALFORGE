@@ -5,6 +5,8 @@ Exposes exactly one HTTP route:
 returning {'status': 'ok'} with HTTP 200 via logic.py.
 """
 
+FEEDS = "operations/health_ops"
+
 ROUTES = [
     {
         "route_id": "health_ops.get_health",
@@ -12,13 +14,6 @@ ROUTES = [
         "path": "/health",
         "action": "get_health",
         "auth": "no_auth",
-        "rules": [
-            {
-                "action": "get_health",
-                "route_id": "health_ops.get_health",
-                "rules": ["no_auth", "no_db"],
-            }
-        ],
     }
 ]
 

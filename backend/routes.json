@@ -655,11 +655,11 @@
         "update_profile"
       ],
       "allowed_callers": [
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "profile_ops",
-        "reset_ops"
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/profile_ops",
+        "operations/reset_ops"
       ],
       "feeds": "db/agent_profiles",
       "http_route_ids": [],
@@ -789,15 +789,15 @@
         "storage_bytes"
       ],
       "allowed_callers": [
-        "artifact_create_ops",
-        "artifact_detail_ops",
-        "artifact_list_ops",
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "search_ops",
-        "task_detail_ops"
+        "operations/artifact_create_ops",
+        "operations/artifact_detail_ops",
+        "operations/artifact_list_ops",
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/search_ops",
+        "operations/task_detail_ops"
       ],
       "feeds": "db/artifacts",
       "http_route_ids": [],
@@ -891,13 +891,13 @@
         "update_note"
       ],
       "allowed_callers": [
-        "export_ops",
-        "import_ops",
-        "note_detail_ops",
-        "note_list_ops",
-        "note_write_ops",
-        "reset_ops",
-        "search_ops"
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/note_detail_ops",
+        "operations/note_list_ops",
+        "operations/note_write_ops",
+        "operations/reset_ops",
+        "operations/search_ops"
       ],
       "feeds": "db/notes",
       "http_route_ids": [],
@@ -986,14 +986,14 @@
         "search_run_events"
       ],
       "allowed_callers": [
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "run_event_create_ops",
-        "run_event_list_ops",
-        "search_ops",
-        "task_detail_ops"
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/run_event_create_ops",
+        "operations/run_event_list_ops",
+        "operations/search_ops",
+        "operations/task_detail_ops"
       ],
       "feeds": "db/run_events",
       "http_route_ids": [],
@@ -1089,10 +1089,10 @@
         "set_setting"
       ],
       "allowed_callers": [
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "settings_ops"
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/settings_ops"
       ],
       "feeds": "db/settings",
       "http_route_ids": [],
@@ -1289,17 +1289,17 @@
         "update_task"
       ],
       "allowed_callers": [
-        "artifact_create_ops",
-        "dashboard_ops",
-        "export_ops",
-        "import_ops",
-        "reset_ops",
-        "run_event_create_ops",
-        "search_ops",
-        "task_create_ops",
-        "task_delete_ops",
-        "task_detail_ops",
-        "task_list_ops"
+        "operations/artifact_create_ops",
+        "operations/dashboard_ops",
+        "operations/export_ops",
+        "operations/import_ops",
+        "operations/reset_ops",
+        "operations/run_event_create_ops",
+        "operations/search_ops",
+        "operations/task_create_ops",
+        "operations/task_delete_ops",
+        "operations/task_detail_ops",
+        "operations/task_list_ops"
       ],
       "feeds": "db/tasks",
       "http_route_ids": [],
@@ -2904,5 +2904,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-27T21:45:23.877Z"
+  "updated_at": "2026-12-27T21:49:27.728Z"
 }
