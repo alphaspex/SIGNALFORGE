@@ -10,7 +10,7 @@ ROUTES = {
 RULES = {
     'get_task': {
         'id': 'must be a positive integer',
-        'not_found': "{'status_code': 404, 'error': 'task not found'}",
+        'not_found': "get_task ALWAYS returns exactly {counts:dict, status_code:int, task:dict} with NO 'error' key, e.g. {'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}} (no error key)",
     },
     'update_task': {
         'id': 'must be a positive integer',
@@ -128,13 +128,13 @@ def _count_total(transport, service_key, action, task_id):
 def _handle_get_task(inputs, transport):
     task_id, err = _validate_id(inputs)
     if err:
-        return err
+        return {'status_code': 400, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}}
     try:
         result = _call_db(transport, 'db/tasks', 'get_task', {'id': task_id})
     except Exception:
-        return {'status_code': 404, 'error': 'task not found'}
+        return {'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}}
     if _is_missing_task(result):
-        return {'status_code': 404, 'error': 'task not found'}
+        return {'status_code': 404, 'task': {}, 'counts': {'run_events': 0, 'artifacts': 0}}
     task = _parse_tags(_unwrap_task(result))
     run_events_total = _count_total(transport, 'db/run_events', 'list_run_events', task_id)
     artifacts_total = _count_total(transport, 'db/artifacts', 'list_artifacts', task_id)

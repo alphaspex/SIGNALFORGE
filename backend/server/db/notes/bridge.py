@@ -29,27 +29,27 @@ def _validate_common(inputs, transport):
         return (False, 'inputs must be an object')
     action = _extract_action(inputs, transport)
     specs = {
-        'create_note': (
-            ['title', 'created_at', 'updated_at'],
-            {'title': 'str', 'created_at': 'str', 'updated_at': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
-        ),
-        'get_note': (['id'], {'id': 'int'}),
-        'update_note': (
-            ['id', 'updated_at'],
-            {'id': 'int', 'updated_at': 'str', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
-        ),
-        'delete_note': (['id'], {'id': 'int'}),
         'count_notes': ([], {}),
-        'list_notes': (
-            ['page'],
-            {'page': 'int', 'q': 'str', 'tag': 'str', 'pinned_int': 'pinned', 'page_size': 'int'},
-        ),
-        'search_notes': (['q'], {'q': 'str', 'limit': 'int'}),
         'list_all': ([], {}),
         'clear_all': ([], {}),
+        'get_note': (['id'], {'id': 'int'}),
+        'delete_note': (['id'], {'id': 'int'}),
+        'list_notes': (
+            ['page'],
+            {'page': 'int', 'page_size': 'int', 'pinned_int': 'pinned', 'q': 'str', 'tag': 'str'},
+        ),
+        'search_notes': (['q'], {'q': 'str', 'limit': 'int'}),
+        'create_note': (
+            ['title', 'created_at'],
+            {'title': 'str', 'created_at': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
+        ),
+        'update_note': (
+            ['id'],
+            {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
+        ),
         'insert_with_id': (
-            ['id', 'title', 'body', 'tags_json', 'pinned_int', 'created_at', 'updated_at'],
-            {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned', 'created_at': 'str', 'updated_at': 'str'},
+            ['id', 'title', 'body', 'tags_json', 'pinned_int', 'created_at'],
+            {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned', 'created_at': 'str'},
         ),
     }
     if action in specs:
@@ -72,7 +72,7 @@ def _validate_common(inputs, transport):
             _v = inputs['pinned_int']
             if not _is_int(_v) or _v not in (0, 1):
                 return (False, 'pinned_int must be an integer 0 or 1')
-        for _f in ('title', 'body', 'created_at', 'updated_at', 'q', 'tag', 'tags_json'):
+        for _f in ('title', 'body', 'created_at', 'q', 'tag', 'tags_json'):
             if _f in inputs and not isinstance(inputs[_f], str):
                 return (False, f'{_f} must be a string')
         for _f in ('id', 'page', 'page_size', 'limit'):

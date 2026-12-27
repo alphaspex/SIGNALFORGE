@@ -175,17 +175,23 @@ def handle(inputs, transport):
     if not isinstance(result, dict):
         return {'status_code': 500, 'error': 'invalid db response'}
 
-    if 'error' in result and result.get('error') is not None:
-        err = result.get('error')
-        # Respect explicit status_code from DB if present
+    db_error = result.get('error')
+    has_error = False
+    if db_error is not None:
+        if isinstance(db_error, str):
+            if db_error.strip():
+                has_error = True
+        elif db_error:
+            has_error = True
+    if has_error:
         db_status = result.get('status_code')
         if isinstance(db_status, int) and not isinstance(db_status, bool) and db_status in (400, 500):
-            return {'status_code': db_status, 'error': err}
-        err_text = str(err).lower()
+            return {'status_code': db_status, 'error': db_error}
+        err_text = str(db_error).lower()
         validation_markers = ['invalid', 'must be', 'validation', 'required', 'unknown', 'field', 'task_id', 'type', 'severity', 'date_from', 'date_to', 'page']
         if any(marker in err_text for marker in validation_markers):
-            return {'status_code': 400, 'error': err}
-        return {'status_code': 500, 'error': err}
+            return {'status_code': 400, 'error': db_error}
+        return {'status_code': 500, 'error': db_error}
 
     raw_items = result.get('items')
     if not isinstance(raw_items, list):
@@ -209,15 +215,19 @@ def handle(inputs, transport):
     if isinstance(result_page, bool) or not isinstance(result_page, int):
         result_page = page
 
+    page_size = result.get('page_size')
+    if isinstance(page_size, bool) or not isinstance(page_size, int) or page_size <= 0:
+        page_size = 50
+
     pages = result.get('pages')
     if isinstance(pages, bool) or not isinstance(pages, int):
-        pages = int(math.ceil(total / 50)) if total > 0 else 0
+        pages = int(math.ceil(total / page_size)) if total > 0 else 0
 
     return {
         'status_code': 200,
         'items': items,
         'total': total,
         'page': result_page,
-        'page_size': 50,
+        'page_size': page_size,
         'pages': pages,
     }

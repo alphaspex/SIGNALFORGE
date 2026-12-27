@@ -62,30 +62,34 @@ def handle(inputs, transport):
     # Verify task if provided
     if task_id is not None:
         result = call_db('db/tasks', 'get_task', {'id': task_id}) if callable(call_db) else None
-        if result is None or (isinstance(result, dict) and not result) or (isinstance(result, dict) and result.get('error')):
+        if isinstance(result, (tuple, list)):
+            result = result[0] if result else None
+        if not isinstance(result, dict) or not result or result.get('error'):
             return {'status_code': 400, 'error': 'unknown task_id'}
-        if isinstance(result, dict) and isinstance(result.get('task'), dict):
+        _sc = result.get('status_code')
+        if isinstance(_sc, (int, float)) and not isinstance(_sc, bool) and _sc >= 400:
+            return {'status_code': 400, 'error': 'unknown task_id'}
+        if isinstance(result.get('task'), dict):
             task = result.get('task')
-        elif isinstance(result, dict):
-            task = result
+        elif 'task' in result:
+            return {'status_code': 400, 'error': 'unknown task_id'}
         else:
-            task = None
-        if not isinstance(task, dict) or 'id' not in task or task.get('id') is None:
+            task = result
+        if not isinstance(task, dict) or task.get('id') is None:
             return {'status_code': 400, 'error': 'unknown task_id'}
 
     # Count limit
     count_result = call_db('db/artifacts', 'count_artifacts', {}) if callable(call_db) else {}
-    count = count_result.get('count', 0) if isinstance(count_result, dict) else 0
-    try:
-        count_val = int(count)
-    except Exception:
-        count_val = 0
+    _raw_count = count_result.get('count', 0) if isinstance(count_result, dict) else 0
+    count_val = _raw_count if isinstance(_raw_count, int) and not isinstance(_raw_count, bool) else 0
     if count_val >= 2000:
         return {'status_code': 400, 'error': 'artifact limit reached'}
 
     created_at = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
 
     create_result = call_db('db/artifacts', 'create_artifact', {'created_at': created_at, 'media_type': media_type, 'name': trimmed_name, 'size_bytes': size_bytes, 'task_id': task_id, 'text_content': text_content}) if callable(call_db) else {}
+    if isinstance(create_result, (tuple, list)):
+        create_result = create_result[0] if create_result else {}
     if isinstance(create_result, dict):
         artifact = create_result.get('artifact', create_result)
     else:

@@ -2,7 +2,7 @@ import os
 
 ALLOWED_CALLERS = ['frontend']
 
-OUTBOUND_BRIDGES = [{'target': 'db/settings', 'actions': ['ensure_defaults', 'get_all', 'set_setting', 'set_many']}]
+OUTBOUND_BRIDGES = ['db/settings']
 
 ROUTES = {
     'get_settings': {
@@ -102,22 +102,19 @@ def _check_auth(transport):
 
 
 def _extract_settings(result):
-    if isinstance(result, dict) and 'settings' in result:
-        settings = result.get('settings')
-        return dict(settings) if isinstance(settings, dict) else {}
-    if isinstance(result, dict):
-        return dict(result)
-    return {}
+    if isinstance(result, dict) and isinstance(result.get('settings'), dict):
+        source = result.get('settings')
+    elif isinstance(result, dict):
+        source = result
+    else:
+        source = {}
+    return {k: source[k] for k in ('theme', 'density') if k in source and isinstance(source.get(k), str)}
 
 
 def _flatten(settings):
-    flat = dict(settings) if isinstance(settings, dict) else {}
-    if not flat.get('theme'):
-        flat['theme'] = 'system'
-    if not flat.get('density'):
-        flat['density'] = 'comfortable'
-    flat['status_code'] = 200
-    return flat
+    if not isinstance(settings, dict):
+        settings = {}
+    return {'status_code': 200, 'theme': settings.get('theme') or 'system', 'density': settings.get('density') or 'comfortable'}
 
 
 def handle(inputs, transport):
@@ -137,10 +134,8 @@ def handle(inputs, transport):
     if not action:
         action = inputs.get('action')
     if action == 'get_settings':
-        ensure_result = transport['call_db']('db/settings:ensure_defaults', {})
         get_result = transport['call_db']('db/settings:get_all', {})
-        settings = _extract_settings(ensure_result)
-        settings.update(_extract_settings(get_result))
+        settings = _extract_settings(get_result)
         return _flatten(settings)
     if action == 'update_settings':
         provided = {k: v for k, v in inputs.items() if k != 'action'}
@@ -158,11 +153,12 @@ def handle(inputs, transport):
             return {'status_code': 400, 'error': 'density must be one of comfortable, compact'}
         only_provided = {k: provided[k] for k in ('theme', 'density') if k in provided}
         transport['call_db']('db/settings:set_many', {'settings': only_provided})
-        ensure_result = transport['call_db']('db/settings:ensure_defaults', {})
         get_result = transport['call_db']('db/settings:get_all', {})
-        settings = _extract_settings(ensure_result)
-        settings.update(_extract_settings(get_result))
+        settings = _extract_settings(get_result)
         if not settings:
             settings = dict(only_provided)
+        else:
+            for k, v in only_provided.items():
+                settings.setdefault(k, v)
         return _flatten(settings)
     return {'status_code': 400, 'error': 'unknown action'}

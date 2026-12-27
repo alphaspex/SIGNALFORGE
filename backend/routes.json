@@ -839,8 +839,7 @@
           "created_at": "string",
           "pinned_int": "int?",
           "tags_json": "string?",
-          "title": "string",
-          "updated_at": "string"
+          "title": "string"
         },
         "delete_note": {
           "id": "int"
@@ -854,8 +853,7 @@
           "id": "int",
           "pinned_int": "int",
           "tags_json": "string",
-          "title": "string",
-          "updated_at": "string"
+          "title": "string"
         },
         "list_all": {},
         "list_notes": {
@@ -874,8 +872,7 @@
           "id": "int",
           "pinned_int": "int?",
           "tags_json": "string?",
-          "title": "string?",
-          "updated_at": "string"
+          "title": "string?"
         }
       },
       "actions": [
@@ -2905,5 +2902,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-27T23:36:24.983Z"
+  "updated_at": "2026-12-27T23:40:41.841Z"
 }

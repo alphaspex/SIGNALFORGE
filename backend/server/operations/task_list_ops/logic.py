@@ -145,15 +145,22 @@ def _list_tasks(inputs, transport):
         page_out = int(page_out)
     except Exception:
         page_out = page
+    page_size_out = result.get('page_size')
+    if page_size_out is None:
+        page_size_out = 50
+    try:
+        page_size_out = int(page_size_out)
+    except Exception:
+        page_size_out = 50
     pages = result.get('pages')
     if pages is None:
-        pages = int(math.ceil(total / 50)) if total else 0
+        pages = int(math.ceil(total / page_size_out)) if total and page_size_out else 0
     else:
         try:
             pages = int(pages)
         except Exception:
-            pages = int(math.ceil(total / 50)) if total else 0
-    return {'items': items, 'total': total, 'page': page_out, 'page_size': 50, 'pages': pages}
+            pages = int(math.ceil(total / page_size_out)) if total and page_size_out else 0
+    return {'items': items, 'page': page_out, 'page_size': page_size_out, 'pages': pages, 'total': total}
 
 
 ROUTES = {'list_tasks': _list_tasks}

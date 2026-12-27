@@ -5,7 +5,7 @@ import sqlite3
 
 ROUTES = []
 OUTBOUND_BRIDGES = []
-ALLOWED_CALLERS = ['dashboard_ops', 'task_list_ops', 'task_create_ops', 'task_detail_ops', 'task_delete_ops', 'run_event_create_ops', 'search_ops', 'export_ops', 'import_ops', 'reset_ops', 'artifact_create_ops']
+ALLOWED_CALLERS = ['operations/artifact_create_ops', 'operations/dashboard_ops', 'operations/export_ops', 'operations/import_ops', 'operations/reset_ops', 'operations/run_event_create_ops', 'operations/search_ops', 'operations/task_create_ops', 'operations/task_delete_ops', 'operations/task_detail_ops', 'operations/task_list_ops']
 RULES = ['tags_stored_as_json_string', 'ops_enforces_limits_and_enums']
 
 _SCHEMA = """
@@ -52,6 +52,8 @@ def _get_conn(transport):
                 return c
     path = _db_path(transport)
     if _CONN is not None and _CONN_PATH == path:
+        _CONN.executescript(_SCHEMA)
+        _CONN.commit()
         return _CONN
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -111,16 +113,16 @@ def handle(inputs, transport=None):
         with conn:
             cur = conn.execute('INSERT INTO tasks (title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (title, description, status, priority, tags_json, due_at, created_at, updated_at))
             new_id = cur.lastrowid
-        return _fetch_task(conn, new_id)
+        return _fetch_task(conn, new_id) or {}
 
     if action == 'get_task':
-        return _fetch_task(conn, inputs.get('id'))
+        return _fetch_task(conn, inputs.get('id')) or {}
 
     if action == 'update_task':
         task_id = inputs.get('id')
         existing = _fetch_task(conn, task_id)
         if existing is None:
-            return None
+            return {}
         field_map = [
             ('title', 'title'),
             ('description', 'description'),
@@ -142,7 +144,7 @@ def handle(inputs, transport=None):
         sql = 'UPDATE tasks SET ' + ', '.join(set_clauses) + ' WHERE id = ?'
         with conn:
             conn.execute(sql, tuple(params))
-        return _fetch_task(conn, task_id)
+        return _fetch_task(conn, task_id) or {}
 
     if action == 'delete_task':
         with conn:
@@ -277,7 +279,7 @@ def handle(inputs, transport=None):
         updated_at = inputs.get('updated_at')
         with conn:
             conn.execute('INSERT INTO tasks (id, title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (task_id, title, description, status, priority, tags_json, due_at, created_at, updated_at))
-        return _fetch_task(conn, task_id)
+        return _fetch_task(conn, task_id) or {}
 
     if action == 'metrics_for_dashboard':
         now_iso = inputs.get('now_iso')

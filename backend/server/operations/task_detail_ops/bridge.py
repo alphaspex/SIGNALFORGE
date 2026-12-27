@@ -93,8 +93,5 @@ def _normalize_inputs(inputs, action=None):
 def handle(inputs, transport=None, action=None):
     resolved_action = action or _action_from_transport(transport) or (inputs or {}).get('action')
     normalized = _normalize_inputs(inputs, action=resolved_action)
-    try:
-        from . import logic
-    except Exception:
-        import logic
+    from . import logic
     return logic.handle(normalized, transport)

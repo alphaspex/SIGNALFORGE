@@ -11,29 +11,29 @@ ROUTES = {
         'target': 'db/agent_profiles',
         'bridge_action': 'get_profile',
         'inputs': {},
-        'outputs': {'profile': 'dict'},
+        'outputs': {'id': 'int?', 'name': 'string?', 'description': 'string?', 'created_at': 'string?'},
     },
     'update_profile': {
         'action': 'update_profile',
         'target': 'db/agent_profiles',
         'bridge_action': 'update_profile',
         'inputs': {'name': 'string?', 'description': 'string?'},
-        'outputs': {'profile': 'dict'},
+        'outputs': {'id': 'int?', 'name': 'string?', 'description': 'string?', 'created_at': 'string?'},
     },
 }
 
 RULES = {
     'get_profile': {
-        'auth': 'If AGENT_PASSCODE env is non-empty, require header X-Agent-Passcode matching it; otherwise 401 {"error": "unauthorized"}. No auth required if env empty.',
-        'validation': 'No inputs required; ignore any inputs except headers for auth.',
-        'flow': 'Call db/agent_profiles ensure_default with {created_at}, then get_profile with {}; fall back to ensure_default profile if get_profile profile missing; if still missing 500 profile not found.',
-        'output': '200 with profile object directly normalized to id,name,description,created_at when present.',
+        'auth': 'auth none; no auth check for either action.',
+        'validation': 'No inputs required; ignore any inputs.',
+        'flow': 'Call db/agent_profiles ensure_default with {created_at}, then get_profile with {}; fall back to ensure_default profile if get_profile profile missing; if still missing return {"error": "profile not found"} dict.',
+        'output': 'Dict-only return: normalized profile dict directly with id,name,description,created_at when present, or {"error": message} dict. Never a tuple.',
     },
     'update_profile': {
-        'auth': 'If AGENT_PASSCODE env is non-empty, require header X-Agent-Passcode matching it; otherwise 401 {"error": "unauthorized"}. No auth required if env empty.',
-        'validation': 'At least one of name/description present and not None else 400. name must be string, trimmed non-empty, at most 500 chars. description must be string, at most 100000 chars, used as-is. Unknown fields ignored.',
+        'auth': 'auth none; no auth check for either action.',
+        'validation': 'At least one of name/description present and not None else {"error": "at least one of name or description is required"}. name must be string, trimmed non-empty, at most 500 chars. description must be string, at most 100000 chars, used as-is. Unknown fields ignored.',
         'flow': 'Call ensure_default, then get_profile (fallback to ensure_default profile), then update_profile with id plus present fields only.',
-        'output': '200 with updated profile object directly normalized to id,name,description,created_at when present.',
+        'output': 'Dict-only return: normalized updated profile dict directly with id,name,description,created_at when present, or {"error": message} dict. Never a tuple.',
     },
 }
 
@@ -42,32 +42,6 @@ _PROFILE_KEYS = ('id', 'name', 'description', 'created_at')
 
 def _now_iso():
     return datetime.now(timezone.utc).isoformat()
-
-
-def _get_headers(inputs, transport):
-    headers = {}
-    if isinstance(inputs, dict) and isinstance(inputs.get('headers'), dict):
-        headers = inputs.get('headers')
-    elif isinstance(transport, dict) and isinstance(transport.get('headers'), dict):
-        headers = transport.get('headers')
-    normalized = {}
-    for k, v in headers.items():
-        try:
-            normalized[str(k).lower()] = v
-        except Exception:
-            continue
-    return normalized
-
-
-def _check_auth(inputs, transport):
-    passcode = os.environ.get('AGENT_PASSCODE', '')
-    if not passcode:
-        return None
-    headers = _get_headers(inputs, transport)
-    provided = headers.get('x-agent-passcode')
-    if provided != passcode:
-        return (401, {'error': 'unauthorized'})
-    return None
 
 
 def _extract_profile(result):
@@ -98,84 +72,78 @@ def _call_db(transport, action, payload):
 
 
 def _handle_get_profile(inputs, transport):
-    auth_error = _check_auth(inputs, transport)
-    if auth_error is not None:
-        return auth_error
     now_iso = _now_iso()
     try:
         ensure_result = _call_db(transport, 'ensure_default', {'created_at': now_iso})
     except Exception as e:
-        return (500, {'error': str(e)})
+        return {'error': str(e)}
     err = _error_value(ensure_result)
     if err is not None:
-        return (500, {'error': str(err)})
+        return {'error': str(err)}
     ensure_profile = _extract_profile(ensure_result)
     try:
         get_result = _call_db(transport, 'get_profile', {})
     except Exception as e:
-        return (500, {'error': str(e)})
+        return {'error': str(e)}
     err = _error_value(get_result)
     if err is not None:
-        return (500, {'error': str(err)})
+        return {'error': str(err)}
     profile = _extract_profile(get_result)
     if profile is None:
         profile = ensure_profile
     if profile is None:
-        return (500, {'error': 'profile not found'})
-    return (200, _normalize(profile))
+        return {'error': 'profile not found'}
+    return _normalize(profile)
 
 
 def _handle_update_profile(inputs, transport):
-    auth_error = _check_auth(inputs, transport)
-    if auth_error is not None:
-        return auth_error
     if not isinstance(inputs, dict):
-        return (400, {'error': 'at least one of name or description is required'})
+        return {'error': 'at least one of name or description is required'}
     has_name = 'name' in inputs and inputs.get('name') is not None
     has_description = 'description' in inputs and inputs.get('description') is not None
     if not has_name and not has_description:
-        return (400, {'error': 'at least one of name or description is required'})
+        return {'error': 'at least one of name or description is required'}
     trimmed_name = None
     description_value = None
     if has_name:
         name_value = inputs.get('name')
         if not isinstance(name_value, str):
-            return (400, {'error': 'name must be a string'})
+            return {'error': 'name must be a string'}
         trimmed_name = name_value.strip()
         if not trimmed_name:
-            return (400, {'error': 'name must not be empty'})
+            return {'error': 'name must not be empty'}
         if len(trimmed_name) > 500:
-            return (400, {'error': 'name must be at most 500 characters'})
+            return {'error': 'name must be at most 500 characters'}
     if has_description:
         description_value = inputs.get('description')
         if not isinstance(description_value, str):
-            return (400, {'error': 'description must be a string'})
+            return {'error': 'description must be a string'}
         if len(description_value) > 100000:
-            return (400, {'error': 'description must be at most 100000 characters'})
+            return {'error': 'description must be at most 100000 characters'}
     now_iso = _now_iso()
     try:
         ensure_result = _call_db(transport, 'ensure_default', {'created_at': now_iso})
     except Exception as e:
-        return (500, {'error': str(e)})
+        return {'error': str(e)}
     err = _error_value(ensure_result)
     if err is not None:
-        return (500, {'error': str(err)})
+        return {'error': str(err)}
     ensure_profile = _extract_profile(ensure_result)
     try:
         get_result = _call_db(transport, 'get_profile', {})
     except Exception as e:
-        return (500, {'error': str(e)})
+        return {'error': str(e)}
     err = _error_value(get_result)
     if err is not None:
-        return (500, {'error': str(err)})
+        return {'error': str(err)}
     profile = _extract_profile(get_result)
     if profile is None:
         profile = ensure_profile
     if profile is None:
-        return (500, {'error': 'profile not found'})
+        return {'error': 'profile not found'}
     profile_id = profile.get('id') if isinstance(profile, dict) else None
     if profile_id is None:
-        return (500, {'error': 'profile not found'})
+        return {'error': 'profile not found'}
     args = {'id': profile_id}
     if has_name:
         args['name'] = trimmed_name
@@ -184,14 +152,14 @@ def _handle_update_profile(inputs, transport):
     try:
         update_result = _call_db(transport, 'update_profile', args)
     except Exception as e:
-        return (500, {'error': str(e)})
+        return {'error': str(e)}
     err = _error_value(update_result)
     if err is not None:
-        return (500, {'error': str(err)})
+        return {'error': str(err)}
     updated_profile = _extract_profile(update_result)
     if updated_profile is None:
-        return (500, {'error': 'profile not found'})
-    return (200, _normalize(updated_profile))
+        return {'error': 'profile not found'}
+    return _normalize(updated_profile)
 
 
 def handle(inputs, transport):
@@ -206,4 +174,4 @@ def handle(inputs, transport):
         return _handle_get_profile(inputs, transport)
     if action == 'update_profile':
         return _handle_update_profile(inputs, transport)
-    return (400, {'error': 'unknown action'})
+    return {'error': 'unknown action'}

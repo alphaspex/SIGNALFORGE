@@ -127,16 +127,14 @@ def _create_note(inputs, transport):
             return {'status_code': 400, 'error': 'pinned must be a boolean', 'note': None}
     # count check
     count_result = transport['call_db']('db/notes', 'count_notes', {})
-    count = 0
-    if isinstance(count_result, dict):
-        count = count_result.get('count', 0) or 0
-    if isinstance(count, int) and count >= 2000:
+    count = _resolve_count(count_result)
+    if count >= 2000:
         return {'status_code': 400, 'error': 'note limit reached', 'note': None}
     now = datetime.now(timezone.utc).isoformat()
     tags_json = json.dumps(tags_list)
     pinned_int = 1 if pinned else 0
     result = transport['call_db']('db/notes', 'create_note', {'title': trimmed_title, 'body': body, 'tags_json': tags_json, 'pinned_int': pinned_int, 'created_at': now, 'updated_at': now})
-    note = result.get('note') if isinstance(result, dict) else None
+    note = _extract_note(result)
     serialized = _serialize_note(note)
     return {'status_code': 201, 'note': serialized}
 
@@ -147,8 +145,8 @@ def _update_note(inputs, transport):
         return {'status_code': 400, 'error': 'id must be a positive integer', 'note': None}
     # FIRST get_note before other field validation
     get_result = transport['call_db']('db/notes', 'get_note', {'id': note_id})
-    existing = get_result.get('note') if isinstance(get_result, dict) else None
-    if existing is None:
+    existing = _extract_note(get_result)
+    if existing is None or (isinstance(existing, dict) and existing == {}):
         return {'status_code': 404, 'error': 'note not found', 'note': None}
     # partial fields: present = key exists and is not None
     trimmed_title = None
@@ -182,7 +180,7 @@ def _update_note(inputs, transport):
         pinned_int_val = 1 if pinned else 0
     now = datetime.now(timezone.utc).isoformat()
     result = transport['call_db']('db/notes', 'update_note', {'id': note_id, 'title': trimmed_title, 'body': body_val, 'tags_json': tags_json_val, 'pinned_int': pinned_int_val, 'updated_at': now})
-    note = result.get('note') if isinstance(result, dict) else None
+    note = _extract_note(result)
     serialized = _serialize_note(note)
     return {'status_code': 200, 'note': serialized}
 
@@ -200,3 +198,43 @@ def handle(inputs, transport):
     if action == 'update_note':
         return _update_note(inputs, transport)
     return {'status_code': 400, 'error': 'unknown action'}
+
+
+def _resolve_count(result):
+    if isinstance(result, bool):
+        return 0
+    if isinstance(result, int):
+        return result
+    if isinstance(result, dict):
+        for _key in ('count', 'total'):
+            if _key in result:
+                _val = result.get(_key)
+                if isinstance(_val, bool):
+                    return 0
+                if isinstance(_val, int):
+                    return _val
+                return 0
+        return 0
+    if isinstance(result, list):
+        return len(result)
+    return 0
+
+
+def _extract_note(result):
+    if not isinstance(result, dict):
+        return None
+    _note_keys = ('id', 'title', 'body', 'created_at', 'updated_at', 'tags', 'tags_json', 'pinned', 'pinned_int')
+    for _key in ('note', 'data', 'row', 'result'):
+        if _key in result:
+            _val = result.get(_key)
+            if isinstance(_val, dict):
+                if any(_k in _val for _k in _note_keys):
+                    return _val
+                _nested = _extract_note(_val)
+                return _nested if _nested is not None else _val
+            if _val is None:
+                if _key == 'note':
+                    return None
+                continue
+            return None
+    return result

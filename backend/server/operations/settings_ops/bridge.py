@@ -95,16 +95,31 @@ def reject_non_string_values(inputs, transport):
 
 def handle(action, inputs=None, transport=None, *args, **kwargs):
     if isinstance(action, dict) and not isinstance(inputs, dict):
-        transport = inputs if transport is None else transport
-        inputs = action
-        action = kwargs.pop("action", None)
-    if inputs is None:
-        inputs = kwargs.pop("inputs", {})
+        inputs_dict = action
+        if transport is None:
+            transport = inputs
+        if args and transport is None:
+            transport = args[0]
+        if transport is None:
+            transport = kwargs.pop("transport", None)
+        action_name = kwargs.pop("action", None) or (transport.get("action") if isinstance(transport, dict) else getattr(transport, "action", None)) or inputs_dict.get("action")
+    else:
+        action_name = action
+        inputs_dict = inputs if isinstance(inputs, dict) else (kwargs.pop("inputs", {}) or {})
+        if transport is None:
+            transport = kwargs.pop("transport", None)
+        if args and transport is None:
+            transport = args[0]
     if transport is None:
-        transport = kwargs.pop("transport", None)
-    if args and transport is None:
-        transport = args[0]
-    return logic.handle(action, inputs, transport)
+        transport = {}
+    if isinstance(transport, dict):
+        transport = dict(transport)
+    call_inputs = dict(inputs_dict) if isinstance(inputs_dict, dict) else {}
+    if action_name and "action" not in call_inputs:
+        call_inputs["action"] = action_name
+    if isinstance(transport, dict) and action_name:
+        transport["action"] = action_name
+    return logic.handle(call_inputs, transport)
 
 
 declarations = {

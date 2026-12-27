@@ -488,8 +488,7 @@
           "created_at": "string",
           "pinned_int": "int?",
           "tags_json": "string?",
-          "title": "string",
-          "updated_at": "string"
+          "title": "string"
         },
         "delete_note": {
           "id": "int"
@@ -503,8 +502,7 @@
           "id": "int",
           "pinned_int": "int",
           "tags_json": "string",
-          "title": "string",
-          "updated_at": "string"
+          "title": "string"
         },
         "list_all": {},
         "list_notes": {
@@ -523,8 +521,7 @@
           "id": "int",
           "pinned_int": "int?",
           "tags_json": "string?",
-          "title": "string?",
-          "updated_at": "string"
+          "title": "string?"
         }
       },
       "data": [],
@@ -2583,7 +2580,6 @@
       },
       "data": [],
       "db_calls": [
-        "db/settings:ensure_defaults",
         "db/settings:get_all",
         "db/settings:set_many"
       ],
