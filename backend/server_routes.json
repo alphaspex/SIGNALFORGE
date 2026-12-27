@@ -8,7 +8,7 @@
         "operations/profile_ops",
         "operations/reset_ops"
       ],
-      "feeds": "db/none",
+      "feeds": "db/agent_profiles",
       "outbound_bridges": [],
       "response_format": "json",
       "routes": [],
@@ -573,7 +573,7 @@
         "operations/search_ops",
         "operations/task_detail_ops"
       ],
-      "feeds": "db/none",
+      "feeds": "db/run_events",
       "outbound_bridges": [],
       "response_format": "json",
       "routes": [],
