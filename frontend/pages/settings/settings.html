@@ -1,0 +1,125 @@
+<style>
+.settings-main{max-width:860px;margin:0 auto;padding:calc(var(--sh-spacing) * 2) var(--sh-spacing);color:var(--sh-text);font-family:var(--sh-font-family);font-size:var(--sh-font-size);display:flex;flex-direction:column;gap:var(--sh-spacing);box-sizing:border-box;width:100%}
+.settings-main *{box-sizing:border-box}
+.settings-title{margin:0;font-size:1.75rem;line-height:1.2}
+.settings-error-banner{display:flex;align-items:center;justify-content:space-between;gap:var(--sh-spacing);flex-wrap:wrap;background:var(--sh-surface);border:1px solid var(--sh-danger);color:var(--sh-text);border-radius:var(--sh-radius);padding:var(--sh-spacing)}
+.settings-error-banner[hidden]{display:none}
+.settings-card{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);display:flex;flex-direction:column;gap:var(--sh-spacing)}
+.settings-card h2{margin:0;font-size:1.15rem}
+.settings-field{display:flex;flex-direction:column;gap:var(--sh-spacing-sm)}
+.settings-label{font-weight:600;color:var(--sh-text)}
+.settings-input,.settings-textarea,.settings-select{width:100%;max-width:100%;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) var(--sh-spacing);font:inherit}
+.settings-textarea{min-height:96px;resize:vertical}
+.settings-input:focus,.settings-textarea:focus,.settings-select:focus{outline:2px solid var(--sh-accent);outline-offset:1px}
+.settings-btn{align-self:flex-start;background:var(--sh-accent);color:var(--sh-accent-text);border:1px solid var(--sh-accent);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) var(--sh-spacing);font:inherit;font-weight:600;cursor:pointer}
+.settings-btn:hover{opacity:.9}
+.settings-btn:disabled{opacity:.5;cursor:not-allowed}
+.settings-btn-secondary{background:var(--sh-surface-2);color:var(--sh-text);border-color:var(--sh-border)}
+.settings-btn-danger{background:var(--sh-danger);color:var(--sh-accent-text);border-color:var(--sh-danger)}
+.settings-row{display:flex;gap:var(--sh-spacing);flex-wrap:wrap;align-items:flex-end}
+.settings-row .settings-field{flex:1 1 220px;min-width:0}
+.settings-limits{margin:0;padding-left:1.25rem;color:var(--sh-text);display:flex;flex-direction:column;gap:var(--sh-spacing-sm)}
+.settings-notice{color:var(--sh-text-muted);margin:0}
+.settings-preview{background:var(--sh-surface-2);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) var(--sh-spacing);color:var(--sh-text);min-height:1.5em;white-space:pre-wrap;word-break:break-word}
+.settings-preview:empty{display:none}
+.settings-actions{display:flex;gap:var(--sh-spacing-sm);flex-wrap:wrap}
+.settings-dialog{background:var(--sh-surface);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);max-width:min(480px,calc(100vw - var(--sh-spacing) * 2));box-shadow:var(--sh-shadow)}
+.settings-dialog::backdrop{background:rgba(0,0,0,.6)}
+.settings-dialog p{margin:0 0 var(--sh-spacing)}
+@media (max-width:640px){.settings-main{padding:var(--sh-spacing)}.settings-btn{align-self:stretch}.settings-actions .settings-btn{flex:1 1 auto}}
+</style>
+<sh-app-shell theme="system" density="comfortable">
+  <sh-sidebar slot="sidebar" active-page="settings"></sh-sidebar>
+  <sh-topbar slot="topbar"></sh-topbar>
+  <sh-toast-host slot="toast-host"></sh-toast-host>
+  <main class="settings-main">
+    <h1 class="settings-title">Settings</h1>
+    <div id="settings-error" class="settings-error-banner" hidden role="alert">
+      <span>Something went wrong. Please try again.</span>
+      <button type="button" id="settings-retry" class="settings-btn settings-btn-secondary">Retry</button>
+    </div>
+    <section class="settings-card" aria-labelledby="settings-profile-heading">
+      <h2 id="settings-profile-heading">Agent Profile</h2>
+      <div class="settings-field">
+        <label class="settings-label" for="profile-name-input">Profile name</label>
+        <input class="settings-input" id="profile-name-input" type="text" />
+      </div>
+      <div class="settings-field">
+        <label class="settings-label" for="profile-description-input">Profile description</label>
+        <textarea class="settings-textarea" id="profile-description-input"></textarea>
+      </div>
+      <button type="button" id="profile-save-btn" class="settings-btn">Save profile</button>
+    </section>
+    <section class="settings-card" aria-labelledby="settings-theme-heading">
+      <h2 id="settings-theme-heading">Theme and Density</h2>
+      <div class="settings-row">
+        <div class="settings-field">
+          <label class="settings-label" for="theme-select">Theme</label>
+          <select class="settings-select" id="theme-select">
+            <option value="system" selected>System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="settings-field">
+          <label class="settings-label" for="density-select">Density</label>
+          <select class="settings-select" id="density-select">
+            <option value="comfortable" selected>Comfortable</option>
+            <option value="compact">Compact</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" id="settings-save-btn" class="settings-btn">Save settings</button>
+    </section>
+    <section class="settings-card" aria-labelledby="settings-limits-heading">
+      <h2 id="settings-limits-heading">Limits</h2>
+      <div id="limits-display">
+        <ul class="settings-limits">
+          <li>tasks 5000</li>
+          <li>run events 50000</li>
+          <li>notes 2000</li>
+          <li>artifacts 2000</li>
+          <li>artifact text 1MB</li>
+          <li>DB 50MB</li>
+          <li>page size 50</li>
+          <li>export 50MB</li>
+        </ul>
+      </div>
+      <p class="settings-notice">Data resets on container restart.</p>
+    </section>
+    <section class="settings-card" aria-labelledby="settings-export-heading">
+      <h2 id="settings-export-heading">Export</h2>
+      <button type="button" id="export-btn" class="settings-btn">Export all data</button>
+    </section>
+    <section class="settings-card" aria-labelledby="settings-import-heading">
+      <h2 id="settings-import-heading">Import</h2>
+      <div class="settings-field">
+        <label class="settings-label" for="import-file-input">Import file</label>
+        <input class="settings-input" id="import-file-input" type="file" accept=".json,application/json" />
+      </div>
+      <div class="settings-actions">
+        <button type="button" id="import-preview-btn" class="settings-btn">Preview import</button>
+      </div>
+      <div id="import-preview-result" class="settings-preview" aria-live="polite"></div>
+      <div class="settings-actions">
+        <button type="button" id="import-confirm-btn" class="settings-btn" disabled>Replace data with import</button>
+        <button type="button" id="import-cancel-btn" class="settings-btn settings-btn-secondary">Cancel import</button>
+      </div>
+    </section>
+    <section id="reset-section" class="settings-card" aria-labelledby="settings-reset-heading">
+      <h2 id="settings-reset-heading">Reset</h2>
+      <div class="settings-field">
+        <label class="settings-label" for="reset-confirmation-input">Type RESET to confirm reset</label>
+        <input class="settings-input" id="reset-confirmation-input" type="text" placeholder="RESET" />
+      </div>
+      <button type="button" id="reset-btn" class="settings-btn settings-btn-danger">Reset all data</button>
+      <dialog id="reset-confirm-dialog" class="settings-dialog">
+        <p>This will reset all data. Type RESET to confirm.</p>
+        <div class="settings-actions">
+          <button type="button" id="reset-dialog-confirm-btn" class="settings-btn settings-btn-danger">Confirm reset</button>
+          <button type="button" id="reset-dialog-cancel-btn" class="settings-btn settings-btn-secondary">Cancel</button>
+        </div>
+      </dialog>
+    </section>
+  </main>
+</sh-app-shell>

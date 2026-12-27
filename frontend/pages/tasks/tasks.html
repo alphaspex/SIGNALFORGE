@@ -1,0 +1,258 @@
+<style>
+.tasks-page{font-family:var(--sh-font-family);font-size:var(--sh-font-size);color:var(--sh-text);background:var(--sh-bg);padding:var(--sh-spacing);box-sizing:border-box;max-width:100%}
+.tasks-page *{box-sizing:border-box}
+.tasks-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sh-spacing);margin-bottom:var(--sh-spacing)}
+.tasks-title{margin:0;font-size:1.5rem;line-height:1.2}
+.tasks-subtitle{margin:4px 0 0;color:var(--sh-text-muted)}
+.tasks-toolbar{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);align-items:end;background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);margin-bottom:var(--sh-spacing)}
+.tasks-field{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:0}
+.tasks-field label{font-size:.82rem;color:var(--sh-text-muted);font-weight:600}
+.tasks-input,.tasks-select,.tasks-textarea{width:100%;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:8px 10px;font:inherit}
+.tasks-textarea{min-height:96px;resize:vertical}
+.tasks-input:focus,.tasks-select:focus,.tasks-textarea:focus{outline:2px solid var(--sh-accent);outline-offset:1px}
+.tasks-btn{background:var(--sh-accent);color:var(--sh-accent-text);border:1px solid var(--sh-accent);border-radius:var(--sh-radius-sm);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.tasks-btn:hover{opacity:.92}
+.tasks-btn-secondary{background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border)}
+.tasks-btn-danger{background:var(--sh-danger);color:var(--sh-accent-text);border:1px solid var(--sh-danger)}
+.tasks-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sh-spacing);align-items:start}
+.tasks-panel{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);min-width:0}
+.tasks-panel h2{margin:0 0 var(--sh-spacing-sm);font-size:1.05rem}
+.tasks-list{display:flex;flex-direction:column;gap:var(--sh-spacing-sm);min-height:120px}
+.tasks-empty,.tasks-error{border:1px dashed var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing);color:var(--sh-text-muted);text-align:center}
+.tasks-error{color:var(--sh-danger);border-color:var(--sh-danger)}
+.tasks-tabs{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);border-bottom:1px solid var(--sh-border);margin-bottom:var(--sh-spacing);padding-bottom:var(--sh-spacing-sm)}
+.tasks-tab{background:transparent;color:var(--sh-text-muted);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:7px 12px;font:inherit;cursor:pointer}
+.tasks-tab[aria-selected="true"]{background:var(--sh-accent);color:var(--sh-accent-text);border-color:var(--sh-accent)}
+.tasks-form{display:grid;gap:var(--sh-spacing-sm)}
+.tasks-actions{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);margin-top:var(--sh-spacing-sm)}
+.tasks-inline-form{display:grid;gap:var(--sh-spacing-sm);margin-top:var(--sh-spacing-sm);border-top:1px solid var(--sh-border);padding-top:var(--sh-spacing)}
+.tasks-sublist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sh-spacing-sm);color:var(--sh-text-muted)}
+.tasks-dialog{background:var(--sh-surface);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);width:min(560px,calc(100vw - 32px));box-shadow:var(--sh-shadow)}
+.tasks-dialog::backdrop{background:rgba(0,0,0,.55)}
+.tasks-dialog h2{margin-top:0}
+.tasks-success{color:var(--sh-success)}
+.tasks-warning{color:var(--sh-warning)}
+@media (max-width:900px){.tasks-layout{grid-template-columns:minmax(0,1fr)}.tasks-page{padding:var(--sh-spacing-sm)}}
+</style>
+<sh-app-shell density="comfortable" theme="system">
+  <sh-sidebar slot="sidebar" active-page="tasks"></sh-sidebar>
+  <sh-topbar slot="topbar"></sh-topbar>
+  <sh-toast-host slot="toast-host"></sh-toast-host>
+  <main class="tasks-page">
+    <div class="tasks-header">
+      <div>
+        <h1 class="tasks-title">Tasks</h1>
+        <p class="tasks-subtitle">Search, filter, inspect and manage tasks.</p>
+      </div>
+    </div>
+    <section class="tasks-toolbar" aria-label="Task filters">
+      <div class="tasks-field">
+        <label for="task-search">Search</label>
+        <input class="tasks-input" id="task-search" type="search" placeholder="Search tasks">
+      </div>
+      <div class="tasks-field">
+        <label for="task-status-filter">Status</label>
+        <select class="tasks-select" id="task-status-filter">
+          <option value="">All</option>
+          <option value="todo">Todo</option>
+          <option value="in_progress">In Progress</option>
+          <option value="done">Done</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="tasks-field">
+        <label for="task-priority-filter">Priority</label>
+        <select class="tasks-select" id="task-priority-filter">
+          <option value="">All</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+      <div class="tasks-field">
+        <label for="task-tag-filter">Tag</label>
+        <input class="tasks-input" id="task-tag-filter" type="text" placeholder="Filter by tag">
+      </div>
+      <div class="tasks-field">
+        <label for="task-sort">Sort</label>
+        <select class="tasks-select" id="task-sort">
+          <option value="">Default</option>
+          <option value="created_at">Created At</option>
+          <option value="-created_at">Created At (Newest)</option>
+          <option value="due_at">Due At</option>
+          <option value="-due_at">Due At (Latest)</option>
+          <option value="priority">Priority</option>
+          <option value="-priority">Priority (Highest)</option>
+          <option value="title">Title</option>
+          <option value="-title">Title (Reverse)</option>
+        </select>
+      </div>
+      <button class="tasks-btn" id="new-task-btn" type="button">New Task</button>
+    </section>
+    <div class="tasks-layout">
+      <section class="tasks-panel" aria-label="Task list">
+        <h2>Tasks</h2>
+        <div class="tasks-list" id="task-list" role="list" aria-label="Tasks"></div>
+        <div class="tasks-empty" id="task-list-empty" hidden>No tasks found.</div>
+        <div class="tasks-error" id="task-list-error" hidden>
+          <p>Failed to load tasks.</p>
+          <button class="tasks-btn tasks-btn-secondary" id="task-retry" type="button">Retry</button>
+        </div>
+      </section>
+      <section class="tasks-panel" id="task-detail" aria-label="Task detail">
+        <div class="tasks-tabs" role="tablist" aria-label="Task detail tabs">
+          <button class="tasks-tab" id="tab-overview" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+          <button class="tasks-tab" id="tab-run-log" type="button" role="tab" data-tab="run-log" aria-selected="false">Run Log</button>
+          <button class="tasks-tab" id="tab-artifacts" type="button" role="tab" data-tab="artifacts" aria-selected="false">Artifacts</button>
+          <button class="tasks-tab" id="tab-notes" type="button" role="tab" data-tab="notes" aria-selected="false">Notes</button>
+        </div>
+        <div data-panel="overview" role="tabpanel">
+          <form class="tasks-form">
+            <div class="tasks-field">
+              <label for="task-detail-title">Title</label>
+              <input class="tasks-input" id="task-detail-title" type="text">
+            </div>
+            <div class="tasks-field">
+              <label for="task-detail-description">Description</label>
+              <textarea class="tasks-textarea" id="task-detail-description"></textarea>
+            </div>
+            <div class="tasks-field">
+              <label for="task-detail-status">Status</label>
+              <select class="tasks-select" id="task-detail-status">
+                <option value=""></option>
+                <option value="todo">Todo</option>
+                <option value="in_progress">In Progress</option>
+                <option value="done">Done</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+            <div class="tasks-field">
+              <label for="task-detail-priority">Priority</label>
+              <select class="tasks-select" id="task-detail-priority">
+                <option value=""></option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+            <div class="tasks-field">
+              <label for="task-detail-tags">Tags</label>
+              <input class="tasks-input" id="task-detail-tags" type="text" placeholder="Comma-separated tags">
+            </div>
+            <div class="tasks-field">
+              <label for="task-detail-due">Due</label>
+              <input class="tasks-input" id="task-detail-due" type="datetime-local">
+            </div>
+            <div class="tasks-actions">
+              <button class="tasks-btn" id="task-save-btn" type="button">Save</button>
+              <button class="tasks-btn tasks-btn-danger" id="task-delete-btn" type="button">Delete</button>
+            </div>
+          </form>
+        </div>
+        <div data-panel="run-log" role="tabpanel" hidden>
+          <ul class="tasks-sublist" id="run-event-list"></ul>
+          <div class="tasks-inline-form">
+            <div class="tasks-field">
+              <label for="run-event-type">Event Type</label>
+              <input class="tasks-input" id="run-event-type" type="text" placeholder="Event type">
+            </div>
+            <div class="tasks-field">
+              <label for="run-event-severity">Severity</label>
+              <select class="tasks-select" id="run-event-severity">
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+                <option value="error">Error</option>
+                <option value="success">Success</option>
+              </select>
+            </div>
+            <div class="tasks-field">
+              <label for="run-event-content">Content</label>
+              <textarea class="tasks-textarea" id="run-event-content"></textarea>
+            </div>
+            <div class="tasks-actions">
+              <button class="tasks-btn" id="run-event-add" type="button">Add Event</button>
+            </div>
+          </div>
+        </div>
+        <div data-panel="artifacts" role="tabpanel" hidden>
+          <ul class="tasks-sublist" id="task-artifact-list"></ul>
+          <div class="tasks-inline-form">
+            <div class="tasks-field">
+              <label for="artifact-name-input">Artifact Name</label>
+              <input class="tasks-input" id="artifact-name-input" type="text">
+            </div>
+            <div class="tasks-field">
+              <label for="artifact-media-type-input">Media Type</label>
+              <input class="tasks-input" id="artifact-media-type-input" type="text">
+            </div>
+            <div class="tasks-field">
+              <label for="artifact-text-input">Text</label>
+              <textarea class="tasks-textarea" id="artifact-text-input"></textarea>
+            </div>
+            <div class="tasks-actions">
+              <button class="tasks-btn" id="artifact-create-btn" type="button">Create Artifact</button>
+            </div>
+          </div>
+        </div>
+        <div data-panel="notes" role="tabpanel" hidden>
+          <ul class="tasks-sublist" id="task-notes-list"></ul>
+        </div>
+      </section>
+    </div>
+    <dialog class="tasks-dialog" id="new-task-dialog" aria-labelledby="new-task-dialog-title">
+      <h2 id="new-task-dialog-title">New Task</h2>
+      <form class="tasks-form" method="dialog">
+        <div class="tasks-field">
+          <label for="new-task-title">Title</label>
+          <input class="tasks-input" id="new-task-title" type="text">
+        </div>
+        <div class="tasks-field">
+          <label for="new-task-description">Description</label>
+          <textarea class="tasks-textarea" id="new-task-description"></textarea>
+        </div>
+        <div class="tasks-field">
+          <label for="new-task-status">Status</label>
+          <select class="tasks-select" id="new-task-status">
+            <option value=""></option>
+            <option value="todo">Todo</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="tasks-field">
+          <label for="new-task-priority">Priority</label>
+          <select class="tasks-select" id="new-task-priority">
+            <option value=""></option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+        <div class="tasks-field">
+          <label for="new-task-tags">Tags</label>
+          <input class="tasks-input" id="new-task-tags" type="text" placeholder="Comma-separated tags">
+        </div>
+        <div class="tasks-field">
+          <label for="new-task-due">Due</label>
+          <input class="tasks-input" id="new-task-due" type="datetime-local">
+        </div>
+        <div class="tasks-actions">
+          <button class="tasks-btn" type="button" data-action="new-task-submit">Create</button>
+          <button class="tasks-btn tasks-btn-secondary" type="button" data-action="new-task-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="tasks-dialog" id="task-delete-confirm" aria-labelledby="task-delete-confirm-title">
+      <h2 id="task-delete-confirm-title">Delete Task</h2>
+      <p>Are you sure you want to delete this task? This action cannot be undone.</p>
+      <div class="tasks-actions">
+        <button class="tasks-btn tasks-btn-danger" type="button" data-action="delete-confirm">Delete</button>
+        <button class="tasks-btn tasks-btn-secondary" type="button" data-action="delete-cancel">Cancel</button>
+      </div>
+    </dialog>
+  </main>
+</sh-app-shell>

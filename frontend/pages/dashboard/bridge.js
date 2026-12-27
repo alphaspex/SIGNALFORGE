@@ -1,0 +1,129 @@
+(function () {
+  'use strict';
+
+  async function parseJsonSafe(response) {
+    try {
+      var parsed = await response.json();
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function isErrorResponse(response, parsed) {
+    if (!response.ok) return true;
+    if (parsed && parsed.error) {
+      if (typeof parsed.status_code === 'number') return parsed.status_code >= 400;
+      return true;
+    }
+    return false;
+  }
+
+  function makeErrorPayload(response, parsed) {
+    return {
+      error: (parsed && parsed.error) || ('Request failed: ' + response.status),
+      status_code: (parsed && parsed.status_code) || response.status
+    };
+  }
+
+  function makeExceptionPayload(err) {
+    return {
+      error: err && err.message ? String(err.message) : String(err),
+      status_code: 0
+    };
+  }
+
+  function pickFields(payload, allowed) {
+    var body = {};
+    if (!payload || typeof payload !== 'object') return body;
+    for (var i = 0; i < allowed.length; i++) {
+      var key = allowed[i];
+      if (Object.prototype.hasOwnProperty.call(payload, key) && payload[key] !== undefined) {
+        body[key] = payload[key];
+      }
+    }
+    return body;
+  }
+
+  if (typeof tk.registerEndpoint === 'function') {
+    tk.registerEndpoint('dashboard_ops.get_dashboard', '/api/dashboard', {}, 'dashboard_ops.get_dashboard', { method: 'GET' });
+    tk.registerEndpoint('task_create_ops.create_task', '/api/tasks', { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, 'task_create_ops.create_task', { method: 'POST' });
+    tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', tags: 'list?', pinned: 'boolean?' }, 'note_write_ops.create_note', { method: 'POST' });
+    tk.registerEndpoint('export_ops.export_all', '/api/export', {}, 'export_ops.export_all', { method: 'GET' });
+  }
+
+  if (typeof tk.registerRoute === 'function') {
+    tk.registerRoute('dashboard_ops.get_dashboard', 'dashboard_ops.get_dashboard');
+    tk.registerRoute('task_create_ops.create_task', 'task_create_ops.create_task');
+    tk.registerRoute('note_write_ops.create_note', 'note_write_ops.create_note');
+    tk.registerRoute('export_ops.export_all', 'export_ops.export_all');
+  }
+
+  if (typeof tk.registerValidator === 'function') {
+    tk.registerValidator(function (payload, signal) {
+      if (payload === undefined || payload === null) return { ok: true };
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { ok: false, error: 'Payload must be an object', status_code: 400 };
+      }
+      return { ok: true };
+    });
+  }
+
+  tk.listen('dashboard_ops.get_dashboard', async function (payload) {
+    try {
+      var response = await fetch('/api/dashboard', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+      var parsed = await parseJsonSafe(response);
+      if (isErrorResponse(response, parsed)) {
+        tk.emit('dashboard_ops.get_dashboard.error', makeErrorPayload(response, parsed));
+        return;
+      }
+      tk.emit('dashboard_ops.get_dashboard.result', parsed);
+    } catch (err) {
+      tk.emit('dashboard_ops.get_dashboard.error', makeExceptionPayload(err));
+    }
+  });
+
+  tk.listen('task_create_ops.create_task', async function (payload) {
+    try {
+      var body = pickFields(payload || {}, ['title', 'description', 'status', 'priority', 'tags', 'due_at']);
+      var response = await fetch('/api/tasks', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
+      var parsed = await parseJsonSafe(response);
+      if (isErrorResponse(response, parsed)) {
+        tk.emit('task_create_ops.create_task.error', makeErrorPayload(response, parsed));
+        return;
+      }
+      tk.emit('task_create_ops.create_task.result', parsed);
+    } catch (err) {
+      tk.emit('task_create_ops.create_task.error', makeExceptionPayload(err));
+    }
+  });
+
+  tk.listen('note_write_ops.create_note', async function (payload) {
+    try {
+      var body = pickFields(payload || {}, ['title', 'body', 'tags', 'pinned']);
+      var response = await fetch('/api/notes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
+      var parsed = await parseJsonSafe(response);
+      if (isErrorResponse(response, parsed)) {
+        tk.emit('note_write_ops.create_note.error', makeErrorPayload(response, parsed));
+        return;
+      }
+      tk.emit('note_write_ops.create_note.result', parsed);
+    } catch (err) {
+      tk.emit('note_write_ops.create_note.error', makeExceptionPayload(err));
+    }
+  });
+
+  tk.listen('export_ops.export_all', async function (payload) {
+    try {
+      var response = await fetch('/api/export', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+      var parsed = await parseJsonSafe(response);
+      if (isErrorResponse(response, parsed)) {
+        tk.emit('export_ops.export_all.error', makeErrorPayload(response, parsed));
+        return;
+      }
+      tk.emit('export_ops.export_all.result', parsed);
+    } catch (err) {
+      tk.emit('export_ops.export_all.error', makeExceptionPayload(err));
+    }
+  });
+})();

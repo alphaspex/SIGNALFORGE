@@ -1,0 +1,156 @@
+<style>
+.artifacts-page{font-family:system-ui,sans-serif;color:var(--sh-text);background:var(--sh-bg);padding:var(--sh-spacing);box-sizing:border-box;max-width:1200px;margin:0 auto;width:100%}
+.artifacts-page *{box-sizing:border-box}
+.artifacts-heading{margin:0 0 var(--sh-spacing-sm);font-size:22px;line-height:1.2}
+.artifacts-subtitle{margin:0 0 var(--sh-spacing);color:var(--sh-text-muted);font-size:14px}
+.artifacts-section{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);margin-bottom:var(--sh-spacing)}
+.artifacts-section h2{margin:0 0 var(--sh-spacing);font-size:16px}
+.artifacts-toolbar{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);align-items:end}
+.artifacts-field{display:flex;flex-direction:column;gap:4px;flex:1 1 180px;min-width:0}
+.artifacts-field label{font-size:13px;color:var(--sh-text-muted)}
+.artifacts-input,.artifacts-select,.artifacts-textarea{width:100%;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) 10px;font:inherit}
+.artifacts-input:focus,.artifacts-select:focus,.artifacts-textarea:focus{outline:2px solid var(--sh-accent);outline-offset:1px}
+.artifacts-textarea{min-height:110px;resize:vertical}
+.artifacts-table-wrap{overflow-x:auto}
+.artifacts-table{width:100%;border-collapse:collapse;min-width:640px}
+.artifacts-table th,.artifacts-table td{text-align:left;padding:var(--sh-spacing-sm) 10px;border-bottom:1px solid var(--sh-border);vertical-align:top}
+.artifacts-table th{color:var(--sh-text-muted);font-size:13px;font-weight:600}
+.artifacts-empty,.artifacts-error{padding:var(--sh-spacing);color:var(--sh-text-muted);text-align:center}
+.artifacts-error{color:var(--sh-danger);display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);align-items:center;justify-content:center}
+.artifacts-pagination{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);align-items:center;justify-content:space-between;margin-top:var(--sh-spacing)}
+.artifacts-pagination-group{display:flex;gap:var(--sh-spacing-sm);align-items:center;flex-wrap:wrap}
+.artifacts-btn{background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) 14px;font:inherit;cursor:pointer}
+.artifacts-btn:hover{border-color:var(--sh-accent)}
+.artifacts-btn:disabled{opacity:.5;cursor:not-allowed}
+.artifacts-btn-primary{background:var(--sh-accent);color:var(--sh-accent-text);border-color:var(--sh-accent)}
+.artifacts-btn-danger{background:var(--sh-danger);color:var(--sh-accent-text);border-color:var(--sh-danger)}
+.artifacts-form{display:grid;grid-template-columns:1fr 1fr;gap:var(--sh-spacing-sm)}
+.artifacts-form .artifacts-field-full{grid-column:1/-1}
+.artifacts-form-error{background:var(--sh-surface-2);border:1px solid var(--sh-danger);color:var(--sh-danger);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) 10px;margin-bottom:var(--sh-spacing)}
+.artifacts-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:var(--sh-spacing);z-index:50}
+.artifacts-modal-overlay[hidden]{display:none}
+.artifacts-modal{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);box-shadow:var(--sh-shadow);width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;padding:var(--sh-spacing)}
+.artifacts-modal h2{margin:0 0 var(--sh-spacing-sm);font-size:18px}
+.artifacts-preview{flex:1;overflow:auto;background:var(--sh-surface-2);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing);white-space:pre-wrap;word-break:break-word;color:var(--sh-text);margin:0 0 var(--sh-spacing);min-height:160px}
+.artifacts-modal-actions{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);justify-content:flex-end}
+.artifacts-dialog{background:var(--sh-surface);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius);box-shadow:var(--sh-shadow);padding:var(--sh-spacing);width:min(440px,calc(100vw - 32px))}
+.artifacts-dialog::backdrop{background:rgba(0,0,0,.65)}
+.artifacts-dialog h2{margin:0 0 var(--sh-spacing-sm);font-size:18px}
+.artifacts-dialog p{color:var(--sh-text-muted);margin:0 0 var(--sh-spacing)}
+@media(max-width:640px){.artifacts-form{grid-template-columns:1fr}.artifacts-page{padding:var(--sh-spacing-sm)}.artifacts-toolbar{flex-direction:column;align-items:stretch}.artifacts-pagination{justify-content:center}}
+</style>
+<sh-app-shell>
+  <sh-sidebar slot="sidebar" active-page="artifacts"></sh-sidebar>
+  <sh-topbar slot="topbar"></sh-topbar>
+  <sh-toast-host slot="toast-host"></sh-toast-host>
+  <main class="artifacts-page">
+    <h1 class="artifacts-heading">Artifacts</h1>
+    <p class="artifacts-subtitle">Browse, create, preview and manage artifacts.</p>
+
+    <section class="artifacts-section" aria-label="Artifact filters">
+      <h2>Filters</h2>
+      <div class="artifacts-toolbar">
+        <div class="artifacts-field">
+          <label for="artifact-search">Search artifacts</label>
+          <input id="artifact-search" class="artifacts-input" type="search" role="searchbox" placeholder="Search artifacts">
+        </div>
+        <div class="artifacts-field">
+          <label for="artifact-media-filter">Media type</label>
+          <select id="artifact-media-filter" class="artifacts-select" role="combobox">
+            <option value="">All media types</option>
+            <option value="text">text</option>
+            <option value="image">image</option>
+            <option value="audio">audio</option>
+            <option value="video">video</option>
+            <option value="application">application</option>
+          </select>
+        </div>
+        <div class="artifacts-field">
+          <label for="artifact-task-filter">Task ID</label>
+          <input id="artifact-task-filter" class="artifacts-input" type="number" role="spinbutton" placeholder="Task ID">
+        </div>
+      </div>
+    </section>
+
+    <section class="artifacts-section" aria-label="Artifacts list">
+      <h2>Artifacts</h2>
+      <div class="artifacts-table-wrap">
+        <table id="artifact-list" class="artifacts-table" role="table">
+          <thead>
+            <tr><th scope="col">Name</th><th scope="col">Media type</th><th scope="col">Size</th><th scope="col">Task</th><th scope="col">Created</th><th scope="col">Actions</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="artifact-list-empty" class="artifacts-empty" hidden>No artifacts found</div>
+      <div id="artifact-list-error" class="artifacts-error" role="alert" hidden>
+        <span class="artifacts-error-text">Failed to load artifacts.</span>
+        <button id="artifact-retry" class="artifacts-btn" type="button">Retry</button>
+      </div>
+      <div class="artifacts-pagination">
+        <span id="artifact-page-info">Page 1 of 1</span>
+        <div class="artifacts-pagination-group">
+          <button id="artifact-prev" class="artifacts-btn" type="button">Previous</button>
+          <button id="artifact-next" class="artifacts-btn" type="button">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="artifacts-section" aria-label="Create artifact">
+      <h2>Create Artifact</h2>
+      <div id="artifact-create-error" class="artifacts-form-error" role="alert" hidden></div>
+      <form id="artifact-create-form" class="artifacts-form">
+        <div class="artifacts-field">
+          <label for="artifact-name-input">Name</label>
+          <input id="artifact-name-input" class="artifacts-input" type="text" name="name" required>
+        </div>
+        <div class="artifacts-field">
+          <label for="artifact-media-type-input">Media type</label>
+          <select id="artifact-media-type-input" class="artifacts-select" name="media_type">
+            <option value="">Select media type</option>
+            <option value="text">text</option>
+            <option value="image">image</option>
+            <option value="audio">audio</option>
+            <option value="video">video</option>
+            <option value="application">application</option>
+          </select>
+        </div>
+        <div class="artifacts-field">
+          <label for="artifact-task-id-input">Task ID</label>
+          <input id="artifact-task-id-input" class="artifacts-input" type="number" name="task_id" placeholder="Task ID">
+        </div>
+        <div class="artifacts-field">
+          <label for="artifact-file-input">File</label>
+          <input id="artifact-file-input" class="artifacts-input" type="file" name="file" accept=".txt,.md,.json,.csv,text/plain">
+        </div>
+        <div class="artifacts-field artifacts-field-full">
+          <label for="artifact-text-input">Text content</label>
+          <textarea id="artifact-text-input" class="artifacts-textarea" name="text_content" placeholder="Text content"></textarea>
+        </div>
+        <div class="artifacts-field-full">
+          <button id="artifact-create-btn" class="artifacts-btn artifacts-btn-primary" type="submit">Create Artifact</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="artifact-preview-modal" class="artifacts-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="artifact-preview-title" hidden>
+      <div class="artifacts-modal">
+        <h2 id="artifact-preview-title">Artifact Preview</h2>
+        <pre id="artifact-preview-content" class="artifacts-preview"></pre>
+        <div class="artifacts-modal-actions">
+          <button id="artifact-download-btn" class="artifacts-btn" type="button">Download</button>
+          <button id="artifact-preview-close" class="artifacts-btn artifacts-btn-primary" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="artifact-delete-confirm" class="artifacts-dialog" aria-labelledby="artifact-delete-title">
+      <h2 id="artifact-delete-title">Delete Artifact</h2>
+      <p id="artifact-delete-message"></p>
+      <div class="artifacts-modal-actions">
+        <button id="artifact-delete-cancel" class="artifacts-btn" type="button">Cancel</button>
+        <button id="artifact-delete-confirm-btn" class="artifacts-btn artifacts-btn-danger" type="button">Delete</button>
+      </div>
+    </dialog>
+  </main>
+</sh-app-shell>

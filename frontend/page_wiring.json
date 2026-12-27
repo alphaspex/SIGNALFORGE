@@ -1,0 +1,641 @@
+{
+  "artifacts": {
+    "endpoints": {
+      "artifact_create_ops.create_artifact": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "artifact_create_ops.create_artifact",
+        "schema": {},
+        "url": "/api/artifacts"
+      },
+      "artifact_detail_ops.delete_artifact": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "artifact_detail_ops.delete_artifact",
+        "schema": {},
+        "url": "/api/artifacts/{id}"
+      },
+      "artifact_detail_ops.get_artifact": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "artifact_detail_ops.get_artifact",
+        "schema": {},
+        "url": "/api/artifacts/{id}"
+      },
+      "artifact_list_ops.list_artifacts": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "artifact_list_ops.list_artifacts",
+        "schema": {},
+        "url": "/api/artifacts"
+      }
+    },
+    "routes": [
+      {
+        "from": "artifact_list_ops.list_artifacts",
+        "to": "artifact_list_ops.list_artifacts_result"
+      },
+      {
+        "from": "artifact_create_ops.create_artifact",
+        "to": "artifact_create_ops.create_artifact_result"
+      },
+      {
+        "from": "artifact_detail_ops.get_artifact",
+        "to": "artifact_detail_ops.get_artifact_result"
+      },
+      {
+        "from": "artifact_detail_ops.delete_artifact",
+        "to": "artifact_detail_ops.delete_artifact_result"
+      }
+    ],
+    "rules": []
+  },
+  "dashboard": {
+    "endpoints": {
+      "dashboard_ops.get_dashboard": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "dashboard_ops.get_dashboard",
+        "schema": {},
+        "url": "/api/dashboard"
+      },
+      "export_ops.export_all": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "export_ops.export_all",
+        "schema": {},
+        "url": "/api/export"
+      },
+      "note_write_ops.create_note": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "note_write_ops.create_note",
+        "schema": {},
+        "url": "/api/notes"
+      },
+      "task_create_ops.create_task": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "task_create_ops.create_task",
+        "schema": {},
+        "url": "/api/tasks"
+      }
+    },
+    "routes": [
+      {
+        "from": "dashboard_ops.get_dashboard",
+        "to": "dashboard_ops.get_dashboard"
+      },
+      {
+        "from": "task_create_ops.create_task",
+        "to": "task_create_ops.create_task"
+      },
+      {
+        "from": "note_write_ops.create_note",
+        "to": "note_write_ops.create_note"
+      },
+      {
+        "from": "export_ops.export_all",
+        "to": "export_ops.export_all"
+      }
+    ],
+    "rules": [
+      {
+        "fn": "payload_must_be_object_if_present",
+        "route_id": "dashboard_ops.get_dashboard"
+      },
+      {
+        "fn": "payload_must_be_object_if_present",
+        "route_id": "task_create_ops.create_task"
+      },
+      {
+        "fn": "payload_must_be_object_if_present",
+        "route_id": "note_write_ops.create_note"
+      },
+      {
+        "fn": "payload_must_be_object_if_present",
+        "route_id": "export_ops.export_all"
+      }
+    ]
+  },
+  "notes": {
+    "endpoints": {
+      "note_detail_ops.delete_note": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "note_detail_ops.delete_note",
+        "schema": {},
+        "url": "/api/notes/{id}"
+      },
+      "note_detail_ops.get_note": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "note_detail_ops.get_note",
+        "schema": {},
+        "url": "/api/notes/{id}"
+      },
+      "note_list_ops.list_notes": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "note_list_ops.list_notes",
+        "schema": {},
+        "url": "/api/notes"
+      },
+      "note_write_ops.create_note": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "note_write_ops.create_note",
+        "schema": {},
+        "url": "/api/notes"
+      },
+      "note_write_ops.update_note": {
+        "credentials": null,
+        "headers": null,
+        "method": "PUT",
+        "route_id": "note_write_ops.update_note",
+        "schema": {},
+        "url": "/api/notes/{id}"
+      }
+    },
+    "routes": [
+      {
+        "from": "note_list_ops.list_notes",
+        "to": "note_list_ops.list_notes"
+      },
+      {
+        "from": "note_detail_ops.get_note",
+        "to": "note_detail_ops.get_note"
+      },
+      {
+        "from": "note_write_ops.create_note",
+        "to": "note_write_ops.create_note"
+      },
+      {
+        "from": "note_write_ops.update_note",
+        "to": "note_write_ops.update_note"
+      },
+      {
+        "from": "note_detail_ops.delete_note",
+        "to": "note_detail_ops.delete_note"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "pinned true/false only; page integer >=1",
+        "signal": "note_list_ops.list_notes"
+      },
+      {
+        "rule": "id int>0 else 400",
+        "signal": "note_detail_ops.get_note"
+      },
+      {
+        "rule": "title required non-empty trimmed <=500; body <=100000; tags <=20 items; pinned boolean",
+        "signal": "note_write_ops.create_note"
+      },
+      {
+        "rule": "id int>0 else 400; title if present non-empty <=500; body <=100000; tags <=20 items; pinned boolean",
+        "signal": "note_write_ops.update_note"
+      },
+      {
+        "rule": "id int>0 else 400",
+        "signal": "note_detail_ops.delete_note"
+      }
+    ]
+  },
+  "run-log": {
+    "endpoints": {
+      "run_event_list_ops.list_run_events": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "run_event_list_ops.list_run_events",
+        "schema": {},
+        "url": "/api/run-events"
+      }
+    },
+    "routes": [
+      {
+        "from": "run_event_list_ops.list_run_events",
+        "to": "runlog:list-result"
+      }
+    ],
+    "rules": [
+      {
+        "route_id": "run_event_list_ops.list_run_events",
+        "rule": "page if present must be positive integer; task_id if present must be integer; type/severity/date_from/date_to if present must be strings",
+        "signal": "run_event_list_ops.list_run_events"
+      },
+      {
+        "route_id": "run_event_list_ops.list_run_events",
+        "rule": "include only present/non-empty query inputs task_id,type,severity,date_from,date_to,page; no body",
+        "signal": "run_event_list_ops.list_run_events"
+      },
+      {
+        "route_id": "run_event_list_ops.list_run_events",
+        "rule": "on HTTP/network/parse error emit runlog:list-result with items:[],page:payload.page||1,page_size:0,pages:1,total:0,status_code:response status||500,error:message",
+        "signal": "run_event_list_ops.list_run_events"
+      }
+    ]
+  },
+  "settings": {
+    "endpoints": {
+      "export_ops.export_all": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "export_ops.export_all",
+        "schema": {},
+        "url": "/api/export"
+      },
+      "import_ops.import_document": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "import_ops.import_document",
+        "schema": {},
+        "url": "/api/import"
+      },
+      "import_ops.preview_import": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "import_ops.preview_import",
+        "schema": {},
+        "url": "/api/import/preview"
+      },
+      "profile_ops.get_profile": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "profile_ops.get_profile",
+        "schema": {},
+        "url": "/api/profile"
+      },
+      "profile_ops.update_profile": {
+        "credentials": null,
+        "headers": null,
+        "method": "PUT",
+        "route_id": "profile_ops.update_profile",
+        "schema": {},
+        "url": "/api/profile"
+      },
+      "reset_ops.reset_all": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "reset_ops.reset_all",
+        "schema": {},
+        "url": "/api/reset"
+      },
+      "settings_ops.get_settings": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "settings_ops.get_settings",
+        "schema": {},
+        "url": "/api/settings"
+      },
+      "settings_ops.update_settings": {
+        "credentials": null,
+        "headers": null,
+        "method": "PUT",
+        "route_id": "settings_ops.update_settings",
+        "schema": {},
+        "url": "/api/settings"
+      }
+    },
+    "routes": [
+      {
+        "from": "profile_ops.get_profile",
+        "to": "profile_ops.get_profile:result"
+      },
+      {
+        "from": "profile_ops.update_profile",
+        "to": "profile_ops.update_profile:result"
+      },
+      {
+        "from": "settings_ops.get_settings",
+        "to": "settings_ops.get_settings:result"
+      },
+      {
+        "from": "settings_ops.update_settings",
+        "to": "settings_ops.update_settings:result"
+      },
+      {
+        "from": "export_ops.export_all",
+        "to": "export_ops.export_all:result"
+      },
+      {
+        "from": "import_ops.preview_import",
+        "to": "import_ops.preview_import:result"
+      },
+      {
+        "from": "import_ops.import_document",
+        "to": "import_ops.import_document:result"
+      },
+      {
+        "from": "reset_ops.reset_all",
+        "to": "reset_ops.reset_all:result"
+      }
+    ],
+    "rules": [
+      {
+        "route_id": "profile_ops.get_profile",
+        "rule": "no body",
+        "signal": "profile_ops.get_profile"
+      },
+      {
+        "route_id": "profile_ops.update_profile",
+        "rule": "name and description optional strings",
+        "signal": "profile_ops.update_profile"
+      },
+      {
+        "route_id": "settings_ops.get_settings",
+        "rule": "no body",
+        "signal": "settings_ops.get_settings"
+      },
+      {
+        "route_id": "settings_ops.update_settings",
+        "rule": "theme and density optional strings",
+        "signal": "settings_ops.update_settings"
+      },
+      {
+        "route_id": "export_ops.export_all",
+        "rule": "no body",
+        "signal": "export_ops.export_all"
+      },
+      {
+        "route_id": "import_ops.preview_import",
+        "rule": "document required object",
+        "signal": "import_ops.preview_import"
+      },
+      {
+        "route_id": "import_ops.import_document",
+        "rule": "document required object",
+        "signal": "import_ops.import_document"
+      },
+      {
+        "route_id": "reset_ops.reset_all",
+        "rule": "confirmation required string",
+        "signal": "reset_ops.reset_all"
+      }
+    ]
+  },
+  "shared": {
+    "endpoints": {
+      "health_ops.get_health": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "health_ops.get_health",
+        "schema": {},
+        "url": "/health"
+      },
+      "profile_ops.get_profile": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "profile_ops.get_profile",
+        "schema": {},
+        "url": "/api/profile"
+      },
+      "search_ops.search": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "search_ops.search",
+        "schema": {},
+        "url": "/api/search"
+      },
+      "settings_ops.get_settings": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "settings_ops.get_settings",
+        "schema": {},
+        "url": "/api/settings"
+      },
+      "settings_ops.update_settings": {
+        "credentials": null,
+        "headers": null,
+        "method": "PUT",
+        "route_id": "settings_ops.update_settings",
+        "schema": {},
+        "url": "/api/settings"
+      }
+    },
+    "routes": [
+      {
+        "from": "profile_ops.get_profile",
+        "to": "profile_ops.get_profile"
+      },
+      {
+        "from": "health_ops.get_health",
+        "to": "health_ops.get_health"
+      },
+      {
+        "from": "search_ops.search",
+        "to": "search_ops.search"
+      },
+      {
+        "from": "settings_ops.get_settings",
+        "to": "settings_ops.get_settings"
+      },
+      {
+        "from": "settings_ops.update_settings",
+        "to": "settings_ops.update_settings"
+      }
+    ],
+    "rules": [
+      {
+        "route_id": "search_ops.search",
+        "rule": "q string required non-empty",
+        "signal": "search_ops.search"
+      },
+      {
+        "route_id": "settings_ops.update_settings",
+        "rule": "require_at_least_one_of_theme_density; theme_in_light_dark_system; density_in_comfortable_compact; reject_non_string_values",
+        "signal": "settings_ops.update_settings"
+      },
+      {
+        "route_id": "profile_ops.get_profile",
+        "rule": "no_inputs",
+        "signal": "profile_ops.get_profile"
+      },
+      {
+        "route_id": "health_ops.get_health",
+        "rule": "no_inputs",
+        "signal": "health_ops.get_health"
+      },
+      {
+        "route_id": "settings_ops.get_settings",
+        "rule": "no_inputs",
+        "signal": "settings_ops.get_settings"
+      },
+      {
+        "route_id": "profile_ops.get_profile",
+        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState agent_profile",
+        "signal": "profile_ops.get_profile"
+      },
+      {
+        "route_id": "health_ops.get_health",
+        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState health_status",
+        "signal": "health_ops.get_health"
+      },
+      {
+        "route_id": "search_ops.search",
+        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState global_search_query",
+        "signal": "search_ops.search"
+      },
+      {
+        "route_id": "settings_ops.get_settings",
+        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState theme",
+        "signal": "settings_ops.get_settings"
+      },
+      {
+        "route_id": "settings_ops.update_settings",
+        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState theme; success sets theme and density",
+        "signal": "settings_ops.update_settings"
+      }
+    ]
+  },
+  "tasks": {
+    "endpoints": {
+      "artifact_create_ops.create_artifact": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "artifact_create_ops.create_artifact",
+        "schema": {},
+        "url": "/api/artifacts"
+      },
+      "artifact_list_ops.list_artifacts": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "artifact_list_ops.list_artifacts",
+        "schema": {},
+        "url": "/api/artifacts"
+      },
+      "note_list_ops.list_notes": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "note_list_ops.list_notes",
+        "schema": {},
+        "url": "/api/notes"
+      },
+      "run_event_create_ops.create_run_event": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "run_event_create_ops.create_run_event",
+        "schema": {},
+        "url": "/api/run-events"
+      },
+      "run_event_list_ops.list_run_events": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "run_event_list_ops.list_run_events",
+        "schema": {},
+        "url": "/api/run-events"
+      },
+      "task_create_ops.create_task": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "task_create_ops.create_task",
+        "schema": {},
+        "url": "/api/tasks"
+      },
+      "task_delete_ops.delete_task": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "task_delete_ops.delete_task",
+        "schema": {},
+        "url": "/api/tasks/{id}"
+      },
+      "task_detail_ops.get_task": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "task_detail_ops.get_task",
+        "schema": {},
+        "url": "/api/tasks/{id}"
+      },
+      "task_detail_ops.update_task": {
+        "credentials": null,
+        "headers": null,
+        "method": "PUT",
+        "route_id": "task_detail_ops.update_task",
+        "schema": {},
+        "url": "/api/tasks/{id}"
+      },
+      "task_list_ops.list_tasks": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "task_list_ops.list_tasks",
+        "schema": {},
+        "url": "/api/tasks"
+      }
+    },
+    "routes": [
+      {
+        "from": "task_list_ops.list_tasks",
+        "to": "task_list_ops.list_tasks"
+      },
+      {
+        "from": "task_create_ops.create_task",
+        "to": "task_create_ops.create_task"
+      },
+      {
+        "from": "task_detail_ops.get_task",
+        "to": "task_detail_ops.get_task"
+      },
+      {
+        "from": "task_detail_ops.update_task",
+        "to": "task_detail_ops.update_task"
+      },
+      {
+        "from": "task_delete_ops.delete_task",
+        "to": "task_delete_ops.delete_task"
+      },
+      {
+        "from": "run_event_list_ops.list_run_events",
+        "to": "run_event_list_ops.list_run_events"
+      },
+      {
+        "from": "run_event_create_ops.create_run_event",
+        "to": "run_event_create_ops.create_run_event"
+      },
+      {
+        "from": "artifact_list_ops.list_artifacts",
+        "to": "artifact_list_ops.list_artifacts"
+      },
+      {
+        "from": "artifact_create_ops.create_artifact",
+        "to": "artifact_create_ops.create_artifact"
+      },
+      {
+        "from": "note_list_ops.list_notes",
+        "to": "note_list_ops.list_notes"
+      }
+    ],
+    "rules": []
+  }
+}

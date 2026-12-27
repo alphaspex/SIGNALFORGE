@@ -1,0 +1,107 @@
+(function () {
+  'use strict';
+  if (typeof tk === 'undefined') return;
+
+  function showToast(message, type) {
+    if (typeof document === 'undefined' || typeof CustomEvent === 'undefined') return;
+    document.dispatchEvent(new CustomEvent('sh-toast', {
+      detail: { message: String(message || 'Request failed'), type: String(type || 'error') }
+    }));
+  }
+
+  function handleError(signal, result) {
+    var message = (result && result.error) ? String(result.error) : 'Request failed';
+    showToast(message, 'error');
+    if (signal === 'health_ops.get_health') {
+      tk.setState('health_status', { status: 'error', error: message, retryable: true });
+    } else if (signal === 'profile_ops.get_profile') {
+      tk.setState('agent_profile', { error: message, retryable: true });
+    } else if (signal === 'search_ops.search') {
+      tk.setState('global_search_query', { error: message, retryable: true });
+    } else if (signal === 'settings_ops.get_settings' || signal === 'settings_ops.update_settings') {
+      tk.setState('theme', { error: message, retryable: true });
+    }
+    return { ok: false, error: message, retryable: true };
+  }
+
+  function applyResult(signal, result) {
+    if (!result || result.error) return handleError(signal, result);
+    if (signal === 'profile_ops.get_profile') {
+      tk.setState('agent_profile', result);
+    } else if (signal === 'health_ops.get_health') {
+      tk.setState('health_status', result.status);
+    } else if (signal === 'search_ops.search') {
+      tk.setState('global_search_query', result);
+    } else if (signal === 'settings_ops.get_settings' || signal === 'settings_ops.update_settings') {
+      if (typeof result.theme === 'string') tk.setState('theme', result.theme);
+      if (typeof result.density === 'string') tk.setState('density', result.density);
+    }
+    return { ok: true };
+  }
+
+  tk.registerEndpoint('profile_ops.get_profile', '/api/profile', { inputs: {}, outputs: { id: 'int?', name: 'string?', description: 'string?', created_at: 'string?' } }, 'profile_ops.get_profile', { method: 'GET' });
+  tk.registerEndpoint('health_ops.get_health', '/health', { inputs: {}, outputs: { status: 'string' } }, 'health_ops.get_health', { method: 'GET' });
+  tk.registerEndpoint('search_ops.search', '/api/search', { inputs: { q: 'string' }, outputs: { tasks: 'list?', notes: 'list?', artifacts: 'list?', status_code: 'int', error: 'string?' } }, 'search_ops.search', { method: 'GET' });
+  tk.registerEndpoint('settings_ops.get_settings', '/api/settings', { inputs: {}, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.get_settings', { method: 'GET' });
+  tk.registerEndpoint('settings_ops.update_settings', '/api/settings', { inputs: { theme: 'string?', density: 'string?' }, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.update_settings', { method: 'PUT' });
+
+  tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
+  tk.registerRoute('health_ops.get_health', 'health_ops.get_health');
+  tk.registerRoute('search_ops.search', 'search_ops.search');
+  tk.registerRoute('settings_ops.get_settings', 'settings_ops.get_settings');
+  tk.registerRoute('settings_ops.update_settings', 'settings_ops.update_settings');
+
+  tk.registerValidator(function (payload, signal) {
+    var p = payload || {};
+    if (signal === 'search_ops.search') {
+      if (typeof p.q !== 'string' || !p.q.trim()) {
+        showToast('Search query is required', 'error');
+        return { ok: false, error: 'q is required and must be a non-empty string', retryable: true };
+      }
+      tk.setState('global_search_query', p.q);
+      return { ok: true };
+    }
+    if (signal === 'settings_ops.update_settings') {
+      var hasTheme = typeof p.theme !== 'undefined';
+      var hasDensity = typeof p.density !== 'undefined';
+      if (!hasTheme && !hasDensity) {
+        showToast('At least one of theme or density is required', 'error');
+        return { ok: false, error: 'require_at_least_one_of_theme_density', retryable: true };
+      }
+      if (hasTheme && (typeof p.theme !== 'string' || ['light', 'dark', 'system'].indexOf(p.theme) === -1)) {
+        showToast('Theme must be light, dark, or system', 'error');
+        return { ok: false, error: 'theme_in_light_dark_system', retryable: true };
+      }
+      if (hasDensity && (typeof p.density !== 'string' || ['comfortable', 'compact'].indexOf(p.density) === -1)) {
+        showToast('Density must be comfortable or compact', 'error');
+        return { ok: false, error: 'density_in_comfortable_compact', retryable: true };
+      }
+      if (hasTheme) tk.setState('theme', p.theme);
+      if (hasDensity) tk.setState('density', p.density);
+      return { ok: true };
+    }
+    if (signal === 'profile_ops.get_profile' || signal === 'health_ops.get_health' || signal === 'settings_ops.get_settings') {
+      return { ok: true };
+    }
+    return { ok: true };
+  });
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('sh-theme-change', function (event) {
+      var detail = (event && event.detail) || {};
+      if (typeof detail.theme === 'string') tk.setState('theme', detail.theme);
+      if (typeof detail.density === 'string') tk.setState('density', detail.density);
+    });
+    document.addEventListener('sh-global-search', function (event) {
+      var detail = (event && event.detail) || {};
+      if (typeof detail.q === 'string') tk.setState('global_search_query', detail.q);
+    });
+    document.addEventListener('sh-toast', function (event) {
+      var detail = (event && event.detail) || {};
+      if (detail && detail.error) handleError('health_ops.get_health', detail);
+    });
+  }
+
+  tk.applyResult = applyResult;
+  tk.handleError = handleError;
+})();

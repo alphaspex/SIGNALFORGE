@@ -1,0 +1,23 @@
+services:
+  agent-ops-console:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-ops-console
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PORT: "8080"
+      # Inside the container the server must bind 0.0.0.0 for Docker port
+      # publishing to reach it; the host side is bound to 127.0.0.1 above,
+      # so the service remains localhost-only by default.
+      HOST: "0.0.0.0"
+      AGENT_PASSCODE: "${AGENT_PASSCODE:-}"
+      DB_FILE: "/tmp/agent-ops/agent_ops.db"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/_framework/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
