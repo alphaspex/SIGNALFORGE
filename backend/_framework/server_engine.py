@@ -376,7 +376,7 @@ class ServerEngine:
             raw_routes = svc_entry.get("raw_routes") or []
             if not raw_routes:
                 continue
-            feeds_key = str(bridge_spec.get("feeds") or svc_key).strip()
+            feeds_key = svc_key
             target_svc = self.services.get(feeds_key)
             if target_svc is None:
                 msg = f"Bridge '{svc_key}' feeds '{feeds_key}', which is not loaded."
