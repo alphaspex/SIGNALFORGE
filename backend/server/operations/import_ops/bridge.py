@@ -1,3 +1,5 @@
+FEEDS = 'operations/import_ops'
+
 ROUTES = [
     {
         "route_id": "import_ops.preview_import",

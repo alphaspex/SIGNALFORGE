@@ -1,3 +1,4 @@
+FEEDS = 'operations/profile_ops'
 ROUTES = [
     {"route_id": "profile_ops.get_profile", "method": "GET", "path": "/api/profile", "action": "get_profile", "inputs": {}, "auth": "none"},
     {"route_id": "profile_ops.update_profile", "method": "PUT", "path": "/api/profile", "action": "update_profile", "inputs": {"name": "string?", "description": "string?"}, "auth": "none"},

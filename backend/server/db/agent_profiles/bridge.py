@@ -1,6 +1,7 @@
-ALLOWED_CALLERS = ['profile_ops', 'dashboard_ops', 'export_ops', 'import_ops', 'reset_ops']
+FEEDS = 'db/agent_profiles'
+ALLOWED_CALLERS = ['dashboard_ops', 'export_ops', 'import_ops', 'profile_ops', 'reset_ops']
 OUTBOUND_BRIDGES = []
-ROUTES = ['get_profile', 'ensure_default', 'create_profile', 'update_profile', 'list_all', 'count_profiles', 'clear_all', 'insert_with_id']
+ROUTES = []
 
 
 def _as_dict(inputs):

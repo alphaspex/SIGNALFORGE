@@ -48,7 +48,7 @@
   if (typeof tk.registerEndpoint === 'function') {
     tk.registerEndpoint('dashboard_ops.get_dashboard', '/api/dashboard', {}, 'dashboard_ops.get_dashboard', { method: 'GET' });
     tk.registerEndpoint('task_create_ops.create_task', '/api/tasks', { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, 'task_create_ops.create_task', { method: 'POST' });
-    tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', tags: 'list?', pinned: 'boolean?' }, 'note_write_ops.create_note', { method: 'POST' });
+    tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST' });
     tk.registerEndpoint('export_ops.export_all', '/api/export', {}, 'export_ops.export_all', { method: 'GET' });
   }
 
@@ -100,7 +100,7 @@
 
   tk.listen('note_write_ops.create_note', async function (payload) {
     try {
-      var body = pickFields(payload || {}, ['title', 'body', 'tags', 'pinned']);
+      var body = pickFields(payload || {}, ['title', 'body', 'pinned', 'tags']);
       var response = await fetch('/api/notes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
       var parsed = await parseJsonSafe(response);
       if (isErrorResponse(response, parsed)) {

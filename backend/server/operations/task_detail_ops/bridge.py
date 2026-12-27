@@ -1,10 +1,6 @@
 FEEDS = 'operations/task_detail_ops'
 ALLOWED_CALLERS = ['frontend']
-OUTBOUND_BRIDGES = [
-    {'target': 'db/artifacts', 'actions': ['list_artifacts']},
-    {'target': 'db/run_events', 'actions': ['list_run_events']},
-    {'target': 'db/tasks', 'actions': ['get_task', 'update_task']},
-]
+OUTBOUND_BRIDGES=[{'target':'db/artifacts','actions':['list_artifacts']},{'target':'db/run_events','actions':['list_run_events']},{'target':'db/tasks','actions':['get_task','update_task']}]
 
 ROUTES = [
     {

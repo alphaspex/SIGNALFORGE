@@ -1,3 +1,5 @@
+FEEDS = 'operations/task_delete_ops'
+
 ROUTES = [
     {
         "route_id": "task_delete_ops.delete_task",

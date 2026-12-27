@@ -1,3 +1,5 @@
+FEEDS = 'operations/artifact_list_ops'
+
 ROUTES = [
     {
         "route_id": "artifact_list_ops.list_artifacts",

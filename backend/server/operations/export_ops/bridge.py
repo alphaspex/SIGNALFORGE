@@ -1,3 +1,5 @@
+FEEDS = 'operations/export_ops'
+
 ROUTES = [
     {
         "route_id": "export_ops.export_all",
@@ -21,14 +23,7 @@ ROUTES = [
     }
 ]
 
-OUTBOUND_BRIDGES = [
-    {"target": "db/agent_profiles", "actions": ["list_all"]},
-    {"target": "db/artifacts", "actions": ["list_all"]},
-    {"target": "db/notes", "actions": ["list_all"]},
-    {"target": "db/run_events", "actions": ["list_all"]},
-    {"target": "db/settings", "actions": ["get_all"]},
-    {"target": "db/tasks", "actions": ["list_all"]},
-]
+OUTBOUND_BRIDGES=[{'target':'db/agent_profiles','actions':['list_all']},{'target':'db/artifacts','actions':['list_all']},{'target':'db/notes','actions':['list_all']},{'target':'db/run_events','actions':['list_all']},{'target':'db/settings','actions':['get_all']},{'target':'db/tasks','actions':['list_all']}]
 
 ALLOWED_CALLERS = ["frontend"]
 

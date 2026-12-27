@@ -264,7 +264,9 @@
         "headers": null,
         "method": "POST",
         "route_id": "import_ops.import_document",
-        "schema": {},
+        "schema": {
+          "document": "dict"
+        },
         "url": "/api/import"
       },
       "import_ops.preview_import": {
@@ -272,7 +274,9 @@
         "headers": null,
         "method": "POST",
         "route_id": "import_ops.preview_import",
-        "schema": {},
+        "schema": {
+          "document": "dict"
+        },
         "url": "/api/import/preview"
       },
       "profile_ops.get_profile": {
@@ -288,7 +292,10 @@
         "headers": null,
         "method": "PUT",
         "route_id": "profile_ops.update_profile",
-        "schema": {},
+        "schema": {
+          "description": "string?",
+          "name": "string?"
+        },
         "url": "/api/profile"
       },
       "reset_ops.reset_all": {
@@ -296,7 +303,9 @@
         "headers": null,
         "method": "POST",
         "route_id": "reset_ops.reset_all",
-        "schema": {},
+        "schema": {
+          "confirmation": "string"
+        },
         "url": "/api/reset"
       },
       "settings_ops.get_settings": {
@@ -312,7 +321,10 @@
         "headers": null,
         "method": "PUT",
         "route_id": "settings_ops.update_settings",
-        "schema": {},
+        "schema": {
+          "density": "string?",
+          "theme": "string?"
+        },
         "url": "/api/settings"
       }
     },
@@ -416,7 +428,9 @@
         "headers": null,
         "method": "GET",
         "route_id": "search_ops.search",
-        "schema": {},
+        "schema": {
+          "q": "string"
+        },
         "url": "/api/search"
       },
       "settings_ops.get_settings": {

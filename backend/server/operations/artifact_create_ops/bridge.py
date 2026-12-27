@@ -27,7 +27,7 @@ ROUTES = [
     }
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/artifacts', 'actions': ['count_artifacts', 'create_artifact']}, {'target': 'db/tasks', 'actions': ['get_task']}]
+OUTBOUND_BRIDGES=[{'target':'db/artifacts','actions':['count_artifacts','create_artifact']},{'target':'db/tasks','actions':['get_task']}]
 
 ALLOWED_CALLERS = ["frontend"]
 

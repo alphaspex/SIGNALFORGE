@@ -1,3 +1,5 @@
+FEEDS = 'operations/run_event_list_ops'
+
 ROUTES = [
     {
         "route_id": "run_event_list_ops.list_run_events",

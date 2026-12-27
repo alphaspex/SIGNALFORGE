@@ -1,3 +1,5 @@
+FEEDS = 'operations/note_list_ops'
+
 ROUTES = [
     {
         "route_id": "note_list_ops.list_notes",

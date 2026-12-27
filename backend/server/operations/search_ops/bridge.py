@@ -10,11 +10,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [
-    {"target": "db/artifacts", "actions": ["search_artifacts"]},
-    {"target": "db/notes", "actions": ["search_notes"]},
-    {"target": "db/tasks", "actions": ["search_tasks"]},
-]
+OUTBOUND_BRIDGES=[{'target':'db/artifacts','actions':['search_artifacts']},{'target':'db/notes','actions':['search_notes']},{'target':'db/tasks','actions':['search_tasks']}]
 
 ALLOWED_CALLERS = ["frontend"]
 
