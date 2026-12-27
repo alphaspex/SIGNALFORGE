@@ -1,5 +1,3 @@
-FEEDS = "db/run_events"
-SERVICE = "db/run_events"
 ALLOWED_CALLERS = ["operations/dashboard_ops", "operations/export_ops", "operations/import_ops", "operations/reset_ops", "operations/run_event_create_ops", "operations/run_event_list_ops", "operations/search_ops", "operations/task_detail_ops"]
 OUTBOUND_BRIDGES = []
 ROUTES = []

@@ -661,7 +661,7 @@
         "operations/profile_ops",
         "operations/reset_ops"
       ],
-      "feeds": "db/agent_profiles",
+      "feeds": "db/none",
       "http_route_ids": [],
       "inputs": {
         "action": "string?",
@@ -996,7 +996,7 @@
         "operations/search_ops",
         "operations/task_detail_ops"
       ],
-      "feeds": "db/run_events",
+      "feeds": "db/none",
       "http_route_ids": [],
       "inputs": {
         "content": "string?",
@@ -2905,5 +2905,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-27T21:51:26.357Z"
+  "updated_at": "2026-12-27T21:54:11.791Z"
 }

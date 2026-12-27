@@ -1,4 +1,3 @@
-FEEDS = 'db/artifacts'
 ALLOWED_CALLERS = ["operations/artifact_create_ops","operations/artifact_detail_ops","operations/artifact_list_ops","operations/dashboard_ops","operations/export_ops","operations/import_ops","operations/reset_ops","operations/search_ops","operations/task_detail_ops"]
 OUTBOUND_BRIDGES = []
 ROUTES = []

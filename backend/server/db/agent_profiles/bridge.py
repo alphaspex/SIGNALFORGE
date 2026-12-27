@@ -1,4 +1,3 @@
-FEEDS = 'db/agent_profiles'
 ALLOWED_CALLERS = ["operations/dashboard_ops", "operations/export_ops", "operations/import_ops", "operations/profile_ops", "operations/reset_ops"]
 OUTBOUND_BRIDGES = []
 ROUTES = []
