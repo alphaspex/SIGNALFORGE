@@ -1075,8 +1075,8 @@
       ],
       "feeds": "operations/artifact_create_ops",
       "outbound_bridges": [
-        "{'target': 'db/artifacts', 'actions': ['count_artifacts', 'create_artifact']}",
-        "{'target': 'db/tasks', 'actions': ['get_task']}"
+        "db/artifacts",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -1157,7 +1157,7 @@
       ],
       "feeds": "operations/artifact_detail_ops",
       "outbound_bridges": [
-        "{'target': 'db/artifacts', 'actions': ['get_artifact', 'delete_artifact']}"
+        "db/artifacts"
       ],
       "response_format": "json",
       "routes": [
@@ -1282,7 +1282,7 @@
       ],
       "feeds": "operations/artifact_list_ops",
       "outbound_bridges": [
-        "{'target': 'db/artifacts', 'actions': ['list_artifacts']}"
+        "db/artifacts"
       ],
       "response_format": "json",
       "routes": [
@@ -1357,10 +1357,10 @@
       ],
       "feeds": "operations/dashboard_ops",
       "outbound_bridges": [
-        "{'target': 'db/artifacts', 'actions': ['count_artifacts', 'storage_bytes']}",
-        "{'target': 'db/notes', 'actions': ['count_notes']}",
-        "{'target': 'db/run_events', 'actions': ['list_recent', 'count_since']}",
-        "{'target': 'db/tasks', 'actions': ['metrics_for_dashboard', 'count_tasks', 'list_tasks', 'get_task']}"
+        "db/artifacts",
+        "db/notes",
+        "db/run_events",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -1420,12 +1420,12 @@
       ],
       "feeds": "operations/export_ops",
       "outbound_bridges": [
-        "{'target': 'db/agent_profiles', 'actions': ['list_all']}",
-        "{'target': 'db/artifacts', 'actions': ['list_all']}",
-        "{'target': 'db/notes', 'actions': ['list_all']}",
-        "{'target': 'db/run_events', 'actions': ['list_all']}",
-        "{'target': 'db/settings', 'actions': ['get_all']}",
-        "{'target': 'db/tasks', 'actions': ['list_all']}"
+        "db/agent_profiles",
+        "db/artifacts",
+        "db/notes",
+        "db/run_events",
+        "db/settings",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -1569,12 +1569,12 @@
       ],
       "feeds": "operations/import_ops",
       "outbound_bridges": [
-        "{'target': 'db/agent_profiles', 'actions': ['clear_all', 'insert_with_id', 'ensure_default']}",
-        "{'target': 'db/artifacts', 'actions': ['clear_all', 'insert_with_id']}",
-        "{'target': 'db/notes', 'actions': ['clear_all', 'insert_with_id']}",
-        "{'target': 'db/run_events', 'actions': ['clear_all', 'insert_with_id']}",
-        "{'target': 'db/settings', 'actions': ['clear_all', 'set_many', 'ensure_defaults']}",
-        "{'target': 'db/tasks', 'actions': ['clear_all', 'insert_with_id']}"
+        "db/agent_profiles",
+        "db/artifacts",
+        "db/notes",
+        "db/run_events",
+        "db/settings",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -1679,7 +1679,7 @@
       ],
       "feeds": "operations/note_detail_ops",
       "outbound_bridges": [
-        "{'target': 'db/notes', 'actions': ['get_note', 'delete_note']}"
+        "db/notes"
       ],
       "response_format": "json",
       "routes": [
@@ -1812,7 +1812,7 @@
       ],
       "feeds": "operations/note_list_ops",
       "outbound_bridges": [
-        "{'target': 'db/notes', 'actions': ['list_notes']}"
+        "db/notes"
       ],
       "response_format": "json",
       "routes": [
@@ -1902,7 +1902,7 @@
       ],
       "feeds": "operations/note_write_ops",
       "outbound_bridges": [
-        "{'target': 'db/notes', 'actions': ['count_notes', 'create_note', 'get_note', 'update_note']}"
+        "db/notes"
       ],
       "response_format": "json",
       "routes": [
@@ -2060,7 +2060,7 @@
       ],
       "feeds": "operations/profile_ops",
       "outbound_bridges": [
-        "{'target': 'db/agent_profiles', 'actions': ['ensure_default', 'get_profile', 'update_profile']}"
+        "db/agent_profiles"
       ],
       "response_format": "json",
       "routes": [
@@ -2146,12 +2146,12 @@
       ],
       "feeds": "operations/reset_ops",
       "outbound_bridges": [
-        "{'target': 'db/agent_profiles', 'actions': ['clear_all', 'ensure_default']}",
-        "{'target': 'db/artifacts', 'actions': ['clear_all']}",
-        "{'target': 'db/notes', 'actions': ['clear_all']}",
-        "{'target': 'db/run_events', 'actions': ['clear_all']}",
-        "{'target': 'db/settings', 'actions': ['clear_all', 'ensure_defaults']}",
-        "{'target': 'db/tasks', 'actions': ['clear_all']}"
+        "db/agent_profiles",
+        "db/artifacts",
+        "db/notes",
+        "db/run_events",
+        "db/settings",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -2231,8 +2231,8 @@
       ],
       "feeds": "operations/run_event_create_ops",
       "outbound_bridges": [
-        "{'target': 'db/run_events', 'actions': ['count_run_events', 'create_run_event']}",
-        "{'target': 'db/tasks', 'actions': ['get_task']}"
+        "db/run_events",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -2349,7 +2349,7 @@
       ],
       "feeds": "operations/run_event_list_ops",
       "outbound_bridges": [
-        "{'target': 'db/run_events', 'actions': ['list_run_events']}"
+        "db/run_events"
       ],
       "response_format": "json",
       "routes": [
@@ -2425,9 +2425,9 @@
       ],
       "feeds": "operations/search_ops",
       "outbound_bridges": [
-        "{'target': 'db/artifacts', 'actions': ['search_artifacts']}",
-        "{'target': 'db/notes', 'actions': ['search_notes']}",
-        "{'target': 'db/tasks', 'actions': ['search_tasks']}"
+        "db/artifacts",
+        "db/notes",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -2505,7 +2505,7 @@
       ],
       "feeds": "operations/settings_ops",
       "outbound_bridges": [
-        "{'target': 'db/settings', 'actions': ['ensure_defaults', 'get_all', 'set_setting', 'set_many']}"
+        "db/settings"
       ],
       "response_format": "json",
       "routes": [
@@ -2621,7 +2621,7 @@
       ],
       "feeds": "operations/task_create_ops",
       "outbound_bridges": [
-        "{'target': 'db/tasks', 'actions': ['count_tasks', 'create_task']}"
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -2695,7 +2695,7 @@
       ],
       "feeds": "operations/task_delete_ops",
       "outbound_bridges": [
-        "{'target': 'db/tasks', 'actions': ['get_task', 'delete_task']}"
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -2776,9 +2776,9 @@
       ],
       "feeds": "operations/task_detail_ops",
       "outbound_bridges": [
-        "{'target': 'db/artifacts', 'actions': ['list_artifacts']}",
-        "{'target': 'db/run_events', 'actions': ['list_run_events']}",
-        "{'target': 'db/tasks', 'actions': ['get_task', 'update_task']}"
+        "db/artifacts",
+        "db/run_events",
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [
@@ -2886,7 +2886,7 @@
       ],
       "feeds": "operations/task_list_ops",
       "outbound_bridges": [
-        "{'target': 'db/tasks', 'actions': ['list_tasks']}"
+        "db/tasks"
       ],
       "response_format": "json",
       "routes": [

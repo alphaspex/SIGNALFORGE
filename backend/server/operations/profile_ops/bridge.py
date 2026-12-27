@@ -4,7 +4,7 @@ ROUTES = [
     {"route_id": "profile_ops.update_profile", "method": "PUT", "path": "/api/profile", "action": "update_profile", "inputs": {"name": "string?", "description": "string?"}, "auth": "none"},
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/agent_profiles', 'actions': ['ensure_default', 'get_profile', 'update_profile']}]
+OUTBOUND_BRIDGES = ['db/agent_profiles']
 
 ALLOWED_CALLERS = ['frontend']
 

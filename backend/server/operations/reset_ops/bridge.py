@@ -12,14 +12,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [
-    {'target': 'db/agent_profiles', 'actions': ['clear_all', 'ensure_default']},
-    {'target': 'db/artifacts', 'actions': ['clear_all']},
-    {'target': 'db/notes', 'actions': ['clear_all']},
-    {'target': 'db/run_events', 'actions': ['clear_all']},
-    {'target': 'db/settings', 'actions': ['clear_all', 'ensure_defaults']},
-    {'target': 'db/tasks', 'actions': ['clear_all']},
-]
+OUTBOUND_BRIDGES = ['db/agent_profiles', 'db/artifacts', 'db/notes', 'db/run_events', 'db/settings', 'db/tasks']
 
 ALLOWED_CALLERS = ['frontend']
 

@@ -23,7 +23,7 @@ ROUTES = [
     }
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/agent_profiles', 'actions': ['list_all']}, {'target': 'db/artifacts', 'actions': ['list_all']}, {'target': 'db/notes', 'actions': ['list_all']}, {'target': 'db/run_events', 'actions': ['list_all']}, {'target': 'db/settings', 'actions': ['get_all']}, {'target': 'db/tasks', 'actions': ['list_all']}]
+OUTBOUND_BRIDGES = ["db/agent_profiles", "db/artifacts", "db/notes", "db/run_events", "db/settings", "db/tasks"]
 
 ALLOWED_CALLERS = ["frontend"]
 

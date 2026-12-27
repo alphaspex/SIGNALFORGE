@@ -30,7 +30,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/settings', 'actions': ['ensure_defaults', 'get_all', 'set_setting', 'set_many']}]
+OUTBOUND_BRIDGES = ["db/settings"]
 
 ALLOWED_CALLERS = ["frontend"]
 
@@ -51,9 +51,6 @@ def _as_dict(inputs):
 
 
 def passcode_required_if_env_set(inputs, transport):
-    # Pass-through only: logic.handle enforces AGENT_PASSCODE /
-    # X-Agent-Passcode (case-insensitive) and returns 401 before DB.
-    # Bridge must not read env vars or mutate transport/headers.
     return (True, "")
 
 
@@ -66,7 +63,7 @@ def no_inputs(inputs, transport):
 def reject_unknown_keys(inputs, transport):
     allowed = {"theme", "density"}
     if set(_as_dict(inputs).keys()) - allowed:
-        return (False, "unknown_keys")
+        return (False, "reject_unknown_keys")
     return (True, "")
 
 
@@ -100,13 +97,7 @@ def reject_non_string_values(inputs, transport):
 
 
 def handle(action, inputs=None, transport=None, *args, **kwargs):
-    """Delegate to logic.handle with the same action name.
-
-    Transport and headers are passed through unchanged so the logic
-    auth contract applies exactly as implemented in logic.py.
-    """
     if isinstance(action, dict) and not isinstance(inputs, dict):
-        # Tolerate handle(inputs, transport) calling conventions.
         transport = inputs if transport is None else transport
         inputs = action
         action = kwargs.pop("action", None)

@@ -11,7 +11,7 @@ ROUTES = [
     }
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/tasks', 'actions': ['get_task', 'delete_task']}]
+OUTBOUND_BRIDGES = ["db/tasks"]
 
 ALLOWED_CALLERS = ["frontend"]
 

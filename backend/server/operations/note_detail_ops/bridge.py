@@ -2,7 +2,7 @@ FEEDS = "operations/note_detail_ops"
 
 ALLOWED_CALLERS = ["frontend"]
 
-OUTBOUND_BRIDGES = [{'target': 'db/notes', 'actions': ['get_note', 'delete_note']}]
+OUTBOUND_BRIDGES = ["db/notes"]
 
 
 def validate_note_id(inputs, transport):

@@ -28,7 +28,7 @@ ROUTES = [
     }
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/run_events', 'actions': ['list_run_events']}]
+OUTBOUND_BRIDGES = ["db/run_events"]
 
 ALLOWED_CALLERS = ["frontend"]
 

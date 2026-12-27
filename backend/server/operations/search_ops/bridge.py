@@ -1,3 +1,5 @@
+FEEDS = "operations/search_ops"
+
 ROUTES = [
     {
         "route_id": "search_ops.search",
@@ -10,7 +12,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/artifacts', 'actions': ['search_artifacts']}, {'target': 'db/notes', 'actions': ['search_notes']}, {'target': 'db/tasks', 'actions': ['search_tasks']}]
+OUTBOUND_BRIDGES = ["db/artifacts", "db/notes", "db/tasks"]
 
 ALLOWED_CALLERS = ["frontend"]
 

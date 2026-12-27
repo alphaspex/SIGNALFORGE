@@ -1,6 +1,7 @@
 import json
 
-ALLOWED_CALLERS = ['note_list_ops', 'note_write_ops', 'note_detail_ops', 'search_ops', 'export_ops', 'import_ops', 'reset_ops']
+FEEDS = 'db/notes'
+ALLOWED_CALLERS = ['export_ops', 'import_ops', 'note_detail_ops', 'note_list_ops', 'note_write_ops', 'reset_ops', 'search_ops']
 OUTBOUND_BRIDGES = []
 ROUTES = []
 

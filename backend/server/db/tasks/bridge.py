@@ -9,17 +9,17 @@ __all__ = [
 ]
 
 ALLOWED_CALLERS = [
+    "artifact_create_ops",
     "dashboard_ops",
-    "task_list_ops",
-    "task_create_ops",
-    "task_detail_ops",
-    "task_delete_ops",
-    "run_event_create_ops",
-    "search_ops",
     "export_ops",
     "import_ops",
     "reset_ops",
-    "artifact_create_ops",
+    "run_event_create_ops",
+    "search_ops",
+    "task_create_ops",
+    "task_delete_ops",
+    "task_detail_ops",
+    "task_list_ops",
 ]
 
 OUTBOUND_BRIDGES = []

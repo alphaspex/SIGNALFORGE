@@ -16,7 +16,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [{"target": "db/notes", "actions": ["list_notes"]}]
+OUTBOUND_BRIDGES = ["db/notes"]
 
 ALLOWED_CALLERS = ["frontend"]
 

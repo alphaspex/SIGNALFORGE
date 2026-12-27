@@ -1,3 +1,5 @@
+FEEDS = "operations/note_write_ops"
+
 ROUTES = [
     {
         "route_id": "note_write_ops.create_note",
@@ -21,7 +23,7 @@ ROUTES = [
     },
 ]
 
-OUTBOUND_BRIDGES = [{'target': 'db/notes', 'actions': ['count_notes', 'create_note', 'get_note', 'update_note']}]
+OUTBOUND_BRIDGES = ["db/notes"]
 
 ALLOWED_CALLERS = ["frontend"]
 

@@ -30,7 +30,7 @@ ROUTES = [
 
 FEEDS = 'operations/run_event_create_ops'
 
-OUTBOUND_BRIDGES = [{'target': 'db/run_events', 'actions': ['count_run_events', 'create_run_event']}, {'target': 'db/tasks', 'actions': ['get_task']}]
+OUTBOUND_BRIDGES = ["db/run_events", "db/tasks"]
 
 ALLOWED_CALLERS = ["frontend"]
 

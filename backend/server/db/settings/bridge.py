@@ -1,4 +1,4 @@
-ALLOWED_CALLERS = ['settings_ops', 'export_ops', 'import_ops', 'reset_ops']
+ALLOWED_CALLERS = ['export_ops', 'import_ops', 'reset_ops', 'settings_ops']
 OUTBOUND_BRIDGES = []
 ROUTES = []
 RULES = [
