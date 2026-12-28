@@ -2724,16 +2724,16 @@
           "to": "health_ops.get_health"
         },
         {
+          "from": "settings_ops.get_settings",
+          "to": "settings_ops.get_settings"
+        },
+        {
           "from": "profile_ops.get_profile",
           "to": "profile_ops.get_profile"
         },
         {
           "from": "search_ops.search",
           "to": "search_ops.search"
-        },
-        {
-          "from": "settings_ops.get_settings",
-          "to": "settings_ops.get_settings"
         },
         {
           "from": "settings_ops.update_settings",
@@ -2922,5 +2922,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T15:59:43.211Z"
+  "updated_at": "2026-12-28T16:07:02.202Z"
 }

@@ -71,8 +71,12 @@
   }
 
   function hideError() {
-    if (!settingsError) return;
-    settingsError.hidden = true;
+    if (settingsError) {
+      var span = settingsError.querySelector ? settingsError.querySelector('span') : null;
+      if (span) { span.textContent = ''; } else { settingsError.textContent = ''; }
+      settingsError.hidden = true;
+    }
+    if (settingsRetry) settingsRetry.hidden = true;
   }
 
   function errorMessage(payload, fallback) {
@@ -425,7 +429,7 @@
   });
 
   if (resetDialogCancelBtn) resetDialogCancelBtn.addEventListener('click', function () {
-    closeDialog();
+  setTimeout(function () { loadInitial(); }, 0);
     if (resetConfirmationInput) resetConfirmationInput.value = '';
   });
 

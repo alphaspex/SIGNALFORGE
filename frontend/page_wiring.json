@@ -505,16 +505,16 @@
         "to": "health_ops.get_health"
       },
       {
+        "from": "settings_ops.get_settings",
+        "to": "settings_ops.get_settings"
+      },
+      {
         "from": "profile_ops.get_profile",
         "to": "profile_ops.get_profile"
       },
       {
         "from": "search_ops.search",
         "to": "search_ops.search"
-      },
-      {
-        "from": "settings_ops.get_settings",
-        "to": "settings_ops.get_settings"
       },
       {
         "from": "settings_ops.update_settings",

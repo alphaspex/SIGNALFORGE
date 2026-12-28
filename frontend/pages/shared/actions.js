@@ -224,9 +224,7 @@
   function onUpdateSettingsError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('theme', 'error'); } catch (e) {} } showToast(errorMessage(detail, 'Failed to save settings.'), 'error'); }
   function onSearchResult(detail) { var res = resultOf(detail); renderSearchResults(lastSearchQuery, res || {}); }
   function onSearchError(detail) { var msg = errorMessage(detail, 'Search failed.'); var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('global_search_query', lastSearchQuery); } catch (e) {} } renderSearchResults(lastSearchQuery, {error: msg}); showErrorWithRetry(msg, function () { runSearch(lastSearchQuery); }); }
-  function onUpdateSettingsError(detail) { showToast(errorMessage(detail, 'Failed to save settings.'), 'error'); }
-  function onSearchResult(detail) { var res = resultOf(detail); renderSearchResults(lastSearchQuery, res || {}); }
-  function onSearchError(detail) { var msg = errorMessage(detail, 'Search failed.'); renderSearchResults(lastSearchQuery, {error: msg}); showErrorWithRetry(msg, function () { runSearch(lastSearchQuery); }); }
+  // duplicate onUpdateSettingsError/onSearchResult/onSearchError definitions removed
   function onShGlobalSearch(detail) { runSearch(detail && typeof detail.query === 'string' ? detail.query : ''); }
   function onShRefreshData() { handleRefresh(); }
   function onShOpenNewTask() { handleOpenNewTask(); }
@@ -270,8 +268,6 @@
     try { applyTheme(tkInit.getState('theme')); applyDensity(tkInit.getState('density')); applyProfile(tkInit.getState('agent_profile')); applyHealth(tkInit.getState('health_status')); applySelectedTask(tkInit.getState('selected_task_id')); var q = tkInit.getState('global_search_query'); var tb = topbar(); if (tb && typeof q === 'string') tb.setAttribute('query', q); } catch (e) {}
   }
   emitHealth();
-  emitProfile();
-  emitGetSettings();
   if ((currentPage() === 'tasks' || currentPage() === 'dashboard') && takePending('shared-open-new-task')) { window.setTimeout(openNewTaskDialog, 0); }
   if (currentPage() === 'settings' && takePending('shared-reset-section')) {
     window.setTimeout(function () { var s = document.getElementById('reset-section'); if (s && typeof s.scrollIntoView === 'function') s.scrollIntoView(); }, 0);

@@ -67,6 +67,10 @@
       var el = byId(ids[i]);
       if (el) el.disabled = loading;
     }
+    var prevEl = byId('note-prev');
+    var nextEl = byId('note-next');
+    if (prevEl) prevEl.disabled = loading || currentPage <= 1;
+    if (nextEl) nextEl.disabled = loading || currentPage >= totalPages;
     if (loading) {
       var list = byId('note-list');
       if (list) {
@@ -94,6 +98,7 @@
     if (err) err.hidden = false;
     if (list) list.hidden = true;
     if (empty) empty.hidden = true;
+    updatePageInfo();
   }
 
   function hideError() {
@@ -130,12 +135,16 @@
     var q = searchEl ? String(searchEl.value || '').trim() : '';
     var tag = tagEl ? String(tagEl.value || '').trim() : '';
     if (q) payload.q = q;
-    if (tag && tag !== 'all') payload.tag = tag;
-    if (pinnedEl && pinnedEl.value !== '' && pinnedEl.value !== 'all' && pinnedEl.value !== undefined) {
-      if (pinnedEl.value === 'true' || pinnedEl.value === true) payload.pinned = true;
-      else if (pinnedEl.value === 'false' || pinnedEl.value === false) payload.pinned = false;
+    if (tag) payload.tag = tag;
+    if (pinnedEl) {
+      var pv = pinnedEl.value;
+      if (pv !== undefined && pv !== null && pv !== '' && pv !== 'all') {
+        if (pv === 'true' || pv === true) payload.pinned = true;
+        else if (pv === 'false' || pv === false) payload.pinned = false;
+      }
     }
-    payload.page = currentPage;
+    var parsedPage = parseInt(currentPage, 10);
+    payload.page = (!isNaN(parsedPage) && parsedPage >= 1) ? parsedPage : 1;
     setLoading(true);
     try {
       dispatch('note_list_ops.list_notes', payload);
@@ -147,11 +156,12 @@
     var empty = byId('note-list-empty');
     if (!list) return;
     while (list.firstChild) list.removeChild(list.firstChild);
-    var sorted = (items || []).slice().sort(function (a, b) {
-      var ap = a && a.pinned ? 1 : 0;
-      var bp = b && b.pinned ? 1 : 0;
-      return bp - ap;
-    });
+    var sorted = (items || []).map(function (item, idx) { return { item: item, idx: idx }; }).sort(function (a, b) {
+      var ap = a.item && a.item.pinned === true ? 1 : 0;
+      var bp = b.item && b.item.pinned === true ? 1 : 0;
+      if (bp !== ap) return bp - ap;
+      return a.idx - b.idx;
+    }).map(function (w) { return w.item; });
     if (!sorted.length) {
       list.hidden = false;
       if (empty) empty.hidden = false;
@@ -259,7 +269,14 @@
   if (!alreadyRegistered) {
     try { window.__notesListenersRegistered = true; } catch (e) {}
     listen('notes:list-result', function (payload) {
+      var raw = payload || {};
+      var rawIsError = !!(raw && raw.error) || (typeof raw.status_code === 'number' && raw.status_code >= 400);
       payload = unwrapPayload(payload);
+      if (rawIsError && !isErrorPayload(payload)) {
+        payload = payload || {};
+        if (raw.error) payload.error = raw.error;
+        if (typeof raw.status_code === 'number') payload.status_code = raw.status_code;
+      }
       setLoading(false);
       if (isErrorPayload(payload)) {
         showError(errorMessage(payload, 'Failed to load notes'));
@@ -267,11 +284,13 @@
         return;
       }
       hideError();
+      var listEl = byId('note-list');
+      if (listEl) { listEl.hidden = false; while (listEl.firstChild) listEl.removeChild(listEl.firstChild); }
       if (payload && typeof payload.pages === 'number' && payload.pages >= 1) totalPages = payload.pages;
       else if (payload && typeof payload.pages === 'string' && parseInt(payload.pages, 10) >= 1) totalPages = parseInt(payload.pages, 10);
       else totalPages = 1;
-      if (payload && typeof payload.page === 'number') currentPage = payload.page;
-      else if (payload && typeof payload.page === 'string' && parseInt(payload.page, 10) >= 1) currentPage = parseInt(payload.page, 10);
+      var parsedPage = parseInt(payload && payload.page, 10);
+      if (!isNaN(parsedPage) && parsedPage >= 1) currentPage = parsedPage;
       if (currentPage < 1) currentPage = 1;
       if (currentPage > totalPages) currentPage = totalPages;
       var items = (payload && (payload.items || payload.notes || payload.records)) || [];
@@ -308,7 +327,6 @@
   }
 
   function init() {
-    if (alreadyRegistered) return;
     var searchEl = byId('note-search');
     var tagEl = byId('note-tag-filter');
     var pinnedEl = byId('note-pinned-filter');

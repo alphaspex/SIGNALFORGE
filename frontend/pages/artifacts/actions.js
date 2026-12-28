@@ -43,12 +43,13 @@
     updatePagination();
   }
   function updatePagination() {
-    var page = tk.getState('artifacts_page') || 1;
-    var pages = tk.getState('artifacts_pages') || 1;
-    if (els['artifact-page-info']) els['artifact-page-info'].textContent = 'Page ' + page + ' of ' + (pages || 1);
+    var page = Number(tk.getState('artifacts_page')) || 1;
+    var pages = Number(tk.getState('artifacts_pages')) || 1;
+    var total = Number(tk.getState('artifacts_total')) || 0;
+    if (els['artifact-page-info']) els['artifact-page-info'].textContent = 'Page ' + page + ' of ' + pages + ' (' + total + ' artifacts)';
     var loading = tk.getState('artifacts_loading');
-    if (els['artifact-prev']) els['artifact-prev'].disabled = !!loading || !(page > 1);
-    if (els['artifact-next']) els['artifact-next'].disabled = !!loading || !(page < pages);
+    if (els['artifact-prev']) els['artifact-prev'].disabled = !!loading || page <= 1;
+    if (els['artifact-next']) els['artifact-next'].disabled = !!loading || page >= pages;
   }
   function emitList(page) {
     var filters = currentFilters();
@@ -57,25 +58,35 @@
     if (filters.media_type !== undefined) payload.media_type = filters.media_type;
     if (filters.task_id !== undefined) payload.task_id = filters.task_id;
     var p = parseInt(page, 10);
-    var hasPage = Number.isFinite(p) && p > 0;
-    if (hasPage) payload.page = p;
-    if (hasPage) { try { tk.setState('artifacts_page', p); } catch (e) {} }
+    var pageInt = (Number.isFinite(p) && p > 0) ? p : 1;
+    payload.page = pageInt;
+    try { tk.setState('artifacts_page', pageInt); } catch (e) {}
     setLoading(true);
     updatePagination();
     emitSignal('artifact_list_ops.list_artifacts', payload);
   }
   function showListError(message) {
     var box = els['artifact-list-error'];
+    var msg = message || 'Failed to load artifacts.';
     if (box) {
       var span = box.querySelector ? box.querySelector('.artifacts-error-text') : null;
-      if (span) span.textContent = message || 'Failed to load artifacts.';
-      else box.textContent = message || 'Failed to load artifacts.';
+      if (span) span.textContent = msg;
+      else box.textContent = msg;
       box.hidden = false;
+      box.style.display = '';
     }
-    try { tk.setState('artifacts_error', message || 'Failed to load artifacts.'); } catch (e) {}
+    if (els['artifact-retry']) { els['artifact-retry'].hidden = false; els['artifact-retry'].style.display = ''; }
+    try { tk.setState('artifacts_error', msg); } catch (e) {}
   }
   function hideListError() {
-    if (els['artifact-list-error']) els['artifact-list-error'].hidden = true;
+    var box = els['artifact-list-error'];
+    if (box) {
+      var span = box.querySelector ? box.querySelector('.artifacts-error-text') : null;
+      if (span) span.textContent = '';
+      box.hidden = true;
+      box.style.display = 'none';
+    }
+    if (els['artifact-retry']) { els['artifact-retry'].hidden = true; els['artifact-retry'].style.display = 'none'; }
     try { tk.setState('artifacts_error', null); } catch (e) {}
   }
   function showCreateError(message) {
@@ -260,12 +271,12 @@
       hideListError();
       setLoading(false);
       var items = Array.isArray(payload.items) ? payload.items : (Array.isArray(payload.artifacts) ? payload.artifacts : (Array.isArray(payload.records) ? payload.records : []));
-      var page = typeof payload.page === 'number' ? payload.page : (tk.getState('artifacts_page') || 1);
-      var pages = typeof payload.pages === 'number' ? payload.pages : (tk.getState('artifacts_pages') || 1);
-      var total = typeof payload.total === 'number' ? payload.total : (tk.getState('artifacts_total') !== undefined && tk.getState('artifacts_total') !== null ? tk.getState('artifacts_total') : items.length);
+      var page = typeof payload.page === 'number' ? payload.page : (Number(tk.getState('artifacts_page')) || 1);
+      var pages = typeof payload.pages === 'number' ? payload.pages : (Number(tk.getState('artifacts_pages')) || 1);
+      var total = typeof payload.total === 'number' ? payload.total : (tk.getState('artifacts_total') !== undefined && tk.getState('artifacts_total') !== null ? Number(tk.getState('artifacts_total')) || 0 : items.length);
       try { tk.setState('artifacts_items', items); tk.setState('artifacts_page', page); tk.setState('artifacts_pages', pages); tk.setState('artifacts_total', total); tk.setState('artifacts_loading', false); tk.setState('artifacts_error', null); } catch (e) {}
       renderRows(items);
-      if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = items.length !== 0;
+      if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = items.length > 0;
       updatePagination();
     });
     document.addEventListener('artifact_create_ops.create_artifact_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);

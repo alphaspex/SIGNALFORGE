@@ -32,6 +32,7 @@
     if (info) info.textContent = 'Loading...';
     setHidden(byId('runlog-empty'), true);
     setHidden(byId('runlog-error'), true);
+    setHidden(byId('runlog-retry'), true);
   }
 
   function updatePaginationUI() {
@@ -63,9 +64,7 @@
     if (!isOmitted(dateFrom)) payload.date_from = dateFrom;
     var dateTo = getValue('runlog-date-to');
     if (!isOmitted(dateTo)) payload.date_to = dateTo;
-    if (typeof currentPage === 'number' && isFinite(currentPage) && Math.floor(currentPage) === currentPage && currentPage > 0) {
-      payload.page = currentPage;
-    }
+    payload.page = parseInt(currentPage, 10) || 1;
     return payload;
   }
 
@@ -209,24 +208,31 @@
 
   function handleListResult(payload) {
     var data = payload || {};
+    if (data && data.items === undefined) {
+      if (data.data && typeof data.data === 'object') data = data.data;
+      else if (data.result && typeof data.result === 'object') data = data.result;
+    }
     loading = false;
-    var statusCode = typeof data.status_code === 'number' ? data.status_code : null;
+    var statusCode = parseInt(data.status_code, 10);
+    if (isNaN(statusCode)) statusCode = null;
     var errorMsg = data.error ? String(data.error) : '';
     if (errorMsg || (statusCode !== null && statusCode >= 400)) {
       showError(errorMsg || 'Failed to load run events');
       return;
     }
-    if (typeof data.page === 'number' && isFinite(data.page)) currentPage = data.page;
-    if (typeof data.pages === 'number' && isFinite(data.pages)) pages = data.pages;
-    if (typeof data.total === 'number' && isFinite(data.total)) total = data.total;
-    if (pages < 1) pages = 1;
-    if (currentPage < 1) currentPage = 1;
-    setHidden(byId('runlog-error'), true);
     var items = [];
     if (Array.isArray(data)) items = data;
     else if (Array.isArray(data.items)) items = data.items;
     else if (Array.isArray(data.run_events)) items = data.run_events;
     else if (Array.isArray(data.records)) items = data.records;
+    currentPage = parseInt(data.page, 10) || 1;
+    pages = parseInt(data.pages, 10) || 1;
+    total = parseInt(data.total, 10);
+    if (isNaN(total)) total = items.length;
+    if (pages < 1) pages = 1;
+    if (currentPage < 1) currentPage = 1;
+    setHidden(byId('runlog-error'), true);
+    setHidden(byId('runlog-retry'), true);
     if (items.length === 0) {
       var list = byId('runlog-list');
       if (list) {
@@ -237,6 +243,8 @@
       setHidden(byId('runlog-empty'), true);
       renderItems(items);
     }
+    var info = byId('runlog-page-info');
+    if (info) info.textContent = 'Page ' + currentPage + ' of ' + pages + ' (' + total + ' events)';
     updatePaginationUI();
   }
 
@@ -293,11 +301,14 @@
     window.__runlogListenersRegistered = true;
     document.addEventListener('runlog:list-result', function (event) {
       var d = (event && event.detail) || {};
-      var payload = (d.items === undefined && d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : ((d.items === undefined && d.result && typeof d.result === 'object' && !Array.isArray(d.result)) ? d.result : d);
-      if (payload && payload.items === undefined && payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
-        payload = payload.data;
-      } else if (payload && payload.items === undefined && payload.result && typeof payload.result === 'object' && !Array.isArray(payload.result)) {
-        payload = payload.result;
+      var payload = d;
+      if (payload && payload.items === undefined) {
+        if (payload.data && typeof payload.data === 'object') payload = payload.data;
+        else if (payload.result && typeof payload.result === 'object') payload = payload.result;
+      }
+      if (payload && payload.items === undefined) {
+        if (payload.data && typeof payload.data === 'object') payload = payload.data;
+        else if (payload.result && typeof payload.result === 'object') payload = payload.result;
       }
       handleListResult(payload);
     });

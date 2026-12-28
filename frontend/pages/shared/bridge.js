@@ -78,28 +78,28 @@
 
   if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_health_ops.get_health']) {
     window['__sharedBridgeRegistered_health_ops.get_health'] = true;
-    if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('health_ops.get_health', '/health', { schema: {}, inputs: {}, outputs: { status: 'string' } }, 'health_ops.get_health', { method: 'GET' });
-    if (typeof tk.registerRoute === 'function') tk.registerRoute('health_ops.get_health', 'health_ops.get_health');
-  }
-  if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_profile_ops.get_profile']) {
-    window['__sharedBridgeRegistered_profile_ops.get_profile'] = true;
-    if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('profile_ops.get_profile', '/api/profile', { schema: {}, inputs: {}, outputs: { id: 'int?', name: 'string?', description: 'string?', created_at: 'string?' } }, 'profile_ops.get_profile', { method: 'GET' });
-    if (typeof tk.registerRoute === 'function') tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
-  }
-  if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_search_ops.search']) {
-    window['__sharedBridgeRegistered_search_ops.search'] = true;
-    if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('search_ops.search', '/api/search', { schema: { q: 'string' }, inputs: { q: 'string' }, outputs: { tasks: 'list?', notes: 'list?', artifacts: 'list?', status_code: 'int', error: 'string?' } }, 'search_ops.search', { method: 'GET' });
-    if (typeof tk.registerRoute === 'function') tk.registerRoute('search_ops.search', 'search_ops.search');
+    tk.registerEndpoint('health_ops.get_health', '/health', {}, 'health_ops.get_health', { method: 'GET' });
+    tk.registerRoute('health_ops.get_health', 'health_ops.get_health');
   }
   if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_settings_ops.get_settings']) {
     window['__sharedBridgeRegistered_settings_ops.get_settings'] = true;
-    if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('settings_ops.get_settings', '/api/settings', { schema: {}, inputs: {}, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.get_settings', { method: 'GET' });
-    if (typeof tk.registerRoute === 'function') tk.registerRoute('settings_ops.get_settings', 'settings_ops.get_settings');
+    tk.registerEndpoint('settings_ops.get_settings', '/api/settings', {}, 'settings_ops.get_settings', { method: 'GET' });
+    tk.registerRoute('settings_ops.get_settings', 'settings_ops.get_settings');
+  }
+  if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_profile_ops.get_profile']) {
+    window['__sharedBridgeRegistered_profile_ops.get_profile'] = true;
+    tk.registerEndpoint('profile_ops.get_profile', '/api/profile', {}, 'profile_ops.get_profile', { method: 'GET' });
+    tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
+  }
+  if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_search_ops.search']) {
+    window['__sharedBridgeRegistered_search_ops.search'] = true;
+    tk.registerEndpoint('search_ops.search', '/api/search', { q: 'string' }, 'search_ops.search', { method: 'GET' });
+    tk.registerRoute('search_ops.search', 'search_ops.search');
   }
   if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_settings_ops.update_settings']) {
     window['__sharedBridgeRegistered_settings_ops.update_settings'] = true;
-    if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('settings_ops.update_settings', '/api/settings', { schema: { theme: 'string?', density: 'string?' }, inputs: { theme: 'string?', density: 'string?' }, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.update_settings', { method: 'PUT' });
-    if (typeof tk.registerRoute === 'function') tk.registerRoute('settings_ops.update_settings', 'settings_ops.update_settings');
+    tk.registerEndpoint('settings_ops.update_settings', '/api/settings', { theme: 'string?', density: 'string?' }, 'settings_ops.update_settings', { method: 'PUT' });
+    tk.registerRoute('settings_ops.update_settings', 'settings_ops.update_settings');
   }
 
   if (typeof tk.registerValidator === 'function') tk.registerValidator(function (payload, signal) {
