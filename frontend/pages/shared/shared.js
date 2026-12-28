@@ -1,3 +1,4 @@
+(function () {
 class TKSharedElement extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: 'open' }); }
   renderShadow(css, html) {
@@ -275,3 +276,4 @@ if (!customElements.get('sh-sidebar')) customElements.define('sh-sidebar', ShSid
 if (!customElements.get('sh-topbar')) customElements.define('sh-topbar', ShTopbar);
 if (!customElements.get('sh-metric-card')) customElements.define('sh-metric-card', ShMetricCard);
 if (!customElements.get('sh-toast-host')) customElements.define('sh-toast-host', ShToastHost);
+})();

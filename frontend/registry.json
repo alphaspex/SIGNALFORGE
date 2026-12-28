@@ -427,8 +427,8 @@
         "density",
         "global_search_query",
         "health_status",
-        "theme",
-        "selected_task_id"
+        "selected_task_id",
+        "theme"
       ]
     },
     "elements": [],

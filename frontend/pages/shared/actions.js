@@ -92,6 +92,7 @@
   async function loadHealth() {
     try {
       var res = unwrap(await emitSignal('health_ops.get_health', {}));
+      if (res && res.error) { showErrorWithRetry(String(res.error), function () { loadHealth(); }); return; }
       var status = (res && typeof res === 'object') ? (res.status || res.health_status) : res;
       if (status) { var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('health_status', String(status)); applyHealth(status); }
     } catch (e) { showErrorWithRetry('Failed to load health status.', function () { loadHealth(); }); }

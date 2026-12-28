@@ -69,61 +69,65 @@
     });
   }
 
-  tk.listen('dashboard_ops.get_dashboard', async function (payload) {
+  document.addEventListener('dashboard_ops.get_dashboard', async function (event) {
+    var payload = event.detail;
     try {
       var response = await fetch('/api/dashboard', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
       var parsed = await parseJsonSafe(response);
       if (isErrorResponse(response, parsed)) {
-        tk.emit('dashboard_ops.get_dashboard.error', makeErrorPayload(response, parsed));
+        document.dispatchEvent(new CustomEvent('dashboard_ops.get_dashboard.error', { detail: makeErrorPayload(response, parsed), bubbles: true, composed: true }));
         return;
       }
-      tk.emit('dashboard_ops.get_dashboard.result', parsed);
+      document.dispatchEvent(new CustomEvent('dashboard_ops.get_dashboard.result', { detail: parsed, bubbles: true, composed: true }));
     } catch (err) {
-      tk.emit('dashboard_ops.get_dashboard.error', makeExceptionPayload(err));
+      document.dispatchEvent(new CustomEvent('dashboard_ops.get_dashboard.error', { detail: makeExceptionPayload(err), bubbles: true, composed: true }));
     }
   });
 
-  tk.listen('task_create_ops.create_task', async function (payload) {
+  document.addEventListener('task_create_ops.create_task', async function (event) {
+    var payload = event.detail;
     try {
       var body = pickFields(payload || {}, ['title', 'description', 'status', 'priority', 'tags', 'due_at']);
       var response = await fetch('/api/tasks', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
       var parsed = await parseJsonSafe(response);
       if (isErrorResponse(response, parsed)) {
-        tk.emit('task_create_ops.create_task.error', makeErrorPayload(response, parsed));
+        document.dispatchEvent(new CustomEvent('task_create_ops.create_task.error', { detail: makeErrorPayload(response, parsed), bubbles: true, composed: true }));
         return;
       }
-      tk.emit('task_create_ops.create_task.result', parsed);
+      document.dispatchEvent(new CustomEvent('task_create_ops.create_task.result', { detail: parsed, bubbles: true, composed: true }));
     } catch (err) {
-      tk.emit('task_create_ops.create_task.error', makeExceptionPayload(err));
+      document.dispatchEvent(new CustomEvent('task_create_ops.create_task.error', { detail: makeExceptionPayload(err), bubbles: true, composed: true }));
     }
   });
 
-  tk.listen('note_write_ops.create_note', async function (payload) {
+  document.addEventListener('note_write_ops.create_note', async function (event) {
+    var payload = event.detail;
     try {
       var body = pickFields(payload || {}, ['title', 'body', 'pinned', 'tags']);
       var response = await fetch('/api/notes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
       var parsed = await parseJsonSafe(response);
       if (isErrorResponse(response, parsed)) {
-        tk.emit('note_write_ops.create_note.error', makeErrorPayload(response, parsed));
+        document.dispatchEvent(new CustomEvent('note_write_ops.create_note.error', { detail: makeErrorPayload(response, parsed), bubbles: true, composed: true }));
         return;
       }
-      tk.emit('note_write_ops.create_note.result', parsed);
+      document.dispatchEvent(new CustomEvent('note_write_ops.create_note.result', { detail: parsed, bubbles: true, composed: true }));
     } catch (err) {
-      tk.emit('note_write_ops.create_note.error', makeExceptionPayload(err));
+      document.dispatchEvent(new CustomEvent('note_write_ops.create_note.error', { detail: makeExceptionPayload(err), bubbles: true, composed: true }));
     }
   });
 
-  tk.listen('export_ops.export_all', async function (payload) {
+  document.addEventListener('export_ops.export_all', async function (event) {
+    var payload = event.detail;
     try {
       var response = await fetch('/api/export', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
       var parsed = await parseJsonSafe(response);
       if (isErrorResponse(response, parsed)) {
-        tk.emit('export_ops.export_all.error', makeErrorPayload(response, parsed));
+        document.dispatchEvent(new CustomEvent('export_ops.export_all.error', { detail: makeErrorPayload(response, parsed), bubbles: true, composed: true }));
         return;
       }
-      tk.emit('export_ops.export_all.result', parsed);
+      document.dispatchEvent(new CustomEvent('export_ops.export_all.result', { detail: parsed, bubbles: true, composed: true }));
     } catch (err) {
-      tk.emit('export_ops.export_all.error', makeExceptionPayload(err));
+      document.dispatchEvent(new CustomEvent('export_ops.export_all.error', { detail: makeExceptionPayload(err), bubbles: true, composed: true }));
     }
   });
 })();
