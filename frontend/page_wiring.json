@@ -1,0 +1,97 @@
+{
+  "home": {
+    "endpoints": {
+      "profile-me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "profile-me",
+        "schema": {},
+        "url": "/api/profile/me"
+      }
+    },
+    "routes": [
+      {
+        "from": "home-need-profile",
+        "to": "profile-me"
+      }
+    ],
+    "rules": []
+  },
+  "login-register": {
+    "endpoints": {
+      "auth-login": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth-login",
+        "schema": {},
+        "url": "/api/auth/login"
+      },
+      "auth-register": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth-register",
+        "schema": {},
+        "url": "/api/auth/register"
+      }
+    },
+    "routes": [
+      {
+        "from": "auth-login-request",
+        "to": "auth-login"
+      },
+      {
+        "from": "auth-register-request",
+        "to": "auth-register"
+      }
+    ],
+    "rules": []
+  },
+  "set-profile": {
+    "endpoints": {
+      "profile-me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "profile-me",
+        "schema": {},
+        "url": "/api/profile/me"
+      },
+      "profile-save": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "profile-save",
+        "schema": {},
+        "url": "/api/profile/save"
+      }
+    },
+    "routes": [
+      {
+        "from": "request-profile-me",
+        "to": "profile-me"
+      },
+      {
+        "from": "request-profile-save",
+        "to": "profile-save"
+      }
+    ],
+    "rules": [
+      {
+        "description": "token must be non-empty string",
+        "signal": "request-profile-me"
+      },
+      {
+        "description": "first_name, last_name, nickname must be non-empty strings; age must be integer; token must be non-empty string",
+        "signal": "request-profile-save"
+      }
+    ]
+  },
+  "shared": {
+    "endpoints": {},
+    "routes": [],
+    "rules": []
+  }
+}

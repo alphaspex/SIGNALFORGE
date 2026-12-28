@@ -1,0 +1,11 @@
+<style>
+.login-register-main{width:90%;margin:0 auto;padding:var(--sh-spacing-lg) var(--sh-spacing-md);box-sizing:border-box;color:var(--sh-color-text);background:var(--sh-color-bg);font-family:var(--sh-font-family);font-size:var(--sh-font-size-base);text-align:center}
+.login-register-title{font-size:var(--sh-font-size-heading);color:var(--sh-color-text);margin:0 0 var(--sh-spacing-sm) 0}
+.login-register-subtitle{font-size:var(--sh-font-size-base);color:var(--sh-color-text);margin:0 0 var(--sh-spacing-md) 0}
+.login-register-form{width:80%;margin:0 auto;display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);justify-content:space-between;background:var(--sh-color-surface);padding:var(--sh-spacing-md);box-sizing:border-box}
+.login-register-label{width:100%;text-align:left;font-size:var(--sh-font-size-base);color:var(--sh-color-text);margin:0}
+.login-register-input{width:100%;padding:var(--sh-spacing-sm);box-sizing:border-box;font-size:var(--sh-font-size-base);font-family:var(--sh-font-family);color:var(--sh-color-text);background:var(--sh-color-surface);border:thin solid var(--sh-color-primary)}
+.login-register-button{width:48%;padding:var(--sh-spacing-sm);box-sizing:border-box;font-size:var(--sh-font-size-base);font-family:var(--sh-font-family);color:var(--sh-color-surface);background:var(--sh-color-primary);border:thin solid var(--sh-color-primary);cursor:pointer}
+.login-register-message{width:80%;margin:var(--sh-spacing-md) auto 0 auto;font-size:var(--sh-font-size-base);color:var(--sh-color-error);min-height:1em}
+</style>
+<sh-app-shell><sh-top-bar brand="Test"></sh-top-bar><main class="login-register-main"><h1 class="login-register-title">Test</h1><h2 class="login-register-subtitle">Login / Register</h2><form class="login-register-form"><label class="login-register-label" for="email">Email</label><input class="login-register-input" id="email" type="email" autocomplete="email"><label class="login-register-label" for="password">Password</label><input class="login-register-input" id="password" type="password" autocomplete="current-password"><button class="login-register-button" id="login-btn" type="button">Login</button><button class="login-register-button" id="register-btn" type="button">Register</button></form><div class="login-register-message" id="auth-message" role="status" aria-live="polite"></div></main></sh-app-shell>

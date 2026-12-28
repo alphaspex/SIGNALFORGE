@@ -1,0 +1,10 @@
+<style>
+main{font-family:var(--sh-font-family);color:var(--sh-color-text);background:var(--sh-color-bg);padding:var(--sh-spacing-lg) var(--sh-spacing-md);box-sizing:border-box;width:100%}
+main h1{font-size:var(--sh-font-size-heading);text-align:center;margin:0 0 var(--sh-spacing-md) 0;color:var(--sh-color-text)}
+main form{width:var(--sh-form-width);margin:0 auto;background:var(--sh-color-surface);padding:var(--sh-spacing-md);box-sizing:border-box;display:flex;flex-direction:column;gap:var(--sh-spacing-sm)}
+main label{display:block;font-size:var(--sh-font-size-base);color:var(--sh-color-text);margin-bottom:var(--sh-spacing-sm)}
+main input{width:var(--sh-input-width);box-sizing:border-box;padding:var(--sh-spacing-sm);font-family:var(--sh-font-family);font-size:var(--sh-font-size-base);color:var(--sh-color-text);background:var(--sh-color-surface);border:thin solid var(--sh-color-text)}
+main button{width:var(--sh-button-width);margin:var(--sh-spacing-sm) auto 0 auto;padding:var(--sh-spacing-sm);font-family:var(--sh-font-family);font-size:var(--sh-font-size-base);background:var(--sh-color-primary);color:var(--sh-color-surface);border:none;cursor:pointer}
+main form div{color:var(--sh-color-error);font-size:var(--sh-font-size-base);text-align:center;min-height:var(--sh-spacing-sm)}
+</style>
+<sh-app-shell><sh-top-bar brand="Test"></sh-top-bar><main><h1>Set Profile</h1><form><div><label for="first-name">First Name</label><input id="first-name" type="text"></div><div><label for="last-name">Last Name</label><input id="last-name" type="text"></div><div><label for="age">Age</label><input id="age" type="number"></div><div><label for="nickname">Nickname</label><input id="nickname" type="text"></div><button id="save-profile-btn" type="button">Save</button><div id="profile-message" role="status" aria-live="polite"></div></form></main></sh-app-shell>

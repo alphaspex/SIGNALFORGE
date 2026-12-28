@@ -1,0 +1,126 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {
+    "--sh-color-bg": {
+      "value": "#f7f7f8"
+    },
+    "--sh-color-surface": {
+      "value": "#ffffff"
+    },
+    "--sh-color-text": {
+      "value": "#222222"
+    },
+    "--sh-color-primary": {
+      "value": "#2f6fed"
+    },
+    "--sh-color-error": {
+      "value": "#c0392b"
+    },
+    "--sh-font-family": {
+      "value": "system-ui, sans-serif"
+    },
+    "--sh-font-size-base": {
+      "value": "100%"
+    },
+    "--sh-font-size-heading": {
+      "value": "150%"
+    },
+    "--sh-spacing-sm": {
+      "value": "2%"
+    },
+    "--sh-spacing-md": {
+      "value": "4%"
+    },
+    "--sh-spacing-lg": {
+      "value": "6%"
+    },
+    "--sh-content-width": {
+      "value": "90%"
+    },
+    "--sh-content-max-width": {
+      "value": "90%"
+    },
+    "--sh-form-width": {
+      "value": "80%"
+    },
+    "--sh-input-width": {
+      "value": "100%"
+    },
+    "--sh-button-width": {
+      "value": "48%"
+    },
+    "--sh-nav-height": {
+      "value": "12%"
+    },
+    "--sh-gutter": {
+      "value": "4%"
+    },
+    "--sh-z-nav": {
+      "value": "100"
+    },
+    "--sh-z-modal": {
+      "value": "200"
+    }
+  },
+  "components": {
+    "sh-app-shell": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "hide-nav"
+      ],
+      "slots": [
+        "default"
+      ],
+      "emits": {}
+    },
+    "sh-top-bar": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "brand"
+      ],
+      "slots": [],
+      "emits": {}
+    }
+  },
+  "updated_at": "2026-12-28T19:30:41.134Z",
+  "layout_blueprint": {
+    "shell_type": "css-grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-top-bar"
+    ],
+    "chrome_exempt_pages": [],
+    "page_chrome": {
+      "login-register": [
+        "sh-top-bar"
+      ],
+      "set-profile": [
+        "sh-top-bar"
+      ],
+      "home": [
+        "sh-top-bar"
+      ]
+    },
+    "layout_tokens": {
+      "--sh-nav-height": "12%",
+      "--sh-z-nav": "100",
+      "--sh-z-modal": "200",
+      "--sh-content-width": "90%",
+      "--sh-content-max-width": "90%",
+      "--sh-gutter": "4%",
+      "--sh-spacing-sm": "2%",
+      "--sh-spacing-md": "4%",
+      "--sh-spacing-lg": "6%"
+    },
+    "immutable_zones": [
+      "sh-app-shell grid shell layout with slot",
+      "sh-top-bar brand Test top bar on all pages"
+    ],
+    "mutable_zones": [
+      "main content slot inside sh-app-shell for page-scoped content only"
+    ]
+  }
+}

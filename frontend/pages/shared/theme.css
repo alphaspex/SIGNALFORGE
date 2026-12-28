@@ -1,0 +1,22 @@
+:root {
+  --sh-color-bg: #f7f7f8;
+  --sh-color-surface: #ffffff;
+  --sh-color-text: #222222;
+  --sh-color-primary: #2f6fed;
+  --sh-color-error: #c0392b;
+  --sh-font-family: system-ui, sans-serif;
+  --sh-font-size-base: 100%;
+  --sh-font-size-heading: 150%;
+  --sh-spacing-sm: 2%;
+  --sh-spacing-md: 4%;
+  --sh-spacing-lg: 6%;
+  --sh-content-width: 90%;
+  --sh-content-max-width: 90%;
+  --sh-form-width: 80%;
+  --sh-input-width: 100%;
+  --sh-button-width: 48%;
+  --sh-nav-height: 12%;
+  --sh-gutter: 4%;
+  --sh-z-nav: 100;
+  --sh-z-modal: 200;
+}
