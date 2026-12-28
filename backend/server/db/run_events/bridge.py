@@ -6,6 +6,18 @@ RULES = [
     {"name": "ops_enforces_limits", "fn": "ops_enforces_limits"},
 ]
 FEEDS = "db/run_events"
+ACTION_CONTRACTS = {
+    "count_since": {"inputs": {"since_iso": {"type": "string", "required": True}}, "outputs": {"count": "int"}},
+    "list_recent": {"inputs": {"limit": {"type": "int", "required": True}}, "outputs": {"items": "list"}},
+    "list_run_events": {"inputs": {"page": {"type": "int", "required": True}, "page_size": {"type": "int", "required": False}, "task_id": {"type": "int", "required": False}, "type": {"type": "string", "required": False}, "severity": {"type": "string", "required": False}, "date_from": {"type": "string", "required": False}, "date_to": {"type": "string", "required": False}}, "outputs": {"items": "list", "page": "int", "page_size": "int", "pages": "int", "total": "int"}},
+    "list_all": {"inputs": {}, "outputs": {"items": "list"}},
+    "create_run_event": {"inputs": {"task_id": {"type": "int", "required": True}, "type": {"type": "string", "required": True}, "content": {"type": "string", "required": True}, "severity": {"type": "string", "required": False}, "created_at": {"type": "string", "required": True}}, "outputs": {"run_event": "dict"}},
+    "get_run_event": {"inputs": {"id": {"type": "int", "required": True}}, "outputs": {"run_event": "dict"}},
+    "insert_with_id": {"inputs": {"id": {"type": "int", "required": True}, "task_id": {"type": "int", "required": True}, "type": {"type": "string", "required": True}, "content": {"type": "string", "required": True}, "severity": {"type": "string", "required": False}, "created_at": {"type": "string", "required": True}}, "outputs": {"run_event": "dict"}},
+    "count_run_events": {"inputs": {}, "outputs": {"count": "int"}},
+    "search_run_events": {"inputs": {"q": {"type": "string", "required": True}, "limit": {"type": "int", "required": False}}, "outputs": {"items": "list"}},
+    "clear_all": {"inputs": {}, "outputs": {"cleared": "int"}},
+}
 _TYPE_ENUM = ("message", "decision", "tool_result", "error", "status_change")
 _SEVERITY_ENUM = ("info", "warning", "error")
 

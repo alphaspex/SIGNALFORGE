@@ -57,12 +57,42 @@ def _normalize_tags(item):
 
 
 def _export_all(transport):
-    profiles_result = _call_db(transport, 'db/agent_profiles', 'list_all')
-    tasks_result = _call_db(transport, 'db/tasks', 'list_all')
-    run_events_result = _call_db(transport, 'db/run_events', 'list_all')
-    notes_result = _call_db(transport, 'db/notes', 'list_all')
-    artifacts_result = _call_db(transport, 'db/artifacts', 'list_all')
-    settings_result = _call_db(transport, 'db/settings', 'get_all')
+    try:
+        profiles_result = transport['call_db']('db/agent_profiles','list_all',{})
+    except Exception:
+        profiles_result = {}
+    if not isinstance(profiles_result, dict):
+        profiles_result = {}
+    try:
+        tasks_result = transport['call_db']('db/tasks','list_all',{})
+    except Exception:
+        tasks_result = {}
+    if not isinstance(tasks_result, dict):
+        tasks_result = {}
+    try:
+        run_events_result = transport['call_db']('db/run_events','list_all',{})
+    except Exception:
+        run_events_result = {}
+    if not isinstance(run_events_result, dict):
+        run_events_result = {}
+    try:
+        notes_result = transport['call_db']('db/notes','list_all',{})
+    except Exception:
+        notes_result = {}
+    if not isinstance(notes_result, dict):
+        notes_result = {}
+    try:
+        artifacts_result = transport['call_db']('db/artifacts','list_all',{})
+    except Exception:
+        artifacts_result = {}
+    if not isinstance(artifacts_result, dict):
+        artifacts_result = {}
+    try:
+        settings_result = transport['call_db']('db/settings','get_all',{})
+    except Exception:
+        settings_result = {}
+    if not isinstance(settings_result, dict):
+        settings_result = {}
 
     profile_items = _items(profiles_result)
     if profile_items and isinstance(profile_items[0], dict):

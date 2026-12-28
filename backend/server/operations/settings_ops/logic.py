@@ -134,7 +134,7 @@ def handle(inputs, transport):
     if not action:
         action = inputs.get('action')
     if action == 'get_settings':
-        get_result = transport['call_db']('db/settings:get_all', {})
+        get_result = transport['call_db']('db/settings', 'get_all', {})
         settings = _extract_settings(get_result)
         return _flatten(settings)
     if action == 'update_settings':
@@ -152,8 +152,8 @@ def handle(inputs, transport):
         if 'density' in provided and provided['density'] not in ('comfortable', 'compact'):
             return {'status_code': 400, 'error': 'density must be one of comfortable, compact'}
         only_provided = {k: provided[k] for k in ('theme', 'density') if k in provided}
-        transport['call_db']('db/settings:set_many', {'settings': only_provided})
-        get_result = transport['call_db']('db/settings:get_all', {})
+        transport['call_db']('db/settings', 'set_many', {'settings': only_provided})
+        get_result = transport['call_db']('db/settings', 'get_all', {})
         settings = _extract_settings(get_result)
         if not settings:
             settings = dict(only_provided)

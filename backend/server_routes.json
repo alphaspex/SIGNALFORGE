@@ -2634,6 +2634,7 @@
       "actions": {
         "create_task": {
           "inputs": {
+            "created_at": "string?",
             "description": "string?",
             "due_at": "string?",
             "priority": "string?",
@@ -2650,10 +2651,10 @@
       },
       "data": [],
       "db_calls": [
-        "db/tasks.count_tasks",
         "db/tasks.create_task"
       ],
       "inputs": {
+        "created_at": "string?",
         "description": "string?",
         "due_at": "string?",
         "priority": "string?",

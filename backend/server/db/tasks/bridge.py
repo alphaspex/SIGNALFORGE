@@ -123,17 +123,26 @@ def validate_create_task(inputs, transport):
     checks = [
         lambda p: _check_required_str(p, "title"),
         lambda p: _check_required_str(p, "created_at", allow_empty=True),
-        lambda p: _check_required_str(p, "updated_at", allow_empty=True),
         lambda p: _check_optional_str(p, "description"),
         lambda p: _check_optional_str(p, "status"),
         lambda p: _check_optional_str(p, "priority"),
         lambda p: _check_optional_str(p, "tags_json"),
         lambda p: _check_optional_str_or_none(p, "due_at"),
+        lambda p: _check_optional_str(p, "updated_at"),
     ]
+    ok, message = _run_checks(payload, checks)
+    if not ok:
+        return False, message
     # title must be non-empty (whitespace-only treated as empty)
     if isinstance(payload.get("title"), str) and payload["title"].strip() == "":
         return False, "title must be non-empty"
-    return _run_checks(payload, checks)
+    status = payload.get("status")
+    if status is not None and status != "" and status not in ("backlog", "queued", "in_progress", "blocked", "done", "cancelled"):
+        return False, "status is invalid"
+    priority = payload.get("priority")
+    if priority is not None and priority != "" and priority not in ("low", "medium", "high", "urgent"):
+        return False, "priority is invalid"
+    return True, ""
 
 
 def validate_get_task(inputs, transport):

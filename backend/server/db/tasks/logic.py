@@ -26,7 +26,10 @@ def _db_path(transport):
             v = transport.get(k)
             if v:
                 return v
-    for env in ('TASKS_DB_PATH', 'TITANKRON_DB_PATH', 'DB_PATH', 'DATABASE_PATH', 'SQLITE_PATH', 'DB_FILE', 'TITANKRON_DB'):
+    DB_FILE = os.environ.get('DB_FILE', '/tmp/agent-ops/agent_ops.db')
+    if DB_FILE:
+        return DB_FILE
+    for env in ('TASKS_DB_PATH', 'TITANKRON_DB_PATH', 'DB_PATH', 'DATABASE_PATH', 'SQLITE_PATH', 'TITANKRON_DB'):
         v = os.environ.get(env)
         if v:
             return v
@@ -38,7 +41,7 @@ def _db_path(transport):
             if v.startswith('sqlite://'):
                 return v[len('sqlite://'):]
             return v
-    return ':memory:'
+    return os.environ.get('DB_FILE', '/tmp/agent-ops/agent_ops.db')
 
 def _get_conn(transport):
     global _CONN, _CONN_PATH
@@ -51,11 +54,13 @@ def _get_conn(transport):
                 c.commit()
                 return c
     path = _db_path(transport)
+    DB_FILE = path
     if _CONN is not None and _CONN_PATH == path:
         _CONN.executescript(_SCHEMA)
         _CONN.commit()
         return _CONN
-    conn = sqlite3.connect(path, check_same_thread=False)
+    os.makedirs(os.path.dirname(DB_FILE) or '.', exist_ok=True)
+    conn = sqlite3.connect(DB_FILE, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(_SCHEMA)
     conn.commit()
@@ -96,20 +101,24 @@ def handle(inputs, transport=None):
     if action == 'create_task':
         title = inputs.get('title')
         description = inputs.get('description', '')
-        if description is None:
+        if description is None or description == '':
             description = ''
         status = inputs.get('status', 'backlog')
-        if status is None:
+        if status is None or status == '':
             status = 'backlog'
         priority = inputs.get('priority', 'medium')
-        if priority is None:
+        if priority is None or priority == '':
             priority = 'medium'
         tags_json = inputs.get('tags_json', '[]')
-        if tags_json is None:
+        if tags_json is None or tags_json == '':
             tags_json = '[]'
         due_at = inputs.get('due_at', None)
+        if due_at == '':
+            due_at = None
         created_at = inputs.get('created_at')
         updated_at = inputs.get('updated_at')
+        if updated_at is None or updated_at == '':
+            updated_at = created_at
         with conn:
             cur = conn.execute('INSERT INTO main.tasks (title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (title, description, status, priority, tags_json, due_at, created_at, updated_at))
             new_id = cur.lastrowid
@@ -263,20 +272,24 @@ def handle(inputs, transport=None):
         task_id = inputs.get('id')
         title = inputs.get('title')
         description = inputs.get('description', '')
-        if description is None:
+        if description is None or description == '':
             description = ''
         status = inputs.get('status', 'backlog')
-        if status is None:
+        if status is None or status == '':
             status = 'backlog'
         priority = inputs.get('priority', 'medium')
-        if priority is None:
+        if priority is None or priority == '':
             priority = 'medium'
         tags_json = inputs.get('tags_json', '[]')
-        if tags_json is None:
+        if tags_json is None or tags_json == '':
             tags_json = '[]'
         due_at = inputs.get('due_at', None)
+        if due_at == '':
+            due_at = None
         created_at = inputs.get('created_at')
         updated_at = inputs.get('updated_at')
+        if updated_at is None or updated_at == '':
+            updated_at = created_at
         with conn:
             conn.execute('INSERT INTO main.tasks (id, title, description, status, priority, tags, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (task_id, title, description, status, priority, tags_json, due_at, created_at, updated_at))
         return _fetch_task(conn, task_id) or {}

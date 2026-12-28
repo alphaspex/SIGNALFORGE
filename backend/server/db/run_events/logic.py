@@ -1,12 +1,7 @@
 import os
 import sqlite3
 import math
-try:
-    from . import bridge
-except Exception:
-    bridge = None
-
-DB_FILE = getattr(bridge, 'DB_FILE', None) or os.path.join(os.getcwd(), 'server', 'db', 'app.db')
+DB_FILE = os.path.join(os.getcwd(), 'server', 'db', 'app.db')
 ROUTES = []
 OUTBOUND_BRIDGES = []
 ALLOWED_CALLERS = ['operations/dashboard_ops', 'operations/export_ops', 'operations/import_ops', 'operations/reset_ops', 'operations/run_event_create_ops', 'operations/run_event_list_ops', 'operations/search_ops', 'operations/task_detail_ops']
@@ -28,15 +23,6 @@ def _get_connection(transport):
             conn = getter()
             if isinstance(conn, sqlite3.Connection):
                 return conn, False
-    if bridge is not None:
-        getter = getattr(bridge, 'get_connection', None)
-        if callable(getter):
-            try:
-                conn = getter()
-                if isinstance(conn, sqlite3.Connection):
-                    return conn, True
-            except Exception:
-                pass
     path = DB_FILE
     if isinstance(path, str) and path.startswith('sqlite:///'):
         path = path[len('sqlite:///'):]

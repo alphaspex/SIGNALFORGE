@@ -84,12 +84,26 @@ def _list_tasks(inputs, transport):
         return {'error': str(result) if result else 'db/tasks list_tasks failed'}
     if result.get('error') not in (None, ''):
         return {'error': str(result.get('error'))}
-    for key in ('items', 'page', 'page_size', 'pages', 'total'):
-        if key not in result:
-            return {'error': f'invalid db response: missing {key}'}
-    if not isinstance(result['items'], list):
-        return {'error': 'invalid db response: items must be a list'}
-    return {'items': result['items'], 'page': result['page'], 'page_size': result['page_size'], 'pages': result['pages'], 'total': result['total']}
+    items = result.get('items') if isinstance(result.get('items'), list) else []
+    page_out = result.get('page') if isinstance(result.get('page'), int) and not isinstance(result.get('page'), bool) else page
+    _ps = result.get('page_size')
+    if isinstance(_ps, int) and not isinstance(_ps, bool) and _ps >= 1:
+        page_size_out = _ps
+    else:
+        _inp_ps = inputs.get('page_size') if isinstance(inputs, dict) else None
+        page_size_out = _inp_ps if isinstance(_inp_ps, int) and not isinstance(_inp_ps, bool) and _inp_ps >= 1 else args.get('page_size', 50)
+    _total = result.get('total')
+    total_out = _total if isinstance(_total, int) and not isinstance(_total, bool) and _total >= 0 else len(items)
+    _pages = result.get('pages')
+    if isinstance(_pages, int) and not isinstance(_pages, bool) and _pages >= 1:
+        pages_out = _pages
+    elif page_size_out >= 1 and total_out > 0:
+        pages_out = (total_out + page_size_out - 1) // page_size_out
+    else:
+        pages_out = 1
+    if pages_out < 1:
+        pages_out = 1
+    return {'items': items, 'page': page_out, 'page_size': page_size_out, 'pages': pages_out, 'total': total_out}
 
 
 ROUTES = {'list_tasks': _list_tasks}

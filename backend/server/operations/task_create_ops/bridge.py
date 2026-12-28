@@ -54,27 +54,20 @@ def validate_create_task(inputs, transport):
             return False, "description must be <= 100000 characters"
     status = inputs.get("status")
     if status is not None:
-        allowed_status = {
-            "backlog",
-            "todo",
-            "in_progress",
-            "in-progress",
-            "in progress",
-            "done",
-            "completed",
-            "cancelled",
-            "canceled",
-            "archived",
-            "active",
-            "pending",
-        }
-        if not isinstance(status, str) or status not in allowed_status:
+        if not isinstance(status, str):
             return False, "status is invalid"
+        if status.strip():
+            allowed_status = {"backlog", "queued", "in_progress", "blocked", "done", "cancelled"}
+            if status.strip().lower() not in allowed_status:
+                return False, "status is invalid"
     priority = inputs.get("priority")
     if priority is not None:
-        allowed_priority = {"low", "medium", "high", "urgent", "critical"}
-        if not isinstance(priority, str) or priority not in allowed_priority:
+        if not isinstance(priority, str):
             return False, "priority is invalid"
+        if priority.strip():
+            allowed_priority = {"low", "medium", "high", "urgent"}
+            if priority.strip().lower() not in allowed_priority:
+                return False, "priority is invalid"
     tags = inputs.get("tags")
     if tags is not None:
         if not isinstance(tags, list):
@@ -88,11 +81,12 @@ def validate_create_task(inputs, transport):
                 return False, "each tag must be <= 50 characters"
     due_at = inputs.get("due_at")
     if due_at is not None:
-        if not isinstance(due_at, str) or not due_at.strip():
+        if not isinstance(due_at, str):
             return False, "due_at must be ISO8601 or null"
-        value = due_at.strip()
-        try:
-            datetime.fromisoformat(value.replace("Z", "+00:00"))
-        except ValueError:
-            return False, "due_at must be ISO8601 or null"
+        if due_at.strip():
+            value = due_at.strip()
+            try:
+                datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                return False, "due_at must be ISO8601 or null"
     return True, ""
