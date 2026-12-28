@@ -4,6 +4,7 @@
   var dispatchingToast = false;
   var dispatchingRefresh = false;
   var dispatchingOpenTask = false;
+  var selectedTaskId = null;
   function safeTk() { return (typeof tk !== 'undefined' && tk) ? tk : null; }
   function currentPage() {
     var t = safeTk();
@@ -12,8 +13,20 @@
     for (var i = 0; i < ALLOWED_PAGES.length; i++) { if (p.indexOf('/' + ALLOWED_PAGES[i] + '/') !== -1) return ALLOWED_PAGES[i]; }
     return '';
   }
+  function closeMobileMenu() {
+    var sidebar = document.querySelector('sh-sidebar');
+    if (!sidebar) return;
+    try {
+      if (sidebar.hasAttribute('open')) sidebar.removeAttribute('open');
+      if (sidebar.hasAttribute('data-mobile-open')) sidebar.removeAttribute('data-mobile-open');
+      if (sidebar.classList) { sidebar.classList.remove('open'); sidebar.classList.remove('mobile-open'); sidebar.classList.remove('is-open'); }
+    } catch (e) {}
+  }
   function navigateTo(page) {
     if (ALLOWED_PAGES.indexOf(page) === -1) return;
+    closeMobileMenu();
+    var sidebar = document.querySelector('sh-sidebar');
+    if (sidebar) sidebar.setAttribute('active-page', String(page));
     var t = safeTk();
     if (t && typeof t.navigate === 'function') { t.navigate(page); return; }
     window.location.href = '/pages/' + page + '/' + page + '.html';
@@ -31,21 +44,22 @@
       return;
     }
     var box = document.getElementById('sh-shared-toast-fallback');
-    if (!box) { box = el('div'); box.id = 'sh-shared-toast-fallback'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
-    var item = el('div', '', String(message)); item.setAttribute('data-type', String(type || 'info'));
+    if (!box) { box = el('div'); box.id = 'sh-shared-toast-fallback'; box.setAttribute('aria-live', 'polite'); box.style.pointerEvents = 'none'; document.body.appendChild(box); }
+    var item = el('div', '', String(message)); item.setAttribute('data-type', String(type || 'info')); item.style.pointerEvents = 'none';
     box.appendChild(item);
     window.setTimeout(function () { if (item.parentNode) item.parentNode.removeChild(item); }, 5000);
   }
   function showErrorWithRetry(message, retryFn) {
     var area = document.getElementById('sh-shared-status');
-    if (!area) { area = el('div'); area.id = 'sh-shared-status'; document.body.appendChild(area); }
+    if (!area) { area = el('div'); area.id = 'sh-shared-status'; area.style.pointerEvents = 'none'; document.body.appendChild(area); }
     area.textContent = '';
     var msg = el('span', '', String(message || 'Something went wrong.'));
-    var retry = el('button', '', 'Retry'); retry.type = 'button';
+    var retry = el('button', '', 'Retry'); retry.type = 'button'; retry.style.pointerEvents = 'auto';
     retry.addEventListener('click', function () { area.textContent = ''; if (typeof retryFn === 'function') retryFn(); });
-    var dismiss = el('button', '', 'Dismiss'); dismiss.type = 'button';
+    var dismiss = el('button', '', 'Dismiss'); dismiss.type = 'button'; dismiss.style.pointerEvents = 'auto';
     dismiss.addEventListener('click', function () { area.textContent = ''; });
     area.appendChild(msg); area.appendChild(retry); area.appendChild(dismiss);
+    showToast(String(message || 'Something went wrong.'), 'error');
   }
   function topbar() { return document.querySelector('sh-topbar'); }
   function appShell() { return document.querySelector('sh-app-shell'); }
@@ -53,13 +67,26 @@
   function applyDensity(density) { if (!density) return; var s = appShell(); if (s) s.setAttribute('density', String(density)); }
   function applyProfile(profile) { if (!profile) return; var name = (typeof profile === 'string') ? profile : (profile.name || ''); var t = topbar(); if (t && name) t.setAttribute('agent-profile', String(name)); }
   function applyHealth(status) { if (!status) return; var t = topbar(); if (t) t.setAttribute('health-status', String(status)); }
-  function unwrap(res) { if (!res || typeof res !== 'object') return res; return res.data || res.result || res; }
+  function applySelectedTask(id) { selectedTaskId = (id === undefined ? null : id); }
+  function unwrap(res) {
+    if (!res || typeof res !== 'object') return res;
+    if (Array.isArray(res.results) && res.results.length) {
+      for (var i = 0; i < res.results.length; i++) { var r = res.results[i]; if (r && r.ok && typeof r.data !== 'undefined') return r.data; }
+      var first = res.results[0];
+      if (first && typeof first.data !== 'undefined') return first.data;
+      if (first && first.error) return first;
+      return res;
+    }
+    if (typeof res.data !== 'undefined' && (res.ok !== undefined || res.routed !== undefined)) return res.data;
+    return res.data || res.result || res;
+  }
   async function emitSignal(name, payload) { var t = safeTk(); if (!t || typeof t.emit !== 'function') return null; return await t.emit(name, payload || {}); }
   async function loadProfile() {
     try {
       var res = unwrap(await emitSignal('profile_ops.get_profile', {}));
       var profile = (res && res.profile) ? res.profile : res;
       if (profile && typeof profile === 'object' && (profile.name || profile.id)) { var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('agent_profile', profile); applyProfile(profile); }
+      else if (typeof profile === 'string' && profile) { var t2 = safeTk(); if (t2 && typeof t2.setState === 'function') t2.setState('agent_profile', profile); applyProfile(profile); }
     } catch (e) { showErrorWithRetry('Failed to load agent profile.', function () { loadProfile(); }); }
   }
   async function loadHealth() {
@@ -74,22 +101,23 @@
       var res = unwrap(await emitSignal('settings_ops.get_settings', {}));
       if (res && res.error) { showToast(String(res.error), 'error'); return; }
       if (res && typeof res === 'object') {
+        var settings = res.settings && typeof res.settings === 'object' ? res.settings : res;
         var t = safeTk();
-        if (res.theme) { if (t && typeof t.setState === 'function') t.setState('theme', String(res.theme)); applyTheme(res.theme); }
-        if (res.density) { if (t && typeof t.setState === 'function') t.setState('density', String(res.density)); applyDensity(res.density); }
+        if (settings.theme) { if (t && typeof t.setState === 'function') t.setState('theme', String(settings.theme)); applyTheme(settings.theme); }
+        if (settings.density) { if (t && typeof t.setState === 'function') t.setState('density', String(settings.density)); applyDensity(settings.density); }
       }
     } catch (e) { showErrorWithRetry('Failed to load settings.', function () { loadSettings(); }); }
   }
   async function persistTheme(theme) {
+    if (!theme) return;
     try {
       var res = unwrap(await emitSignal('settings_ops.update_settings', { theme: String(theme) }));
       if (res && res.error) { showToast(String(res.error), 'error'); return; }
-      showToast('Settings saved.', 'success');
     } catch (e) { showToast('Failed to save settings.', 'error'); }
   }
   function renderSearchResults(query, res) {
     var area = document.getElementById('sh-global-search-results');
-    if (!area) { area = el('div'); area.id = 'sh-global-search-results'; area.setAttribute('role', 'status'); document.body.appendChild(area); }
+    if (!area) { area = el('div'); area.id = 'sh-global-search-results'; area.setAttribute('role', 'status'); area.style.pointerEvents = 'none'; document.body.appendChild(area); }
     area.textContent = '';
     if (res && res.error) { var e1 = el('p', '', String(res.error)); area.appendChild(e1); showToast(String(res.error), 'error'); return; }
     var groups = [['tasks', res && res.tasks], ['notes', res && res.notes], ['artifacts', res && res.artifacts]];
@@ -104,7 +132,7 @@
         if (typeof item === 'string') label = item;
         else if (item && typeof item === 'object') label = String(item.title || item.name || item.label || item.id || '');
         if (!label) return;
-        var btn = el('button', '', label); btn.type = 'button';
+        var btn = el('button', '', label); btn.type = 'button'; btn.style.pointerEvents = 'auto';
         btn.addEventListener('click', function () { navigateTo(page); });
         area.appendChild(btn);
       });
@@ -134,12 +162,14 @@
   }
   function handleOpenNewTask() {
     if (dispatchingOpenTask) return;
-    if (currentPage() === 'tasks') {
+    var page = currentPage();
+    if (page === 'dashboard' || page === 'tasks') {
       if (openNewTaskDialog()) return;
       dispatchingOpenTask = true;
       try { document.dispatchEvent(new CustomEvent('sh-open-new-task', { detail: {}, bubbles: true, composed: true })); } catch (e) {}
       dispatchingOpenTask = false;
-      return;
+      if (openNewTaskDialog()) return;
+      if (page === 'tasks') return;
     }
     setPending('sh-open-new-task');
     navigateTo('tasks');
@@ -170,7 +200,7 @@
     var mod = ev.ctrlKey || ev.metaKey;
     if (mod && (ev.key === 'k' || ev.key === 'K')) { ev.preventDefault(); focusGlobalSearch(); return; }
     if (mod && (ev.key === 'n' || ev.key === 'N')) { ev.preventDefault(); handleOpenNewTask(); return; }
-    if (ev.key === 'Escape') { closeDialogs(); return; }
+    if (ev.key === 'Escape') { closeDialogs(); closeMobileMenu(); return; }
     if (isTypingTarget(ev.target)) return;
     if (ev.key === '/') { ev.preventDefault(); focusGlobalSearch(); return; }
     if (ev.key === 'n') { ev.preventDefault(); handleOpenNewTask(); return; }
@@ -197,6 +227,7 @@
     t.onState('global_search_query', function (v) { var tb = topbar(); if (tb && typeof v === 'string') tb.setAttribute('query', v); });
     t.onState('agent_profile', function (v) { applyProfile(v); });
     t.onState('health_status', function (v) { applyHealth(v); });
+    t.onState('selected_task_id', function (v) { applySelectedTask(v); });
   }
   function init() {
     bindSharedEvents(); bindStateSync();
@@ -204,13 +235,13 @@
     document.addEventListener('click', onDocumentClick);
     var t = safeTk();
     if (t && typeof t.getState === 'function') {
-      try { applyTheme(t.getState('theme')); applyDensity(t.getState('density')); applyProfile(t.getState('agent_profile')); applyHealth(t.getState('health_status')); } catch (e) {}
+      try { applyTheme(t.getState('theme')); applyDensity(t.getState('density')); applyProfile(t.getState('agent_profile')); applyHealth(t.getState('health_status')); applySelectedTask(t.getState('selected_task_id')); var q = t.getState('global_search_query'); var tb = topbar(); if (tb && typeof q === 'string') tb.setAttribute('query', q); } catch (e) {}
     }
     loadProfile(); loadHealth(); loadSettings();
-    if (currentPage() === 'tasks' && takePending('sh-open-new-task')) { window.setTimeout(openNewTaskDialog, 0); }
+    if ((currentPage() === 'tasks' || currentPage() === 'dashboard') && takePending('sh-open-new-task')) { window.setTimeout(openNewTaskDialog, 0); }
     if (currentPage() === 'settings' && takePending('sh-reset-section')) {
       window.setTimeout(function () { var s = document.getElementById('reset-section'); if (s && typeof s.scrollIntoView === 'function') s.scrollIntoView(); }, 0);
     }
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  init();
 })();

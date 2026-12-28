@@ -25,12 +25,12 @@
     function isStr(v) { return typeof v === 'string'; }
     function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
     if (signal === 'profile_ops.update_profile') {
-      if (p.name !== undefined && p.name !== null && !isStr(p.name)) return { ok: false, error: 'name must be a string' };
-      if (p.description !== undefined && p.description !== null && !isStr(p.description)) return { ok: false, error: 'description must be a string' };
+      if (p.name !== undefined && !isStr(p.name)) return { ok: false, error: 'name must be a string' };
+      if (p.description !== undefined && !isStr(p.description)) return { ok: false, error: 'description must be a string' };
     }
     if (signal === 'settings_ops.update_settings') {
-      if (p.theme !== undefined && p.theme !== null && !isStr(p.theme)) return { ok: false, error: 'theme must be a string' };
-      if (p.density !== undefined && p.density !== null && !isStr(p.density)) return { ok: false, error: 'density must be a string' };
+      if (p.theme !== undefined && !isStr(p.theme)) return { ok: false, error: 'theme must be a string' };
+      if (p.density !== undefined && !isStr(p.density)) return { ok: false, error: 'density must be a string' };
     }
     if (signal === 'import_ops.preview_import' || signal === 'import_ops.import_document') {
       if (!isObj(p.document)) return { ok: false, error: 'document must be an object' };
@@ -52,12 +52,13 @@
       var data = {};
       try { data = await res.json(); } catch (e) { data = {}; }
       if (!data || typeof data !== 'object') data = {};
-      if (!res.ok && data.error === undefined && data.status_code === undefined) {
-        var msg = 'HTTP ' + res.status;
+      if (!res.ok) {
+        var msg = (data && typeof data.error === 'string' && data.error) || ('HTTP ' + res.status);
+        var code = (data && typeof data.status_code === 'number') ? data.status_code : res.status;
         if (isImport) {
-          tk.emit(resultSignal, { valid: false, counts: {}, errors: [msg], status_code: res.status, error: msg });
+          tk.emit(resultSignal, { valid: false, counts: {}, errors: [msg], status_code: code, error: msg });
         } else {
-          tk.emit(resultSignal, { status_code: res.status, error: msg });
+          tk.emit(resultSignal, { status_code: code, error: msg });
         }
         return;
       }

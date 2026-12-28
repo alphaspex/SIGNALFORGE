@@ -29,7 +29,7 @@
 .artifacts-form-error{background:var(--sh-surface-2);border:1px solid var(--sh-danger);color:var(--sh-danger);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) 10px;margin-bottom:var(--sh-spacing)}
 .artifacts-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:var(--sh-spacing);z-index:50}
 .artifacts-modal-overlay[hidden]{display:none}
-.artifacts-modal{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);box-shadow:var(--sh-shadow);width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;padding:var(--sh-spacing)}
+.artifacts-modal{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);box-shadow:var(--sh-shadow);width:min(760px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:90vh;display:flex;flex-direction:column;padding:var(--sh-spacing)}
 .artifacts-modal h2{margin:0 0 var(--sh-spacing-sm);font-size:18px}
 .artifacts-preview{flex:1;overflow:auto;background:var(--sh-surface-2);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing);white-space:pre-wrap;word-break:break-word;color:var(--sh-text);margin:0 0 var(--sh-spacing);min-height:160px}
 .artifacts-modal-actions{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);justify-content:flex-end}
@@ -133,9 +133,9 @@
       </form>
     </section>
 
-    <div id="artifact-preview-modal" class="artifacts-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="artifact-preview-title" hidden>
+    <div id="artifact-preview-modal" class="artifacts-modal-overlay" role="dialog" aria-modal="true" aria-label="Artifact Preview" hidden>
       <div class="artifacts-modal">
-        <h2 id="artifact-preview-title">Artifact Preview</h2>
+        <h2>Artifact Preview</h2>
         <pre id="artifact-preview-content" class="artifacts-preview"></pre>
         <div class="artifacts-modal-actions">
           <button id="artifact-download-btn" class="artifacts-btn" type="button">Download</button>
@@ -144,8 +144,8 @@
       </div>
     </div>
 
-    <dialog id="artifact-delete-confirm" class="artifacts-dialog" aria-labelledby="artifact-delete-title">
-      <h2 id="artifact-delete-title">Delete Artifact</h2>
+    <dialog id="artifact-delete-confirm" class="artifacts-dialog" aria-label="Delete Artifact">
+      <h2>Delete Artifact</h2>
       <p id="artifact-delete-message"></p>
       <div class="artifacts-modal-actions">
         <button id="artifact-delete-cancel" class="artifacts-btn" type="button">Cancel</button>

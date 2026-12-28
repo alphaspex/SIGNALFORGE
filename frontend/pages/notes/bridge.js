@@ -70,8 +70,10 @@
     var data = {};
     try { data = await res.json(); } catch (e) { data = {}; }
     if (!data || typeof data !== 'object') data = {};
+    var rawData = data;
+    data = unwrap(data);
     var statusCode = (typeof data.status_code === 'number') ? data.status_code : res.status;
-    var error = data.error || (!res.ok ? (data.message || res.statusText || 'Request failed') : undefined);
+    var error = data.error || (typeof rawData.detail === 'string' ? rawData.detail : undefined) || (!res.ok ? (data.message || res.statusText || 'Request failed') : undefined);
     return { data: data, status_code: statusCode, error: error };
   }
 

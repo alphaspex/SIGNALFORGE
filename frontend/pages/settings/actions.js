@@ -246,13 +246,14 @@
   });
 
   tk.listen('import_ops.import_document:result', function (payload) {
-    setDisabled(importConfirmBtn, true);
     setDisabled(importCancelBtn, false);
     if (isErrorResult(payload)) {
       handleErrorResult(payload);
       if (importPreviewResult) importPreviewResult.textContent = errorMessage(payload);
+      if (importConfirmBtn) importConfirmBtn.disabled = !(pendingImportDocument && previewValid);
       return;
     }
+    setDisabled(importConfirmBtn, true);
     hideError();
     var text = formatCountsErrors(payload);
     if (!text) text = 'Import complete.';
@@ -394,7 +395,7 @@
     }
     if (!resetConfirmDialog) {
       setDisabled(resetBtn, true);
-      try { tk.emit('reset_ops.reset_all', { confirmation: 'RESET' }); } catch (e) { setDisabled(resetBtn, false); }
+      try { tk.emit('reset_ops.reset_all', { confirmation: val }); } catch (e) { setDisabled(resetBtn, false); }
       return;
     }
     try {
@@ -414,7 +415,7 @@
     setDisabled(resetDialogConfirmBtn, true);
     setDisabled(resetBtn, true);
     closeDialog();
-    try { tk.emit('reset_ops.reset_all', { confirmation: 'RESET' }); } catch (e) { setDisabled(resetDialogConfirmBtn, false); setDisabled(resetBtn, false); }
+    try { tk.emit('reset_ops.reset_all', { confirmation: val }); } catch (e) { setDisabled(resetDialogConfirmBtn, false); setDisabled(resetBtn, false); }
   });
 
   if (resetDialogCancelBtn) resetDialogCancelBtn.addEventListener('click', function () { closeDialog(); });

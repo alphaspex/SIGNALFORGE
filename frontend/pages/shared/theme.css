@@ -1,22 +1,27 @@
 :root {
-  --sh-bg: #0f1115;
-  --sh-surface: #171a21;
-  --sh-surface-2: #1e232e;
-  --sh-border: #2a3040;
-  --sh-text: #e6e9f0;
-  --sh-text-muted: #9aa3b2;
   --sh-accent: #4f7cff;
   --sh-accent-text: #ffffff;
-  --sh-success: #2fb37a;
-  --sh-warning: #e0a32e;
+  --sh-bg: #0f1115;
+  --sh-border: #2a3040;
   --sh-danger: #e05252;
-  --sh-radius: 10px;
-  --sh-radius-sm: 6px;
-  --sh-spacing: 16px;
-  --sh-spacing-sm: 8px;
   --sh-font-family: system-ui, sans-serif;
   --sh-font-size: 14px;
-  --sh-topbar-height: 56px;
-  --sh-sidebar-width: 240px;
+  --sh-radius: 10px;
+  --sh-radius-sm: 6px;
   --sh-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  --sh-sidebar-width: 240px;
+  --sh-spacing: 16px;
+  --sh-spacing-sm: 8px;
+  --sh-success: #2fb37a;
+  --sh-surface: #171a21;
+  --sh-surface-2: #1e232e;
+  --sh-text: #e6e9f0;
+  --sh-text-muted: #9aa3b2;
+  --sh-topbar-height: 56px;
+  --sh-warning: #e0a32e;
 }
+html, body { overflow-x: hidden; min-width: 0; max-width: 100%; }
+body { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+main, section, article, div { min-width: 0; }
+:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }

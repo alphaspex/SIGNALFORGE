@@ -3,6 +3,7 @@
   var MAX_BYTES = 1048576;
   var els = {};
   var debounceTimer = null;
+  var previewInvoker = null;
 
   function byId(id) { return document.getElementById(id); }
   function listen(name, handler) {
@@ -112,7 +113,7 @@
       if (item.id !== undefined && item.id !== null) previewBtn.setAttribute('data-id', String(item.id));
       previewBtn.addEventListener('click', function () {
         var id = parseInt(previewBtn.getAttribute('data-id'), 10);
-        if (Number.isFinite(id)) emitSignal('artifact_detail_ops.get_artifact', { id: id });
+        if (Number.isFinite(id)) { previewInvoker = previewBtn; emitSignal('artifact_detail_ops.get_artifact', { id: id }); }
       });
       var deleteBtn = document.createElement('button');
       deleteBtn.type = 'button'; deleteBtn.className = 'artifacts-btn artifacts-btn-danger'; deleteBtn.textContent = 'Delete';
@@ -143,11 +144,16 @@
     if (typeof d.close === 'function' && d.open) d.close();
     else d.removeAttribute('open');
   }
-  function openPreview() { if (els['artifact-preview-modal']) els['artifact-preview-modal'].hidden = false; }
+  function openPreview() {
+    if (els['artifact-preview-modal']) els['artifact-preview-modal'].hidden = false;
+    if (els['artifact-preview-close'] && typeof els['artifact-preview-close'].focus === 'function') els['artifact-preview-close'].focus();
+  }
   function closePreview() {
     if (els['artifact-preview-modal']) els['artifact-preview-modal'].hidden = true;
     try { tk.setState('artifact_selected', null); } catch (e) {}
     if (els['artifact-preview-content']) els['artifact-preview-content'].textContent = '';
+    if (previewInvoker && typeof previewInvoker.focus === 'function') { try { previewInvoker.focus(); } catch (e) {} }
+    previewInvoker = null;
   }
   function byteSize(text) {
     try { return new TextEncoder().encode(text).length; } catch (e) { return new Blob([text]).size; }
@@ -164,8 +170,21 @@
     if (els['artifact-next']) els['artifact-next'].addEventListener('click', function () { var p = tk.getState('artifacts_page') || 1; var pages = tk.getState('artifacts_pages') || 1; if (p < pages) emitList(p + 1); });
     if (els['artifact-retry']) els['artifact-retry'].addEventListener('click', function () { emitList(tk.getState('artifacts_page') || 1); });
     if (els['artifact-preview-close']) els['artifact-preview-close'].addEventListener('click', closePreview);
+    if (els['artifact-preview-modal']) els['artifact-preview-modal'].addEventListener('click', function (ev) { if (ev.target === els['artifact-preview-modal']) closePreview(); });
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && els['artifact-preview-modal'] && !els['artifact-preview-modal'].hidden) closePreview();
+      var modal = els['artifact-preview-modal'];
+      if (!modal || modal.hidden) return;
+      if (ev.key === 'Escape') { closePreview(); return; }
+      if (ev.key === 'Tab') {
+        var focusables = [];
+        var nodes = modal.querySelectorAll ? modal.querySelectorAll('button') : [];
+        for (var i = 0; i < nodes.length; i++) { if (!nodes[i].disabled) focusables.push(nodes[i]); }
+        if (!focusables.length) return;
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        if (ev.shiftKey) { if (document.activeElement === first) { ev.preventDefault(); last.focus(); } }
+        else if (document.activeElement === last) { ev.preventDefault(); first.focus(); }
+      }
     });
     if (els['artifact-download-btn']) els['artifact-download-btn'].addEventListener('click', function () {
       var sel = tk.getState('artifact_selected');
@@ -187,6 +206,7 @@
     if (els['artifact-file-input']) els['artifact-file-input'].addEventListener('change', function () {
       var file = els['artifact-file-input'].files && els['artifact-file-input'].files[0];
       if (!file) return;
+      if (file.size > MAX_BYTES) { showCreateError('File exceeds 1MB limit'); toast('File exceeds 1MB limit', 'error'); return; }
       if (typeof file.text === 'function') {
         file.text().then(function (txt) { if (els['artifact-text-input']) els['artifact-text-input'].value = txt; }).catch(function () {});
       }
@@ -262,19 +282,16 @@
     toast('Artifact deleted', 'success');
     emitList(tk.getState('artifacts_page') || 1);
   });
-  function init() {
-    bindDom();
-    try {
-      if (tk.getState('artifacts_page') === undefined || tk.getState('artifacts_page') === null) tk.setState('artifacts_page', 1);
-      if (tk.getState('artifacts_items') === undefined) tk.setState('artifacts_items', []);
-      if (tk.getState('artifacts_pages') === undefined) tk.setState('artifacts_pages', 1);
-      if (tk.getState('artifacts_total') === undefined) tk.setState('artifacts_total', 0);
-      if (tk.getState('artifacts_loading') === undefined) tk.setState('artifacts_loading', false);
-      if (tk.getState('artifacts_error') === undefined) tk.setState('artifacts_error', null);
-      if (tk.getState('artifact_selected') === undefined) tk.setState('artifact_selected', null);
-      if (tk.getState('artifact_pending_delete_id') === undefined) tk.setState('artifact_pending_delete_id', null);
-    } catch (e) {}
-    emitList(1);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  bindDom();
+  try {
+    if (tk.getState('artifacts_page') === undefined || tk.getState('artifacts_page') === null) tk.setState('artifacts_page', 1);
+    if (tk.getState('artifacts_items') === undefined) tk.setState('artifacts_items', []);
+    if (tk.getState('artifacts_pages') === undefined) tk.setState('artifacts_pages', 1);
+    if (tk.getState('artifacts_total') === undefined) tk.setState('artifacts_total', 0);
+    if (tk.getState('artifacts_loading') === undefined) tk.setState('artifacts_loading', false);
+    if (tk.getState('artifacts_error') === undefined) tk.setState('artifacts_error', null);
+    if (tk.getState('artifact_selected') === undefined) tk.setState('artifact_selected', null);
+    if (tk.getState('artifact_pending_delete_id') === undefined) tk.setState('artifact_pending_delete_id', null);
+  } catch (e) {}
+  emitList(1);
 })();

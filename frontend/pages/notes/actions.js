@@ -122,7 +122,6 @@
     if (pinnedEl && pinnedEl.value !== '') {
       if (pinnedEl.value === 'true') payload.pinned = true;
       else if (pinnedEl.value === 'false') payload.pinned = false;
-      else payload.pinned = pinnedEl.value;
     }
     payload.page = currentPage;
     setLoading(true);
@@ -399,9 +398,5 @@
     loadList();
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  init();
 })();

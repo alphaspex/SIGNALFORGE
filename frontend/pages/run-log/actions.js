@@ -162,13 +162,36 @@
       copyBtn.textContent = 'Copy';
       copyBtn.addEventListener('click', async function () {
         var text = eventText(safeItem);
+        var copied = false;
         try {
-          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-            throw new Error('Clipboard unavailable');
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            copied = true;
           }
-          await navigator.clipboard.writeText(text);
-          await tk.emit('sh-toast', { message: 'Copied', type: 'success' });
         } catch (e) {
+          copied = false;
+        }
+        if (!copied) {
+          var ta = null;
+          try {
+            ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            ta.setSelectionRange(0, ta.value.length);
+            copied = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (e2) {
+            copied = false;
+            try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e3) {}
+          }
+        }
+        if (copied) {
+          await tk.emit('sh-toast', { message: 'Copied', type: 'success' });
+        } else {
           await tk.emit('sh-toast', { message: 'Copy failed', type: 'error' });
         }
       });

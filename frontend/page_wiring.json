@@ -39,7 +39,12 @@
         "headers": null,
         "method": "GET",
         "route_id": "artifact_list_ops.list_artifacts",
-        "schema": {},
+        "schema": {
+          "media_type": "string?",
+          "page": "int?",
+          "q": "string?",
+          "task_id": "int?"
+        },
         "url": "/api/artifacts"
       }
     },
@@ -482,7 +487,10 @@
         "headers": null,
         "method": "PUT",
         "route_id": "settings_ops.update_settings",
-        "schema": {},
+        "schema": {
+          "density": "string?",
+          "theme": "string?"
+        },
         "url": "/api/settings"
       }
     },
@@ -581,7 +589,12 @@
         "headers": null,
         "method": "GET",
         "route_id": "artifact_list_ops.list_artifacts",
-        "schema": {},
+        "schema": {
+          "media_type": "string?",
+          "page": "int?",
+          "q": "string?",
+          "task_id": "int?"
+        },
         "url": "/api/artifacts"
       },
       "note_list_ops.list_notes": {
@@ -589,7 +602,12 @@
         "headers": null,
         "method": "GET",
         "route_id": "note_list_ops.list_notes",
-        "schema": {},
+        "schema": {
+          "page": "any?",
+          "pinned": "any?",
+          "q": "string?",
+          "tag": "string?"
+        },
         "url": "/api/notes"
       },
       "run_event_create_ops.create_run_event": {
@@ -610,7 +628,14 @@
         "headers": null,
         "method": "GET",
         "route_id": "run_event_list_ops.list_run_events",
-        "schema": {},
+        "schema": {
+          "date_from": "string?",
+          "date_to": "string?",
+          "page": "int?",
+          "severity": "string?",
+          "task_id": "int?",
+          "type": "string?"
+        },
         "url": "/api/run-events"
       },
       "task_create_ops.create_task": {
@@ -669,7 +694,15 @@
         "headers": null,
         "method": "GET",
         "route_id": "task_list_ops.list_tasks",
-        "schema": {},
+        "schema": {
+          "due_state": "string?",
+          "page": "int?",
+          "priority": "string?",
+          "q": "string?",
+          "sort": "string?",
+          "status": "string?",
+          "tag": "string?"
+        },
         "url": "/api/tasks"
       }
     },

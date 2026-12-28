@@ -54,7 +54,19 @@
     var d = dataOf(payload);
     if (d && typeof d.error === 'string' && d.error) return d.error;
     if (d && typeof d.message === 'string' && d.message) return d.message;
+    if (d && d.error && typeof d.error === 'object' && d.error.message) return String(d.error.message);
     return fallback || 'Something went wrong.';
+  }
+
+  function stateString(val, fields) {
+    if (val === undefined || val === null) return '';
+    if (typeof val === 'string') return val;
+    if (typeof val === 'object') {
+      for (var i = 0; i < fields.length; i++) {
+        if (val[fields[i]] !== undefined && val[fields[i]] !== null && String(val[fields[i]])) return String(val[fields[i]]);
+      }
+    }
+    return String(val);
   }
 
   function applyState() {
@@ -63,7 +75,6 @@
     var agentProfile = getState('agent_profile');
     var healthStatus = getState('health_status');
     var query = getState('global_search_query') || '';
-
     var shell = document.querySelector('sh-app-shell');
     if (shell) {
       shell.setAttribute('theme', String(theme));
@@ -72,24 +83,9 @@
     var topbar = document.querySelector('sh-topbar');
     if (topbar) {
       topbar.setAttribute('theme', String(theme));
-      topbar.setAttribute('agent-profile', String((agentProfile && agentProfile.name) || ''));
-      topbar.setAttribute('health-status', String((healthStatus && healthStatus.status) || ''));
+      topbar.setAttribute('agent-profile', stateString(agentProfile, ['name', 'title', 'label']));
+      topbar.setAttribute('health-status', stateString(healthStatus, ['status', 'health', 'state']));
       topbar.setAttribute('query', String(query));
-    }
-  }
-
-  function setLoading(loading) {
-    var retry = byId('dashboard-retry');
-    if (retry) retry.disabled = !!loading;
-    if (loading) {
-      var metricsEl = byId('dashboard-metrics');
-      if (metricsEl) {
-        var cards = metricsEl.querySelectorAll('sh-metric-card[data-metric]');
-        cards.forEach(function (card) { card.setAttribute('value', '\u2026'); });
-      }
-      hideError();
-      var empty = byId('dashboard-empty');
-      if (empty) empty.hidden = true;
     }
   }
 
@@ -107,12 +103,31 @@
     if (retry) retry.disabled = false;
   }
 
+  function setLoading(loading) {
+    var retry = byId('dashboard-retry');
+    if (retry) retry.disabled = !!loading;
+    if (loading) {
+      var metricsEl = byId('dashboard-metrics');
+      if (metricsEl) {
+        var cards = metricsEl.querySelectorAll('sh-metric-card[data-metric]');
+        cards.forEach(function (card) { card.setAttribute('value', '\u2026'); });
+      }
+      hideError();
+      var empty = byId('dashboard-empty');
+      if (empty) empty.hidden = true;
+    }
+  }
+
   function openDialog() {
     var dialog = byId('new-task-dialog');
     if (!dialog) return;
     try {
       if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
     } catch (e) {}
+    var titleEl = byId('new-task-title');
+    if (titleEl && typeof titleEl.focus === 'function') {
+      try { titleEl.focus(); } catch (e) {}
+    }
   }
 
   function closeDialog() {
@@ -128,10 +143,36 @@
     emit('dashboard_ops.get_dashboard', {});
   }
 
+  function applySearchFilter(rawQuery) {
+    var q = String(rawQuery === undefined || rawQuery === null ? (getState('global_search_query') || '') : rawQuery).trim().toLowerCase();
+    var table = byId('dashboard-task-queue');
+    if (table) {
+      var rows = table.querySelectorAll('tbody tr');
+      rows.forEach(function (row) {
+        if (!q) { row.hidden = false; return; }
+        row.hidden = String(row.textContent || '').toLowerCase().indexOf(q) === -1;
+      });
+    }
+    var recentEl = byId('dashboard-recent-activity');
+    if (recentEl) {
+      var items = recentEl.querySelectorAll('li');
+      if (items && items.length) {
+        items.forEach(function (li) {
+          if (!q) { li.hidden = false; return; }
+          li.hidden = String(li.textContent || '').toLowerCase().indexOf(q) === -1;
+        });
+      } else if (!q) {
+        recentEl.hidden = false;
+      } else if (recentEl.textContent) {
+        recentEl.hidden = String(recentEl.textContent).toLowerCase().indexOf(q) === -1;
+      }
+    }
+  }
+
   function metricValue(key, value) {
     if (value === undefined || value === null) return '0';
     if (key === 'storage' && value && typeof value === 'object') {
-      var fields = ['total', 'size', 'value'];
+      var fields = ['total', 'size', 'value', 'used', 'usage'];
       for (var i = 0; i < fields.length; i++) {
         if (value[fields[i]] !== undefined && value[fields[i]] !== null) return String(value[fields[i]]);
       }
@@ -143,7 +184,7 @@
   function isZeroMetric(value) {
     if (value === undefined || value === null) return true;
     if (typeof value === 'object') {
-      var fields = ['total', 'size', 'value'];
+      var fields = ['total', 'size', 'value', 'used', 'usage'];
       for (var i = 0; i < fields.length; i++) {
         if (value[fields[i]] !== undefined && value[fields[i]] !== null) return String(value[fields[i]]) === '0';
       }
@@ -154,10 +195,10 @@
 
   function render(payload) {
     var d = dataOf(payload);
-    var dash = (d && d.get_dashboard) || {};
-    var metrics = dash.metrics || {};
+    var dash = (d && d.get_dashboard) || d || {};
+    if (dash && !dash.metrics && !dash.task_queue && !dash.tasks && !dash.recent_activity && !dash.activity && d && d.get_dashboard) dash = d.get_dashboard;
+    var metrics = (dash && dash.metrics) || {};
     var keys = ['open', 'in_progress', 'blocked', 'completed_today', 'recent', 'storage'];
-
     var metricsEl = byId('dashboard-metrics');
     if (metricsEl) {
       var cards = metricsEl.querySelectorAll('sh-metric-card[data-metric]');
@@ -166,7 +207,6 @@
         if (key) card.setAttribute('value', metricValue(key, metrics[key] !== undefined ? metrics[key] : 0));
       });
     }
-
     var taskQueue = dash.task_queue || dash.tasks || dash.taskQueue || [];
     if (!Array.isArray(taskQueue)) taskQueue = [];
     var table = byId('dashboard-task-queue');
@@ -190,12 +230,12 @@
         tbody.appendChild(tr);
       });
     }
-
     var activity = dash.recent_activity || dash.recentActivity || dash.activity || [];
     if (!Array.isArray(activity)) activity = [];
     var recentEl = byId('dashboard-recent-activity');
     if (recentEl) {
       recentEl.textContent = '';
+      recentEl.hidden = false;
       if (activity.length) {
         var ul = document.createElement('ul');
         activity.forEach(function (item) {
@@ -204,7 +244,7 @@
           if (typeof it === 'string') {
             text = it;
           } else {
-            text = String(it.content || it.title || it.message || it.type || '');
+            text = String(it.content || it.title || it.message || it.type || it.description || '');
             if (!text) {
               try { text = JSON.stringify(it); } catch (e) { text = String(it); }
             }
@@ -218,7 +258,6 @@
         recentEl.appendChild(ul);
       }
     }
-
     var allZero = keys.every(function (k) { return isZeroMetric(metrics[k]); });
     var emptyEl = byId('dashboard-empty');
     if (emptyEl) {
@@ -227,35 +266,32 @@
     hideError();
     var retry = byId('dashboard-retry');
     if (retry) retry.disabled = false;
+    applySearchFilter();
   }
 
   function wireButtons() {
     var quickNewTask = byId('quick-new-task');
     if (quickNewTask) quickNewTask.addEventListener('click', function () { openDialog(); });
-
     var quickNewNote = byId('quick-new-note');
     if (quickNewNote) quickNewNote.addEventListener('click', function () {
       emit('note_write_ops.create_note', { title: 'Untitled note' });
     });
-
     var quickExport = byId('quick-export');
     if (quickExport) quickExport.addEventListener('click', function () {
       quickExport.disabled = true;
       emit('export_ops.export_all', {});
     });
-
     var retry = byId('dashboard-retry');
     if (retry) retry.addEventListener('click', function () {
       hideError();
       reload();
     });
-
     var dismiss = byId('dashboard-dismiss');
     if (dismiss) dismiss.addEventListener('click', function () { hideError(); });
-
     var cancel = byId('new-task-cancel');
     if (cancel) cancel.addEventListener('click', function () { closeDialog(); });
-
+    var dialog = byId('new-task-dialog');
+    if (dialog) dialog.addEventListener('cancel', function () { closeDialog(); });
     var form = byId('new-task-form');
     if (form) form.addEventListener('submit', function (event) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
@@ -285,9 +321,7 @@
       applyState();
       reload();
     });
-
     listen('sh-open-new-task', function () { openDialog(); });
-
     listen('sh-theme-change', function (payload) {
       var d = dataOf(payload);
       var theme = d && d.theme ? String(d.theme) : '';
@@ -298,7 +332,6 @@
       var topbar = document.querySelector('sh-topbar');
       if (topbar && theme) topbar.setAttribute('theme', theme);
     });
-
     listen('sh-global-search', function (payload) {
       var d = dataOf(payload);
       var query = d && d.query !== undefined ? String(d.query) : '';
@@ -306,15 +339,13 @@
       applyState();
       var topbar = document.querySelector('sh-topbar');
       if (topbar) topbar.setAttribute('query', query);
+      applySearchFilter(query);
     });
-
     listen('dashboard_ops.get_dashboard.result', function (payload) { render(payload); });
-
     listen('dashboard_ops.get_dashboard.error', function (payload) {
       setLoading(false);
       showError(errorMessage(payload, 'Failed to load dashboard.'));
     });
-
     listen('task_create_ops.create_task.result', function (payload) {
       var d = dataOf(payload);
       if ((d && d.error) || (d && typeof d.status_code === 'number' && d.status_code >= 400)) {
@@ -327,11 +358,9 @@
       toast('Task created', 'success');
       reload();
     });
-
     listen('task_create_ops.create_task.error', function (payload) {
       toast(errorMessage(payload, 'Failed to create task.'), 'error');
     });
-
     listen('note_write_ops.create_note.result', function (payload) {
       var d = dataOf(payload);
       if ((d && d.error) || (d && typeof d.status_code === 'number' && d.status_code >= 400)) {
@@ -341,11 +370,9 @@
       toast('Note created', 'success');
       emit('sh-navigate', { page: 'notes' });
     });
-
     listen('note_write_ops.create_note.error', function (payload) {
       toast(errorMessage(payload, 'Failed to create note.'), 'error');
     });
-
     listen('export_ops.export_all.result', function (payload) {
       var btn = byId('quick-export');
       if (btn) btn.disabled = false;
@@ -367,7 +394,6 @@
       } catch (e) {}
       toast('Export downloaded', 'success');
     });
-
     listen('export_ops.export_all.error', function (payload) {
       var btn = byId('quick-export');
       if (btn) btn.disabled = false;
@@ -375,23 +401,15 @@
     });
   }
 
-  function init() {
-    applyState();
-    wireButtons();
-    wireListens();
-    try {
-      if (tk && typeof tk.onState === 'function') {
-        ['theme', 'density', 'global_search_query', 'agent_profile', 'health_status'].forEach(function (key) {
-          tk.onState(key, function () { applyState(); });
-        });
-      }
-    } catch (e) {}
-    reload();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  applyState();
+  wireButtons();
+  wireListens();
+  try {
+    if (tk && typeof tk.onState === 'function') {
+      ['theme', 'density', 'global_search_query', 'agent_profile', 'health_status'].forEach(function (key) {
+        tk.onState(key, function () { applyState(); });
+      });
+    }
+  } catch (e) {}
+  reload();
 })();

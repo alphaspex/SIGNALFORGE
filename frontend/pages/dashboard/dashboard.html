@@ -16,7 +16,7 @@
 .dashboard-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sh-spacing-sm);margin-bottom:var(--sh-spacing)}
 .dashboard-section{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);margin-bottom:var(--sh-spacing);box-shadow:var(--sh-shadow)}
 .dashboard-section h2{margin:0 0 var(--sh-spacing-sm);font-size:1.15rem}
-.dashboard-table-wrap{overflow-x:auto}
+.dashboard-table-wrap{overflow-x:auto;max-width:100%}
 .dashboard-table{width:100%;border-collapse:collapse;min-width:480px}
 .dashboard-table th,.dashboard-table td{text-align:left;padding:var(--sh-spacing-sm);border-bottom:1px solid var(--sh-border);color:var(--sh-text)}
 .dashboard-table th{color:var(--sh-text-muted);font-weight:600}
@@ -29,7 +29,7 @@
 .dashboard-form input,.dashboard-form textarea{font-family:inherit;font-size:inherit;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm);width:100%}
 .dashboard-form-actions{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);justify-content:flex-end;margin-top:var(--sh-spacing-sm)}
 #new-task-submit{background:var(--sh-accent);color:var(--sh-accent-text);border-color:var(--sh-accent)}
-@media (max-width:640px){.dashboard-page{padding:var(--sh-spacing-sm)}.dashboard-header{align-items:flex-start;flex-direction:column}.dashboard-metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
+@media (max-width:640px){.dashboard-page{padding:var(--sh-spacing-sm)}.dashboard-header{align-items:flex-start;flex-direction:column}.dashboard-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
 </style>
 <sh-app-shell density="comfortable" theme="system">
   <div slot="sidebar"><sh-sidebar active-page="dashboard"></sh-sidebar></div>
@@ -51,12 +51,12 @@
     </div>
     <div id="dashboard-empty" class="dashboard-empty" hidden><p>No dashboard data yet. Create a task to get started.</p></div>
     <section id="dashboard-metrics" class="dashboard-metrics" aria-label="Metrics">
-      <sh-metric-card data-metric="open" label="Open" title="Open tasks" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="in_progress" label="In Progress" title="In progress tasks" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="blocked" label="Blocked" title="Blocked tasks" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="completed_today" label="Completed Today" title="Completed today" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="recent" label="Recent" title="Recent activity" page="run-log" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="storage" label="Storage" title="Storage" page="artifacts" value="0"></sh-metric-card>
+      <sh-metric-card data-metric="open" label="Open tasks" title="Open tasks" page="tasks" value="0"></sh-metric-card>
+      <sh-metric-card data-metric="in_progress" label="In progress" title="In progress" page="tasks" value="0"></sh-metric-card>
+      <sh-metric-card data-metric="blocked" label="Blocked" title="Blocked" page="tasks" value="0"></sh-metric-card>
+      <sh-metric-card data-metric="completed_today" label="Completed today" title="Completed today" page="tasks" value="0"></sh-metric-card>
+      <sh-metric-card data-metric="recent" label="Recent run events" title="Recent run events" page="run-log" value="0"></sh-metric-card>
+      <sh-metric-card data-metric="storage" label="Storage usage" title="Storage usage" page="artifacts" value="0"></sh-metric-card>
     </section>
     <section class="dashboard-section">
       <h2>Task Queue</h2>
@@ -70,10 +70,10 @@
     </section>
     <dialog id="new-task-dialog" class="dashboard-dialog">
       <form id="new-task-form" class="dashboard-form" method="dialog">
-        <label>Title <input id="new-task-title" name="title" type="text" required></label>
-        <label>Description <textarea id="new-task-description" name="description"></textarea></label>
-        <label>Status <input id="new-task-status" name="status" type="text"></label>
-        <label>Priority <input id="new-task-priority" name="priority" type="text"></label>
+        <label for="new-task-title">Title <input id="new-task-title" name="title" type="text" required></label>
+        <label for="new-task-description">Description <textarea id="new-task-description" name="description"></textarea></label>
+        <label for="new-task-status">Status <input id="new-task-status" name="status" type="text"></label>
+        <label for="new-task-priority">Priority <input id="new-task-priority" name="priority" type="text"></label>
         <div class="dashboard-form-actions">
           <button id="new-task-submit" type="submit">Create Task</button>
           <button id="new-task-cancel" type="button">Cancel</button>

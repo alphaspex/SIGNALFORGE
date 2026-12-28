@@ -183,12 +183,14 @@
   }
   function openTask(id, cached) {
     if (id == null) return;
-    currentTaskId = id;
-    try { tk.setState('selected_task_id', id); } catch (e) {}
+    var intId0 = parseInt(id, 10);
+    var normId = isNaN(intId0) ? id : intId0;
+    currentTaskId = normId;
+    try { tk.setState('selected_task_id', normId); } catch (e) {}
     if (cached) populateDetail(cached);
     var detail = $('task-detail'); if (detail) detail.hidden = false;
-    var intId = parseInt(id, 10);
-    try { tk.emit('task_detail_ops.get_task', { id: isNaN(intId) ? id : intId }); } catch (e) {}
+    try { tk.emit('task_detail_ops.get_task', { id: normId }); } catch (e) {}
+    loadSubLists();
   }
   function clearDetail() {
     currentTaskId = null;
@@ -320,12 +322,13 @@
   });
   tk.listen('artifact_list_ops.list_artifacts', function (payload) {
     if (isError(payload)) { toast(errMsg(payload, 'Failed to load artifacts'), 'error'); renderArtifacts([]); return; }
-    renderArtifacts(getItems(payload));
-  });
   tk.listen('artifact_create_ops.create_artifact', function (payload) {
     if (isError(payload)) { toast(errMsg(payload, 'Failed to create artifact'), 'error'); return; }
     setVal('artifact-name-input', ''); setVal('artifact-media-type-input', ''); setVal('artifact-text-input', '');
+    var af = $('artifact-file-input'); if (af) af.value = '';
     toast('Artifact created', 'success');
+    loadArtifacts();
+  });
     loadArtifacts();
   });
   tk.listen('note_list_ops.list_notes', function (payload) {
@@ -391,14 +394,33 @@
     if (currentTaskId == null) { toast('No task selected', 'error'); return; }
     var type = val('run-event-type'), content = val('run-event-content');
     if (!type || !content) { toast('Event type and content are required', 'error'); return; }
-    var intId = parseInt(currentTaskId, 10);
-    try { tk.emit('run_event_create_ops.create_run_event', { task_id: isNaN(intId) ? currentTaskId : intId, type: type, content: content, severity: val('run-event-severity') || 'info' }); } catch (e) { toast('Failed to add run event', 'error'); }
-  });
   var artBtn = $('artifact-create-btn');
   if (artBtn) artBtn.addEventListener('click', function () {
     if (currentTaskId == null) { toast('No task selected', 'error'); return; }
-    var name = val('artifact-name-input'), text = val('artifact-text-input');
-    if (!name || !text) { toast('Artifact name and text are required', 'error'); return; }
+    var name = val('artifact-name-input');
+    var text = val('artifact-text-input');
+    var fileEl = $('artifact-file-input');
+    var file = fileEl && fileEl.files && fileEl.files.length ? fileEl.files[0] : null;
+    function doEmit(content) {
+      if (!name || !content) { toast('Artifact name and text are required', 'error'); return; }
+      var intId = parseInt(currentTaskId, 10);
+      try { tk.emit('artifact_create_ops.create_artifact', { name: name, text_content: content, media_type: val('artifact-media-type-input'), task_id: isNaN(intId) ? currentTaskId : intId }); } catch (e) { toast('Failed to create artifact', 'error'); }
+    }
+    if (file) {
+      if (!file.size) { toast('Artifact file is empty', 'error'); return; }
+      if (!name) { toast('Artifact name and text are required', 'error'); return; }
+      if (typeof file.text === 'function') {
+        file.text().then(function (c) { doEmit(c); }).catch(function () { toast('Failed to read artifact file', 'error'); });
+      } else if (typeof FileReader !== 'undefined') {
+        var reader = new FileReader();
+        reader.onload = function () { doEmit(String(reader.result || '')); };
+        reader.onerror = function () { toast('Failed to read artifact file', 'error'); };
+        reader.readAsText(file);
+      } else { toast('Failed to read artifact file', 'error'); }
+      return;
+    }
+    doEmit(text);
+  });
     var intId = parseInt(currentTaskId, 10);
     try { tk.emit('artifact_create_ops.create_artifact', { name: name, text_content: text, media_type: val('artifact-media-type-input'), task_id: isNaN(intId) ? currentTaskId : intId }); } catch (e) { toast('Failed to create artifact', 'error'); }
   });

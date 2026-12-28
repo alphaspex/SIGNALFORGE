@@ -5,10 +5,9 @@
     return typeof tk !== 'undefined' && tk;
   }
 
-  // Register endpoints when the host supports it (guarded for runtimes using only listen/emit).
   try {
     if (hasTk() && typeof tk.registerEndpoint === 'function') {
-      tk.registerEndpoint('artifact_list_ops.list_artifacts', '/api/artifacts', { q: 'string?', media_type: 'string?', task_id: 'int?', page: 'int?' }, 'artifact_list_ops.list_artifacts', { method: 'GET' });
+      tk.registerEndpoint('artifact_list_ops.list_artifacts', '/api/artifacts', { q: 'string?', media_type: 'string?', task_id: 'int?', page: 'int?' }, 'artifact_list_ops.list_artifacts', { method: 'GET', schema: { q: 'string?', media_type: 'string?', task_id: 'int?', page: 'int?' }, inputs: { q: 'string?', media_type: 'string?', task_id: 'int?', page: 'int?' } });
       tk.registerEndpoint('artifact_create_ops.create_artifact', '/api/artifacts', { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' }, 'artifact_create_ops.create_artifact', { method: 'POST', schema: { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' }, inputs: { name: 'string', text_content: 'string', media_type: 'string?', task_id: 'int?' } });
       tk.registerEndpoint('artifact_detail_ops.get_artifact', '/api/artifacts/{id}', { id: 'int' }, 'artifact_detail_ops.get_artifact', { method: 'GET', schema: { id: 'int' }, inputs: { id: 'int' } });
       tk.registerEndpoint('artifact_detail_ops.delete_artifact', '/api/artifacts/{id}', { id: 'int' }, 'artifact_detail_ops.delete_artifact', { method: 'DELETE', schema: { id: 'int' }, inputs: { id: 'int' } });

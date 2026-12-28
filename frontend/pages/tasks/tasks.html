@@ -1,5 +1,5 @@
 <style>
-.tasks-page{font-family:var(--sh-font-family);font-size:var(--sh-font-size);color:var(--sh-text);background:var(--sh-bg);padding:var(--sh-spacing);box-sizing:border-box;max-width:100%}
+.tasks-page{font-family:var(--sh-font-family);font-size:var(--sh-font-size);color:var(--sh-text);background:var(--sh-bg);padding:var(--sh-spacing);box-sizing:border-box;max-width:100%;min-width:0}
 .tasks-page *{box-sizing:border-box}
 .tasks-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sh-spacing);margin-bottom:var(--sh-spacing)}
 .tasks-title{margin:0;font-size:1.5rem;line-height:1.2}
@@ -7,17 +7,18 @@
 .tasks-toolbar{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);align-items:end;background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);margin-bottom:var(--sh-spacing)}
 .tasks-field{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:0}
 .tasks-field label{font-size:.82rem;color:var(--sh-text-muted);font-weight:600}
-.tasks-input,.tasks-select,.tasks-textarea{width:100%;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:8px 10px;font:inherit}
+.tasks-input,.tasks-select,.tasks-textarea{width:100%;max-width:100%;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:8px 10px;font:inherit}
 .tasks-textarea{min-height:96px;resize:vertical}
 .tasks-input:focus,.tasks-select:focus,.tasks-textarea:focus{outline:2px solid var(--sh-accent);outline-offset:1px}
 .tasks-btn{background:var(--sh-accent);color:var(--sh-accent-text);border:1px solid var(--sh-accent);border-radius:var(--sh-radius-sm);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
 .tasks-btn:hover{opacity:.92}
 .tasks-btn-secondary{background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border)}
 .tasks-btn-danger{background:var(--sh-danger);color:var(--sh-accent-text);border:1px solid var(--sh-danger)}
-.tasks-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sh-spacing);align-items:start}
+.tasks-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sh-spacing);align-items:start;min-width:0;max-width:100%}
 .tasks-panel{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);min-width:0}
 .tasks-panel h2{margin:0 0 var(--sh-spacing-sm);font-size:1.05rem}
-.tasks-list{display:flex;flex-direction:column;gap:var(--sh-spacing-sm);min-height:120px}
+.tasks-list{display:flex;flex-direction:column;gap:var(--sh-spacing-sm);min-height:120px;min-width:0}
+.tasks-table-wrap{overflow-x:auto;max-width:100%}
 .tasks-empty,.tasks-error{border:1px dashed var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing);color:var(--sh-text-muted);text-align:center}
 .tasks-error{color:var(--sh-danger);border-color:var(--sh-danger)}
 .tasks-tabs{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);border-bottom:1px solid var(--sh-border);margin-bottom:var(--sh-spacing);padding-bottom:var(--sh-spacing-sm)}
@@ -93,7 +94,9 @@
     <div class="tasks-layout">
       <section class="tasks-panel" aria-label="Task list">
         <h2>Tasks</h2>
-        <div class="tasks-list" id="task-list" role="list" aria-label="Tasks"></div>
+        <div class="tasks-table-wrap">
+          <div class="tasks-list" id="task-list" role="list" aria-label="Tasks"></div>
+        </div>
         <div class="tasks-empty" id="task-list-empty" hidden>No tasks found.</div>
         <div class="tasks-error" id="task-list-error" hidden>
           <p>Failed to load tasks.</p>
@@ -188,8 +191,12 @@
               <input class="tasks-input" id="artifact-media-type-input" type="text">
             </div>
             <div class="tasks-field">
-              <label for="artifact-text-input">Text</label>
+              <label for="artifact-text-input">Paste text or upload a text file</label>
               <textarea class="tasks-textarea" id="artifact-text-input"></textarea>
+            </div>
+            <div class="tasks-field">
+              <label for="artifact-file-input">Upload text file (paste or upload text)</label>
+              <input class="tasks-input" id="artifact-file-input" type="file" accept=".txt,text/plain">
             </div>
             <div class="tasks-actions">
               <button class="tasks-btn" id="artifact-create-btn" type="button">Create Artifact</button>

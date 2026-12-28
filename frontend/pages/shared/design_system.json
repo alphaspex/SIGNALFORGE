@@ -2,50 +2,20 @@
   "theme_file": "pages/shared/theme.css",
   "components_file": "pages/shared/shared.js",
   "tokens": {
-    "--sh-bg": {
-      "value": "#0f1115"
-    },
-    "--sh-surface": {
-      "value": "#171a21"
-    },
-    "--sh-surface-2": {
-      "value": "#1e232e"
-    },
-    "--sh-border": {
-      "value": "#2a3040"
-    },
-    "--sh-text": {
-      "value": "#e6e9f0"
-    },
-    "--sh-text-muted": {
-      "value": "#9aa3b2"
-    },
     "--sh-accent": {
       "value": "#4f7cff"
     },
     "--sh-accent-text": {
       "value": "#ffffff"
     },
-    "--sh-success": {
-      "value": "#2fb37a"
+    "--sh-bg": {
+      "value": "#0f1115"
     },
-    "--sh-warning": {
-      "value": "#e0a32e"
+    "--sh-border": {
+      "value": "#2a3040"
     },
     "--sh-danger": {
       "value": "#e05252"
-    },
-    "--sh-radius": {
-      "value": "10px"
-    },
-    "--sh-radius-sm": {
-      "value": "6px"
-    },
-    "--sh-spacing": {
-      "value": "16px"
-    },
-    "--sh-spacing-sm": {
-      "value": "8px"
     },
     "--sh-font-family": {
       "value": "system-ui,sans-serif"
@@ -53,14 +23,44 @@
     "--sh-font-size": {
       "value": "14px"
     },
-    "--sh-topbar-height": {
-      "value": "56px"
+    "--sh-radius": {
+      "value": "10px"
+    },
+    "--sh-radius-sm": {
+      "value": "6px"
+    },
+    "--sh-shadow": {
+      "value": "0 8px 24px rgba(0,0,0,.35)"
     },
     "--sh-sidebar-width": {
       "value": "240px"
     },
-    "--sh-shadow": {
-      "value": "0 8px 24px rgba(0,0,0,.35)"
+    "--sh-spacing": {
+      "value": "16px"
+    },
+    "--sh-spacing-sm": {
+      "value": "8px"
+    },
+    "--sh-success": {
+      "value": "#2fb37a"
+    },
+    "--sh-surface": {
+      "value": "#171a21"
+    },
+    "--sh-surface-2": {
+      "value": "#1e232e"
+    },
+    "--sh-text": {
+      "value": "#e6e9f0"
+    },
+    "--sh-text-muted": {
+      "value": "#9aa3b2"
+    },
+    "--sh-topbar-height": {
+      "value": "56px"
+    },
+    "--sh-warning": {
+      "value": "#e0a32e"
     }
   },
   "components": {
@@ -87,49 +87,6 @@
         }
       }
     },
-    "sh-sidebar": {
-      "file": "pages/shared/shared.js",
-      "description": "",
-      "attributes": [
-        "active-page",
-        "collapsed"
-      ],
-      "slots": [
-        "default",
-        "footer"
-      ],
-      "emits": {
-        "sh-navigate": {
-          "page": "string"
-        }
-      }
-    },
-    "sh-topbar": {
-      "file": "pages/shared/shared.js",
-      "description": "",
-      "attributes": [
-        "agent-profile",
-        "health-status",
-        "query",
-        "theme"
-      ],
-      "slots": [
-        "actions"
-      ],
-      "emits": {
-        "sh-navigate": {
-          "page": "string"
-        },
-        "sh-theme-change": {
-          "theme": "string"
-        },
-        "sh-global-search": {
-          "query": "string"
-        },
-        "sh-refresh-data": {},
-        "sh-open-new-task": {}
-      }
-    },
     "sh-metric-card": {
       "file": "pages/shared/shared.js",
       "description": "",
@@ -148,6 +105,23 @@
         }
       }
     },
+    "sh-sidebar": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "active-page",
+        "collapsed"
+      ],
+      "slots": [
+        "default",
+        "footer"
+      ],
+      "emits": {
+        "sh-navigate": {
+          "page": "string"
+        }
+      }
+    },
     "sh-toast-host": {
       "file": "pages/shared/shared.js",
       "description": "",
@@ -159,7 +133,33 @@
           "type": "string"
         }
       }
+    },
+    "sh-topbar": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "agent-profile",
+        "health-status",
+        "query",
+        "theme"
+      ],
+      "slots": [
+        "actions"
+      ],
+      "emits": {
+        "sh-global-search": {
+          "query": "string"
+        },
+        "sh-navigate": {
+          "page": "string"
+        },
+        "sh-open-new-task": {},
+        "sh-refresh-data": {},
+        "sh-theme-change": {
+          "theme": "string"
+        }
+      }
     }
   },
-  "updated_at": "2026-12-27T20:38:54.810Z"
+  "updated_at": "2026-12-28T11:06:29.661Z"
 }
