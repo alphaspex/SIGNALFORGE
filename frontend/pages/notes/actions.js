@@ -365,9 +365,9 @@
         setLoading(true);
         try {
           if (selectedId) {
-            dispatch('note_write_ops.update_note', { id: selectedId, title: title, body: body, tags: tags, pinned: pinned });
+            dispatch('note_write_ops.update_note', { id: selectedId, title: title, body: body, pinned: pinned, tags: tags });
           } else {
-            dispatch('note_write_ops.create_note', { title: title, body: body, tags: tags, pinned: pinned });
+            dispatch('note_write_ops.create_note', { title: title, body: body, pinned: pinned, tags: tags });
           }
         } catch (e) { setLoading(false); }
       });

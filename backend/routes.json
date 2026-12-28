@@ -2459,7 +2459,9 @@
           "headers": null,
           "method": "DELETE",
           "route_id": "note_detail_ops.delete_note",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/notes/{id}"
         },
         "note_detail_ops.get_note": {
@@ -2467,7 +2469,9 @@
           "headers": null,
           "method": "GET",
           "route_id": "note_detail_ops.get_note",
-          "schema": {},
+          "schema": {
+            "id": "int"
+          },
           "url": "/api/notes/{id}"
         },
         "note_list_ops.list_notes": {
@@ -2475,7 +2479,12 @@
           "headers": null,
           "method": "GET",
           "route_id": "note_list_ops.list_notes",
-          "schema": {},
+          "schema": {
+            "page": "any?",
+            "pinned": "any?",
+            "q": "string?",
+            "tag": "string?"
+          },
           "url": "/api/notes"
         },
         "note_write_ops.create_note": {
@@ -2483,7 +2492,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "note_write_ops.create_note",
-          "schema": {},
+          "schema": {
+            "body": "string?",
+            "pinned": "boolean?",
+            "tags": "list?",
+            "title": "string"
+          },
           "url": "/api/notes"
         },
         "note_write_ops.update_note": {
@@ -2491,7 +2505,13 @@
           "headers": null,
           "method": "PUT",
           "route_id": "note_write_ops.update_note",
-          "schema": {},
+          "schema": {
+            "body": "string?",
+            "id": "int",
+            "pinned": "boolean?",
+            "tags": "list?",
+            "title": "string?"
+          },
           "url": "/api/notes/{id}"
         }
       },
@@ -2902,5 +2922,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T11:44:59.366Z"
+  "updated_at": "2026-12-28T11:46:42.578Z"
 }
