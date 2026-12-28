@@ -1,2 +1,0 @@
-# TitanKron backend dependencies (auto-parsed imports: psycopg)
-psycopg[binary]
