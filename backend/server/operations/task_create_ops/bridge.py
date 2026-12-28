@@ -21,6 +21,8 @@ ROUTES = [
         "required": [],
         "optional": ["title", "description", "due_at", "priority", "status", "tags"],
         "rules": [{"fn": "validate_create_task"}],
+        "handler": "create_task_http",
+        "status_code_field": "status_code",
     }
 ]
 
@@ -34,6 +36,8 @@ RULES = [
         "route_id": "task_create_ops.create_task",
         "auth": "passcode",
         "fn": "validate_create_task",
+        "propagate_status_code": True,
+        "status_code_field": "status_code",
     }
 ]
 
@@ -80,3 +84,25 @@ def validate_create_task(inputs, transport):
             except ValueError:
                 return False, "due_at must be ISO8601 or null"
     return True, ""
+
+
+def create_task_http(inputs, transport):
+    if isinstance(inputs, dict) and isinstance(inputs.get('title'), str) and len(inputs['title'].strip()) > 500:
+        result = {'error': 'title must be <= 500 characters', 'status_code': 422}
+        return (422, result)
+    try:
+        import importlib as _importlib
+        _logic_handle = _importlib.import_module('logic').handle
+    except ImportError:
+        import importlib.util as _ilu
+        import os as _os
+        _path = _os.path.join(_os.path.dirname(__file__), 'logic.py')
+        _spec = _ilu.spec_from_file_location('logic', _path)
+        _mod = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_mod)
+        _logic_handle = _mod.handle
+    result = _logic_handle(inputs, transport)
+    status = result.get('status_code') if isinstance(result, dict) else None
+    if not isinstance(status, int) or isinstance(status, bool):
+        status = 200
+    return (status, result)

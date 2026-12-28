@@ -2632,7 +2632,9 @@
           "action": "create_task",
           "auth": "passcode",
           "fn": "validate_create_task",
-          "route_id": "task_create_ops.create_task"
+          "propagate_status_code": true,
+          "route_id": "task_create_ops.create_task",
+          "status_code_field": "status_code"
         }
       ]
     },
