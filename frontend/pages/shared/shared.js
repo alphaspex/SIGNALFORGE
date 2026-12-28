@@ -18,53 +18,61 @@ const DENSITY_CSS = ':host([density="compact"]){--sh-spacing:8px;--sh-spacing-sm
 
 class ShAppShell extends TKSharedElement {
   static get observedAttributes() { return ['theme', 'density']; }
-  constructor() { super(); this._mobileOpen = false; }
   connectedCallback() {
     this.renderShadow(
       ':host{display:block;min-height:100vh;background:var(--sh-bg);color:var(--sh-text)}' + LIGHT_CSS + DENSITY_CSS +
       '.shell{display:grid;grid-template-columns:var(--sh-sidebar-width) minmax(0,1fr);min-height:100vh;min-width:0}' +
-      '.sidebar{background:var(--sh-surface);border-right:1px solid var(--sh-border);min-height:100vh;min-width:0;overflow:hidden}' +
-      '.main{display:flex;flex-direction:column;min-width:0}' +
-      '.topbar{background:var(--sh-surface);border-bottom:1px solid var(--sh-border);min-height:var(--sh-topbar-height);min-width:0}' +
+      '.shell.sidebar-collapsed{grid-template-columns:64px minmax(0,1fr)}' +
+      '.sidebar{background:var(--sh-surface);border-right:1px solid var(--sh-border);min-height:100vh;min-width:0;overflow:hidden;position:static}' +
+      '.main{display:flex;flex-direction:column;min-width:0;position:static}' +
+      '.topbar{background:var(--sh-surface);border-bottom:1px solid var(--sh-border);min-height:var(--sh-topbar-height);min-width:0;position:sticky;top:0}' +
       '.content{flex:1;padding:var(--sh-spacing);min-width:0}' +
-      '.toast-area{position:fixed;right:var(--sh-spacing);bottom:var(--sh-spacing);z-index:80;pointer-events:none}' +
-      '.backdrop{display:none}' +
-      '@media (max-width:720px){.shell{grid-template-columns:minmax(0,1fr)}.sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--sh-sidebar-width);max-width:85vw;min-height:100vh;z-index:70;transform:translateX(-105%);visibility:hidden;pointer-events:none;transition:transform .2s ease,visibility .2s}.shell.mobile-open .sidebar{transform:translateX(0);visibility:visible;pointer-events:auto}.shell.mobile-open .backdrop{display:block;position:fixed;inset:0;width:100%;height:100%;background:rgba(0,0,0,.55);border:0;z-index:65;pointer-events:auto;cursor:pointer}.content{padding:var(--sh-spacing-sm)}}',
-      '<div class="shell"><button type="button" class="backdrop" aria-label="Close navigation menu"></button><aside class="sidebar" aria-label="Sidebar"><slot name="sidebar"></slot></aside><div class="main"><div class="topbar"><slot name="topbar"></slot></div><main class="content"><slot></slot></main></div></div><div class="toast-area"><slot name="toast-host"></slot></div>'
+      '.toast-area{position:static;pointer-events:none;display:flex;justify-content:flex-end;padding:var(--sh-spacing-sm)}' +
+      '@media (max-width:768px){.shell{grid-template-columns:var(--sh-sidebar-width) minmax(0,1fr)}.shell.sidebar-collapsed{grid-template-columns:0 minmax(0,1fr)}.sidebar{overflow:hidden}.content{padding:var(--sh-spacing-sm)}}',
+      '<div class="shell"><aside class="sidebar" aria-label="Sidebar"><slot name="sidebar"></slot></aside><div class="main"><div class="topbar"><slot name="topbar"></slot></div><main class="content"><slot></slot></main></div></div><div class="toast-area"><slot name="toast-host"></slot></div>'
     );
-    this._syncOpen();
     if (!this._onClick) {
       this._onClick = (event) => {
         const t = event.target; if (!t || typeof t.closest !== 'function') return;
-        const backdrop = event.composedPath && event.composedPath().some((n) => n && n.className && String(n.className).indexOf('backdrop') !== -1);
-        if (backdrop) { this.closeMobile(); return; }
-        if (t.closest('sh-sidebar')) { this.closeMobile(); return; }
         if (t.closest('sh-topbar') || t.closest('sh-metric-card')) return;
         const el = t.closest('[data-page]');
-        if (el) { this.emitShared('sh-navigate', { page: el.getAttribute('data-page') || 'dashboard' }); this.closeMobile(); }
+        if (el && !(el.tagName && el.tagName.indexOf('SH-') === 0)) { this.emitShared('sh-navigate', { page: el.getAttribute('data-page') || 'dashboard' }); this.closeMobile(); }
       };
       this._onKey = (event) => { if (event.key === 'Escape') this.closeMobile(); };
-      this._onBackdrop = () => this.closeMobile();
     }
     this.addEventListener('click', this._onClick);
-    const bd = this.shadowRoot.querySelector('.backdrop'); if (bd) bd.addEventListener('click', this._onBackdrop);
     if (this.ownerDocument) this.ownerDocument.addEventListener('keydown', this._onKey);
+    const sb = this.querySelector('sh-sidebar');
+    if (sb && !this._observer && typeof MutationObserver !== 'undefined') {
+      this._observer = new MutationObserver(() => this._sync());
+      this._observer.observe(sb, { attributes: true, attributeFilter: ['collapsed'] });
+    }
+    this._sync();
   }
   disconnectedCallback() {
     if (this._onClick) this.removeEventListener('click', this._onClick);
     if (this.ownerDocument && this._onKey) this.ownerDocument.removeEventListener('keydown', this._onKey);
-    const bd = this.shadowRoot && this.shadowRoot.querySelector('.backdrop'); if (bd && this._onBackdrop) bd.removeEventListener('click', this._onBackdrop);
+    if (this._observer) { this._observer.disconnect(); this._observer = null; }
   }
   attributeChangedCallback() {}
-  _syncOpen() { const s = this.shadowRoot && this.shadowRoot.querySelector('.shell'); if (s) s.classList.toggle('mobile-open', !!this._mobileOpen); const sb = this.querySelector('sh-sidebar'); if (sb) sb.setAttribute('aria-hidden', this._mobileOpen ? 'false' : 'true'); }
-  _isMobile() { const v = this.ownerDocument && this.ownerDocument.defaultView; return !!(v && v.matchMedia && v.matchMedia('(max-width:720px)').matches); }
-  toggleMobile() {
-    if (this._isMobile()) { this._mobileOpen = !this._mobileOpen; this._syncOpen(); }
-    else { const sb = this.querySelector('sh-sidebar'); if (sb) sb.setAttribute('collapsed', sb.getAttribute('collapsed') === 'true' ? 'false' : 'true'); }
-    return this._mobileOpen;
+  _isMobile() { const v = this.ownerDocument && this.ownerDocument.defaultView; return !!(v && v.matchMedia && v.matchMedia('(max-width:768px)').matches); }
+  _sidebar() { return this.querySelector('sh-sidebar'); }
+  _sync() {
+    const s = this.shadowRoot && this.shadowRoot.querySelector('.shell'); if (!s) return;
+    const sb = this._sidebar();
+    const collapsed = !!(sb && sb.getAttribute('collapsed') === 'true');
+    s.classList.toggle('sidebar-collapsed', collapsed);
+    if (sb) { if (collapsed && this._isMobile()) sb.setAttribute('aria-hidden', 'true'); else sb.removeAttribute('aria-hidden'); }
+    const tb = this.querySelector('sh-topbar'); if (tb && typeof tb._sync === 'function') tb._sync();
   }
-  openMobile() { this._mobileOpen = true; this._syncOpen(); }
-  closeMobile() { if (!this._mobileOpen) return; this._mobileOpen = false; this._syncOpen(); }
+  toggleMobile() {
+    const sb = this._sidebar();
+    if (sb) sb.setAttribute('collapsed', sb.getAttribute('collapsed') === 'true' ? 'false' : 'true');
+    this._sync();
+    return !!(sb && sb.getAttribute('collapsed') !== 'true');
+  }
+  openMobile() { const sb = this._sidebar(); if (sb) sb.setAttribute('collapsed', 'false'); this._sync(); }
+  closeMobile() { if (!this._isMobile()) return; const sb = this._sidebar(); if (sb && sb.getAttribute('collapsed') === 'true') return; if (sb) sb.setAttribute('collapsed', 'true'); this._sync(); }
   navigate(page) { this.emitShared('sh-navigate', { page: String(page || 'dashboard') }); this.closeMobile(); }
   showToast(message, type) { this.emitShared('sh-toast', { message: String(message || ''), type: String(type || 'info') }); const h = this.querySelector('sh-toast-host'); if (h && typeof h.showToast === 'function') h.showToast(message, type); }
 }
@@ -75,7 +83,7 @@ class ShSidebar extends TKSharedElement {
     const pages = [['dashboard','Dashboard'],['tasks','Tasks'],['run-log','Run Log'],['notes','Notes'],['artifacts','Artifacts'],['settings','Settings']];
     const btns = pages.map((p) => '<button type="button" class="nav-item" data-page="' + p[0] + '" aria-label="' + p[1] + '"><span class="nav-label">' + p[1] + '</span></button>').join('');
     this.renderShadow(
-      ':host{display:block;height:100%;background:var(--sh-surface);color:var(--sh-text)}' +
+      ':host{display:block;height:100%;background:var(--sh-surface);color:var(--sh-text);position:static}' +
       'nav{display:flex;flex-direction:column;gap:var(--sh-spacing-sm);padding:var(--sh-spacing);height:100%;min-width:0}' +
       '.nav-item{font:inherit;text-align:left;color:var(--sh-text);background:transparent;border:1px solid transparent;border-radius:var(--sh-radius-sm);padding:8px 10px;cursor:pointer;width:100%}' +
       '.nav-item:hover{background:var(--sh-surface-2);border-color:var(--sh-border)}' +
@@ -85,15 +93,15 @@ class ShSidebar extends TKSharedElement {
       ':host([collapsed="true"]) nav{padding:var(--sh-spacing-sm);align-items:center}' +
       ':host([collapsed="true"]) .nav-label{display:none}' +
       ':host([collapsed="true"]) .nav-item{text-align:center}' +
-      ':host([collapsed="true"]) .footer{width:100%;text-align:center}',
+      ':host([collapsed="true"]) .footer{width:100%;text-align:center}' +
+      '@media (max-width:768px){:host([collapsed="true"]){visibility:hidden;pointer-events:none;transform:translateX(-105%)}:host(:not([collapsed="true"])){visibility:visible;pointer-events:auto;transform:none}}',
       '<nav aria-label="Primary navigation">' + btns + '<slot></slot><div class="footer"><slot name="footer"></slot></div></nav>'
     );
     this._sync();
     if (!this._onShadowClick) {
       this._onShadowClick = (event) => {
         const btn = event.target.closest ? event.target.closest('[data-page]') : null; if (!btn) return;
-        const page = btn.getAttribute('data-page') || 'dashboard';
-        this.emitShared('sh-navigate', { page: page });
+        this.emitShared('sh-navigate', { page: btn.getAttribute('data-page') || 'dashboard' });
         const shell = this.closest('sh-app-shell'); if (shell && typeof shell.closeMobile === 'function') shell.closeMobile();
       };
       this._onLightClick = (event) => {
@@ -126,7 +134,7 @@ class ShTopbar extends TKSharedElement {
   connectedCallback() {
     const theme = this.getAttribute('theme') || 'dark'; const query = this.getAttribute('query') || ''; const health = this.getAttribute('health-status') || ''; const profile = this.getAttribute('agent-profile') || '';
     this.renderShadow(
-      ':host{display:block;background:var(--sh-surface);color:var(--sh-text);min-width:0}' + LIGHT_CSS +
+      ':host{display:block;background:var(--sh-surface);color:var(--sh-text);min-width:0;position:static}' + LIGHT_CSS +
       '.bar{display:flex;align-items:center;gap:var(--sh-spacing-sm);flex-wrap:wrap;min-height:var(--sh-topbar-height);padding:0 var(--sh-spacing);min-width:0}' +
       'button{font:inherit;color:var(--sh-text);background:var(--sh-surface-2);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:6px 12px;cursor:pointer;flex:0 0 auto}' +
       'button:hover{border-color:var(--sh-accent)}button:focus-visible,input:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}' +
@@ -138,9 +146,9 @@ class ShTopbar extends TKSharedElement {
       '.dot.ok{background:var(--sh-success)}.dot.warn{background:var(--sh-warning)}.dot.bad{background:var(--sh-danger)}' +
       '.profile{color:var(--sh-text-muted);min-width:0;overflow-wrap:anywhere}' +
       '.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
-      '@media (max-width:720px){.bar{padding:8px var(--sh-spacing-sm)}.search{order:5;flex:1 1 160px;max-width:none}}',
+      '@media (max-width:768px){.bar{padding:8px var(--sh-spacing-sm)}.search{order:5;flex:1 1 160px;max-width:none}}',
       '<header class="bar">' +
-      '<button type="button" data-action="menu" aria-label="Toggle navigation menu" aria-expanded="false">\u2630</button>' +
+      '<button type="button" data-action="menu" aria-label="Toggle navigation menu" aria-expanded="true">\u2630</button>' +
       '<button type="button" data-action="home" aria-label="Go to dashboard">Dashboard</button>' +
       '<div class="search"><label class="sr-only" for="global-search">Global search</label><input id="global-search" type="search" aria-label="Global search" placeholder="Search..." value="' + this.esc(query) + '"></div>' +
       '<span class="status"><span class="dot" aria-hidden="true"></span><span class="health-text">' + this.esc(health) + '</span></span>' +
@@ -210,7 +218,7 @@ class ShTopbar extends TKSharedElement {
     const profile = root.querySelector('.profile'); if (profile) profile.textContent = this.getAttribute('agent-profile') || '';
     const themeBtn = root.querySelector('[data-action="theme"]'); if (themeBtn) themeBtn.textContent = this.getAttribute('theme') || 'dark';
     const menuBtn = root.querySelector('[data-action="menu"]');
-    if (menuBtn) { const shell = this.closest('sh-app-shell'); const open = shell ? !!shell._mobileOpen : false; const sb = shell ? shell.querySelector('sh-sidebar') : null; const collapsed = sb && sb.getAttribute('collapsed') === 'true'; menuBtn.setAttribute('aria-expanded', String(open || !collapsed)); }
+    if (menuBtn) { const shell = this.closest('sh-app-shell'); const sb = shell ? shell.querySelector('sh-sidebar') : (this.ownerDocument ? this.ownerDocument.querySelector('sh-sidebar') : null); const collapsed = !!(sb && sb.getAttribute('collapsed') === 'true'); menuBtn.setAttribute('aria-expanded', String(!collapsed)); }
     const input = root.querySelector('input');
     if (input && root.activeElement !== input) { const q = this.getAttribute('query') || ''; if (input.value !== q) input.value = q; }
   }
@@ -232,11 +240,12 @@ class ShMetricCard extends TKSharedElement {
     this._sync();
     if (!this._onActivate) {
       this._onActivate = () => { const page = this.getAttribute('page'); if (page) this.emitShared('sh-navigate', { page: String(page) }); };
+      this._onKeyActivate = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._onActivate(); } };
     }
     const card = this.shadowRoot.querySelector('.card');
-    if (card) card.addEventListener('click', this._onActivate);
+    if (card) { card.addEventListener('click', this._onActivate); card.addEventListener('keydown', this._onKeyActivate); }
   }
-  disconnectedCallback() { const c = this.shadowRoot && this.shadowRoot.querySelector('.card'); if (c && this._onActivate) c.removeEventListener('click', this._onActivate); }
+  disconnectedCallback() { const c = this.shadowRoot && this.shadowRoot.querySelector('.card'); if (c && this._onActivate) { c.removeEventListener('click', this._onActivate); c.removeEventListener('keydown', this._onKeyActivate); } }
   attributeChangedCallback() { if (this.shadowRoot) this._sync(); }
   _sync() {
     const root = this.shadowRoot; if (!root) return;
@@ -249,7 +258,7 @@ class ShMetricCard extends TKSharedElement {
 class ShToastHost extends TKSharedElement {
   connectedCallback() {
     this.renderShadow(
-      ':host{display:block;pointer-events:none}' +
+      ':host{display:block;pointer-events:none;position:static}' +
       '.stack{display:flex;flex-direction:column;gap:var(--sh-spacing-sm);min-width:240px;max-width:360px;pointer-events:none}' +
       '.toast{display:flex;gap:var(--sh-spacing-sm);align-items:flex-start;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-left:4px solid var(--sh-accent);border-radius:var(--sh-radius-sm);padding:10px 12px;box-shadow:var(--sh-shadow);pointer-events:auto}' +
       '.toast.success{border-left-color:var(--sh-success)}.toast.warning{border-left-color:var(--sh-warning)}.toast.error,.toast.danger{border-left-color:var(--sh-danger)}' +

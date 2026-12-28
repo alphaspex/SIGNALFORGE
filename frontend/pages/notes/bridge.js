@@ -101,15 +101,18 @@
       });
       var qs = params.toString();
       var r = await request('/api/notes' + (qs ? '?' + qs : ''), { method: 'GET' });
-      emit('notes:list-result', {
-        items: Array.isArray(r.data.items) ? r.data.items : [],
+      var listDetail = {
+        items: (Array.isArray(r.data.items) ? r.data.items : (Array.isArray(r.data.notes) ? r.data.notes : (Array.isArray(r.data.records) ? r.data.records : []))),
         page: (typeof r.data.page === 'number' ? r.data.page : 1),
         page_size: (typeof r.data.page_size === 'number' ? r.data.page_size : 50),
         pages: (typeof r.data.pages === 'number' ? r.data.pages : 1),
         total: (typeof r.data.total === 'number' ? r.data.total : 0),
         status_code: r.status_code,
         error: r.error
-      });
+      };
+      if (r.data.notes !== undefined) listDetail.notes = r.data.notes;
+      if (r.data.records !== undefined) listDetail.records = r.data.records;
+      emit('notes:list-result', listDetail);
     } catch (e) {
       emit('notes:list-result', { items: [], page: 1, page_size: 50, pages: 1, total: 0, status_code: 0, error: errMsg(e) });
     }

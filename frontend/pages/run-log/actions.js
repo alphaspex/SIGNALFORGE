@@ -222,7 +222,11 @@
     if (pages < 1) pages = 1;
     if (currentPage < 1) currentPage = 1;
     setHidden(byId('runlog-error'), true);
-    var items = Array.isArray(data.items) ? data.items : [];
+    var items = [];
+    if (Array.isArray(data)) items = data;
+    else if (Array.isArray(data.items)) items = data.items;
+    else if (Array.isArray(data.run_events)) items = data.run_events;
+    else if (Array.isArray(data.records)) items = data.records;
     if (items.length === 0) {
       var list = byId('runlog-list');
       if (list) {
@@ -303,22 +307,37 @@
       reload();
     });
     document.addEventListener('global_search_query', function (event) {
-      var payload = (event && event.detail) || {};
-      void payload;
-      currentPage = 1;
-      reload();
-    });
-    document.addEventListener('sh-global-search', function (event) {
       var d = (event && event.detail) || {};
       var query = '';
-      try { query = String(d.query || d.q || d.value || '').trim(); } catch (e) { query = ''; }
+      if (typeof d === 'string') query = d.trim();
+      else if (d && typeof d === 'object') query = String(d.query || d.q || d.value || '').trim();
       if (!query) {
         try {
           var stateQuery = tk.getState('global_search_query');
           if (stateQuery != null) query = String(stateQuery).trim();
         } catch (e) {}
       }
-      void query;
+      if (/^\d+$/.test(query)) {
+        var taskFilter = byId('runlog-task-filter');
+        if (taskFilter) taskFilter.value = query;
+      }
+      currentPage = 1;
+      reload();
+    });
+    document.addEventListener('sh-global-search', function (event) {
+      var d = (event && event.detail) || {};
+      var query = '';
+      try { query = String((d && (d.query || d.q || d.value)) || '').trim(); } catch (e) { query = ''; }
+      if (!query) {
+        try {
+          var stateQuery = tk.getState('global_search_query');
+          if (stateQuery != null) query = String(stateQuery).trim();
+        } catch (e) {}
+      }
+      if (/^\d+$/.test(query)) {
+        var taskFilter = byId('runlog-task-filter');
+        if (taskFilter) taskFilter.value = query;
+      }
       currentPage = 1;
       reload();
     });

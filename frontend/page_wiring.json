@@ -571,6 +571,31 @@
         "route_id": "settings_ops.update_settings",
         "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState theme; success sets theme and density",
         "signal": "settings_ops.update_settings"
+      },
+      {
+        "route_id": "health_ops.get_health",
+        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
+        "signal": "health_ops.get_health"
+      },
+      {
+        "route_id": "profile_ops.get_profile",
+        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
+        "signal": "profile_ops.get_profile"
+      },
+      {
+        "route_id": "search_ops.search",
+        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
+        "signal": "search_ops.search"
+      },
+      {
+        "route_id": "settings_ops.get_settings",
+        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
+        "signal": "settings_ops.get_settings"
+      },
+      {
+        "route_id": "settings_ops.update_settings",
+        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
+        "signal": "settings_ops.update_settings"
       }
     ]
   },

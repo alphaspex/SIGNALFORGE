@@ -44,9 +44,14 @@
 
   function unwrapPayload(d) {
     var payload = d || {};
-    if (payload.items === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
-    if (payload.items === undefined && payload.result && typeof payload.result === 'object') payload = payload.result;
-    if (payload.items === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
+    if (Array.isArray(payload)) return { items: payload };
+    if (payload.items === undefined && payload.notes === undefined && payload.records === undefined && payload.note === undefined) {
+      if (payload.data !== undefined && payload.data !== null && typeof payload.data === 'object') payload = Array.isArray(payload.data) ? { items: payload.data } : payload.data;
+      else if (payload.result !== undefined && payload.result !== null && typeof payload.result === 'object') payload = Array.isArray(payload.result) ? { items: payload.result } : payload.result;
+    }
+    if (Array.isArray(payload)) return { items: payload };
+    if (payload && payload.items === undefined && payload.notes === undefined && payload.records === undefined && payload.data !== undefined && payload.data !== null && typeof payload.data === 'object') payload = Array.isArray(payload.data) ? { items: payload.data } : payload.data;
+    if (payload && payload.items === undefined && payload.notes === undefined && payload.records === undefined && payload.result !== undefined && payload.result !== null && typeof payload.result === 'object') payload = Array.isArray(payload.result) ? { items: payload.result } : payload.result;
     return payload;
   }
 
@@ -181,6 +186,12 @@
         tagsEl.textContent = ' ' + tagsText;
         btn.appendChild(tagsEl);
       }
+      if (item.updated_at) {
+        var updatedEl = document.createElement('span');
+        updatedEl.className = 'notes-muted';
+        updatedEl.textContent = ' ' + String(item.updated_at);
+        btn.appendChild(updatedEl);
+      }
       btn.addEventListener('click', function () {
         if (item.id === undefined || item.id === null) return;
         selectedId = item.id;
@@ -216,8 +227,8 @@
     if (isErrorPayload(payload)) {
       var msg = errorMessage(payload, 'Save failed');
       toast(msg, 'error');
-      showError(msg);
       return;
+    }
     }
     toast('Note saved successfully', 'success');
     var savedNote = payload && (payload.note || payload.data || payload);
@@ -264,7 +275,8 @@
       else if (payload && typeof payload.page === 'string' && parseInt(payload.page, 10) >= 1) currentPage = parseInt(payload.page, 10);
       if (currentPage < 1) currentPage = 1;
       if (currentPage > totalPages) currentPage = totalPages;
-      var items = payload && Array.isArray(payload.items) ? payload.items : [];
+      var items = (payload && (payload.items || payload.notes || payload.records)) || [];
+      if (!Array.isArray(items)) items = [];
       renderList(items);
       updatePageInfo();
     });

@@ -11,23 +11,54 @@
   var themeSelect = $('theme-select');
   var densitySelect = $('density-select');
   var settingsSaveBtn = $('settings-save-btn');
+  var limitsDisplay = $('limits-display');
   var exportBtn = $('export-btn');
   var importFileInput = $('import-file-input');
   var importPreviewBtn = $('import-preview-btn');
   var importPreviewResult = $('import-preview-result');
   var importConfirmBtn = $('import-confirm-btn');
   var importCancelBtn = $('import-cancel-btn');
+  var resetSection = $('reset-section');
   var resetConfirmationInput = $('reset-confirmation-input');
   var resetBtn = $('reset-btn');
   var resetConfirmDialog = $('reset-confirm-dialog');
   var resetDialogConfirmBtn = $('reset-dialog-confirm-btn');
   var resetDialogCancelBtn = $('reset-dialog-cancel-btn');
+  void limitsDisplay; void resetSection;
 
   var pendingImportDocument = null;
   var previewValid = false;
+  var lastProfileSubmit = { name: '', description: '' };
+
+  function emit(name, payload) {
+    if (typeof tk !== 'undefined' && tk && typeof tk.emit === 'function') {
+      try {
+        var r = tk.emit(name, payload || {});
+        if (r && typeof r.catch === 'function') r.catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    document.dispatchEvent(new CustomEvent(name, { detail: payload || {}, bubbles: true, composed: true }));
+  }
+
+  function listen(name, handler) {
+    function wrapped(arg) {
+      var payload = {};
+      if (arg && typeof arg === 'object' && typeof arg.type === 'string' && 'detail' in arg) {
+        payload = arg.detail || {};
+      } else if (arg && typeof arg === 'object') {
+        payload = arg;
+      }
+      handler(payload || {});
+    }
+    if (typeof tk !== 'undefined' && tk && typeof tk.on === 'function') {
+      try { tk.on(name, wrapped); return; } catch (e) {}
+    }
+    document.addEventListener(name, wrapped);
+  }
 
   function toast(message, type) {
-    document.dispatchEvent(new CustomEvent('sh-toast', { detail: { message: String(message || ''), type: String(type || 'info') }, bubbles: true, composed: true }));
+    emit('sh-toast', { message: String(message || ''), type: String(type || 'info') });
   }
 
   function showError(msg) {
@@ -36,6 +67,7 @@
     var span = settingsError.querySelector ? settingsError.querySelector('span') : null;
     if (span) { span.textContent = text; } else { settingsError.textContent = text; }
     settingsError.hidden = false;
+    if (settingsRetry) settingsRetry.hidden = false;
   }
 
   function hideError() {
@@ -59,12 +91,6 @@
     return false;
   }
 
-  function handleErrorResult(payload) {
-    var msg = errorMessage(payload);
-    showError(msg);
-    toast(msg, 'error');
-  }
-
   function setDisabled(el, disabled) { if (el) el.disabled = !!disabled; }
 
   function applyThemeDensity(theme, density) {
@@ -81,39 +107,16 @@
     }
   }
 
-  function applySettings(theme, density) {
-    if (theme && themeSelect) themeSelect.value = theme;
-    if (density && densitySelect) densitySelect.value = density;
-    applyThemeDensity(theme || (themeSelect ? themeSelect.value : ''), density || (densitySelect ? densitySelect.value : ''));
-  }
-
-  function unwrap(payload, keys) {
-    if (!payload || typeof payload !== 'object') return payload;
-    for (var i = 0; i < keys.length; i++) {
-      if (payload[keys[i]] && typeof payload[keys[i]] === 'object') return payload[keys[i]];
-    }
-    if (payload.data && typeof payload.data === 'object') return payload.data;
-    if (payload.result && typeof payload.result === 'object') return payload.result;
-    return payload;
-  }
-
   function loadInitial() {
     hideError();
-    document.dispatchEvent(new CustomEvent('profile_ops.get_profile', { detail: {}, bubbles: true, composed: true }));
-    document.dispatchEvent(new CustomEvent('settings_ops.get_settings', { detail: {}, bubbles: true, composed: true }));
-  }
-
-  function emitUpdateSettings() {
-    var theme = themeSelect ? themeSelect.value : '';
-    var density = densitySelect ? densitySelect.value : '';
-    applyThemeDensity(theme, density);
-    setDisabled(settingsSaveBtn, true);
-    document.dispatchEvent(new CustomEvent('settings_ops.update_settings', { detail: { theme: theme, density: density }, bubbles: true, composed: true }));
+    emit('settings_ops.get_settings', {});
+    emit('profile_ops.get_profile', {});
   }
 
   function formatCountsErrors(obj) {
     var lines = [];
     if (!obj || typeof obj !== 'object') return '';
+    if (typeof obj.valid !== 'undefined') lines.push('Valid: ' + String(obj.valid));
     if (obj.counts && typeof obj.counts === 'object') {
       Object.keys(obj.counts).forEach(function (k) { lines.push(k + ': ' + String(obj.counts[k])); });
     }
@@ -123,9 +126,15 @@
     } else if (typeof obj.errors === 'string' && obj.errors) {
       lines.push('Errors: ' + obj.errors);
     }
-    if (typeof obj.valid !== 'undefined') lines.push('Valid: ' + String(obj.valid));
     if (typeof obj.message === 'string' && obj.message) lines.push(obj.message);
+    if (typeof obj.error === 'string' && obj.error) lines.push('Error: ' + obj.error);
     return lines.join('\n');
+  }
+
+  function closeDialog() {
+    if (!resetConfirmDialog) return;
+    try { if (typeof resetConfirmDialog.close === 'function') resetConfirmDialog.close(); } catch (e) {}
+    try { resetConfirmDialog.removeAttribute('open'); } catch (e) {}
   }
 
   try {
@@ -138,16 +147,31 @@
       if (profileNameInput && typeof initProfile.name === 'string') profileNameInput.value = initProfile.name;
       if (profileDescriptionInput && typeof initProfile.description === 'string') profileDescriptionInput.value = initProfile.description;
     }
-    if (initTheme || initDensity) applyThemeDensity(initTheme, initDensity);
   } catch (e) {}
 
   if (importConfirmBtn) importConfirmBtn.disabled = true;
 
-  document.addEventListener('profile_ops.get_profile:result', function (event) {
-    var payload = event.detail || {};
-    if (isErrorResult(payload)) { handleErrorResult(payload); return; }
+  listen('settings_ops.get_settings:result', function (payload) {
+    if (isErrorResult(payload)) { showError(errorMessage(payload)); return; }
     hideError();
-    var profile = unwrap(payload, ['profile', 'agent_profile']);
+    var settings = (payload && payload.settings && typeof payload.settings === 'object') ? payload.settings : payload;
+    if (settings && typeof settings === 'object') {
+      if (settings.theme) {
+        if (themeSelect) themeSelect.value = settings.theme;
+        try { tk.setState('theme', settings.theme); } catch (e) {}
+      }
+      if (settings.density) {
+        if (densitySelect) densitySelect.value = settings.density;
+        try { tk.setState('density', settings.density); } catch (e) {}
+      }
+      if (settings.theme || settings.density) applyThemeDensity(settings.theme || '', settings.density || '');
+    }
+  });
+
+  listen('profile_ops.get_profile:result', function (payload) {
+    if (isErrorResult(payload)) { showError(errorMessage(payload)); return; }
+    hideError();
+    var profile = (payload && payload.profile && typeof payload.profile === 'object') ? payload.profile : payload;
     if (profile && typeof profile === 'object') {
       if (profileNameInput && typeof profile.name === 'string') profileNameInput.value = profile.name;
       if (profileDescriptionInput && typeof profile.description === 'string') profileDescriptionInput.value = profile.description;
@@ -155,59 +179,54 @@
     }
   });
 
-  document.addEventListener('profile_ops.update_profile:result', function (event) {
-    var payload = event.detail || {};
+  listen('profile_ops.update_profile:result', function (payload) {
     setDisabled(profileSaveBtn, false);
-    if (isErrorResult(payload)) { handleErrorResult(payload); return; }
+    if (isErrorResult(payload)) {
+      var msg = errorMessage(payload);
+      showError(msg);
+      toast(msg, 'error');
+      return;
+    }
     hideError();
-    var profile = unwrap(payload, ['profile', 'agent_profile']);
+    var profile = (payload && payload.profile && typeof payload.profile === 'object') ? payload.profile : payload;
+    var toStore;
     if (profile && typeof profile === 'object' && (typeof profile.name === 'string' || typeof profile.description === 'string')) {
+      toStore = profile;
       if (profileNameInput && typeof profile.name === 'string') profileNameInput.value = profile.name;
       if (profileDescriptionInput && typeof profile.description === 'string') profileDescriptionInput.value = profile.description;
-      try { tk.setState('agent_profile', profile); } catch (e) {}
-    } else if (profileNameInput && profileDescriptionInput) {
-      try { tk.setState('agent_profile', { name: profileNameInput.value.trim(), description: profileDescriptionInput.value.trim() }); } catch (e) {}
+    } else {
+      toStore = { name: lastProfileSubmit.name, description: lastProfileSubmit.description };
     }
+    try { tk.setState('agent_profile', toStore); } catch (e) {}
     toast('Profile saved.', 'success');
   });
 
-  document.addEventListener('settings_ops.get_settings:result', function (event) {
-    var payload = event.detail || {};
-    if (isErrorResult(payload)) { handleErrorResult(payload); return; }
-    hideError();
-    var settings = unwrap(payload, ['settings']);
-    if (settings && typeof settings === 'object') applySettings(settings.theme, settings.density);
-  });
-
-  document.addEventListener('settings_ops.update_settings:result', function (event) {
-    var payload = event.detail || {};
+  listen('settings_ops.update_settings:result', function (payload) {
     setDisabled(settingsSaveBtn, false);
-    if (isErrorResult(payload)) { handleErrorResult(payload); return; }
-    hideError();
-    var settings = unwrap(payload, ['settings']);
-    if (settings && typeof settings === 'object' && (settings.theme || settings.density)) {
-      applySettings(settings.theme, settings.density);
-    } else {
-      applyThemeDensity(themeSelect ? themeSelect.value : '', densitySelect ? densitySelect.value : '');
+    if (isErrorResult(payload)) {
+      var msg = errorMessage(payload);
+      showError(msg);
+      toast(msg, 'error');
+      return;
     }
+    hideError();
+    var settings = (payload && payload.settings && typeof payload.settings === 'object') ? payload.settings : payload;
+    var theme = (settings && settings.theme) || (payload && payload.theme) || (themeSelect ? themeSelect.value : '');
+    var density = (settings && settings.density) || (payload && payload.density) || (densitySelect ? densitySelect.value : '');
+    if (theme && themeSelect) themeSelect.value = theme;
+    if (density && densitySelect) densitySelect.value = density;
+    if (theme) { try { tk.setState('theme', theme); } catch (e) {} }
+    if (density) { try { tk.setState('density', density); } catch (e) {} }
+    applyThemeDensity(theme, density);
     toast('Settings saved.', 'success');
+    if (theme) emit('sh-theme-change', { theme: theme });
   });
 
-  document.addEventListener('export_ops.export_all:result', function (event) {
-    var payload = event.detail || {};
+  listen('export_ops.export_all:result', function (payload) {
     setDisabled(exportBtn, false);
-    if (isErrorResult(payload)) { handleErrorResult(payload); return; }
-    hideError();
-    var doc = null;
-    if (payload && typeof payload === 'object') {
-      if (payload.document) doc = payload.document;
-      else if (payload.data) doc = payload.data;
-      else if (payload.export) doc = payload.export;
-      else if (payload.export_data) doc = payload.export_data;
-      else if (payload.result) doc = payload.result;
-      else doc = payload;
-    }
+    if (isErrorResult(payload)) { toast(errorMessage(payload, 'Export failed.'), 'error'); return; }
     try {
+      var doc = (payload && payload.document) || (payload && payload.data) || payload;
       var text = JSON.stringify(doc, null, 2);
       var blob = new Blob([text], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
@@ -220,23 +239,20 @@
       URL.revokeObjectURL(url);
       toast('Export complete.', 'success');
     } catch (e) {
-      showError('Export failed.');
       toast('Export failed.', 'error');
     }
   });
 
-  document.addEventListener('import_ops.preview_import:result', function (event) {
-    var payload = event.detail || {};
+  listen('import_ops.preview_import:result', function (payload) {
     setDisabled(importPreviewBtn, false);
     if (isErrorResult(payload)) {
-      handleErrorResult(payload);
       previewValid = false;
       if (importConfirmBtn) importConfirmBtn.disabled = true;
-      if (importPreviewResult) importPreviewResult.textContent = errorMessage(payload);
+      if (importPreviewResult) importPreviewResult.textContent = formatCountsErrors(payload) || errorMessage(payload);
+      toast(errorMessage(payload), 'error');
       return;
     }
-    hideError();
-    var result = unwrap(payload, ['preview', 'result']);
+    var result = (payload && payload.preview && typeof payload.preview === 'object') ? payload.preview : ((payload && payload.result && typeof payload.result === 'object') ? payload.result : payload);
     var valid = false;
     if (payload && typeof payload.valid !== 'undefined') valid = payload.valid === true;
     else if (result && typeof result.valid !== 'undefined') valid = result.valid === true;
@@ -248,16 +264,14 @@
     if (importConfirmBtn) importConfirmBtn.disabled = !(valid === true && pendingImportDocument);
   });
 
-  document.addEventListener('import_ops.import_document:result', function (event) {
-    var payload = event.detail || {};
-    setDisabled(importCancelBtn, false);
+  listen('import_ops.import_document:result', function (payload) {
     if (isErrorResult(payload)) {
-      handleErrorResult(payload);
-      if (importPreviewResult) importPreviewResult.textContent = errorMessage(payload);
+      setDisabled(importConfirmBtn, false);
       if (importConfirmBtn) importConfirmBtn.disabled = !(pendingImportDocument && previewValid);
+      if (importPreviewResult) importPreviewResult.textContent = formatCountsErrors(payload) || errorMessage(payload);
+      toast(errorMessage(payload), 'error');
       return;
     }
-    setDisabled(importConfirmBtn, true);
     hideError();
     var text = formatCountsErrors(payload);
     if (!text) text = 'Import complete.';
@@ -267,47 +281,68 @@
     if (importFileInput) importFileInput.value = '';
     if (importConfirmBtn) importConfirmBtn.disabled = true;
     toast('Import complete.', 'success');
+    emit('settings_ops.get_settings', {});
+    emit('profile_ops.get_profile', {});
   });
 
-  document.addEventListener('reset_ops.reset_all:result', function (event) {
-    var payload = event.detail || {};
-    setDisabled(resetBtn, false);
+  listen('reset_ops.reset_all:result', function (payload) {
     setDisabled(resetDialogConfirmBtn, false);
-    if (isErrorResult(payload)) { handleErrorResult(payload); return; }
+    setDisabled(resetBtn, false);
+    if (isErrorResult(payload)) { toast(errorMessage(payload, 'Reset failed.'), 'error'); return; }
     hideError();
+    closeDialog();
     if (resetConfirmationInput) resetConfirmationInput.value = '';
     toast('Reset complete.', 'success');
+    emit('settings_ops.get_settings', {});
+    emit('profile_ops.get_profile', {});
   });
 
-  document.addEventListener('sh-refresh-data', function (event) { loadInitial(); });
+  listen('sh-refresh-data', function () { loadInitial(); });
 
-  document.addEventListener('sh-theme-change', function (event) {
-    var payload = event.detail || {};
+  listen('sh-theme-change', function (payload) {
     var theme = '';
-    if (payload && typeof payload === 'object') {
-      theme = payload.theme || payload.value || (payload.detail && payload.detail.theme) || '';
-    } else if (typeof payload === 'string') theme = payload;
+    if (payload && typeof payload === 'object') theme = payload.theme || payload.value || '';
+    else if (typeof payload === 'string') theme = payload;
     if (!theme) return;
     if (themeSelect) themeSelect.value = theme;
-    applyThemeDensity(theme, densitySelect ? densitySelect.value : '');
+    try { tk.setState('theme', theme); } catch (e) {}
   });
 
   if (settingsRetry) settingsRetry.addEventListener('click', function () { hideError(); loadInitial(); });
 
   if (profileSaveBtn) profileSaveBtn.addEventListener('click', function () {
-    var name = profileNameInput ? profileNameInput.value.trim() : '';
-    var description = profileDescriptionInput ? profileDescriptionInput.value.trim() : '';
+    var name = profileNameInput ? profileNameInput.value : '';
+    var description = profileDescriptionInput ? profileDescriptionInput.value : '';
+    lastProfileSubmit = { name: name, description: description };
     setDisabled(profileSaveBtn, true);
-    document.dispatchEvent(new CustomEvent('profile_ops.update_profile', { detail: { name: name, description: description }, bubbles: true, composed: true }));
+    emit('profile_ops.update_profile', { name: name, description: description });
   });
 
-  if (themeSelect) themeSelect.addEventListener('change', function () { emitUpdateSettings(); });
-  if (densitySelect) densitySelect.addEventListener('change', function () { emitUpdateSettings(); });
-  if (settingsSaveBtn) settingsSaveBtn.addEventListener('click', function () { emitUpdateSettings(); });
+  if (themeSelect) themeSelect.addEventListener('change', function () {
+    var theme = themeSelect.value;
+    try { tk.setState('theme', theme); } catch (e) {}
+    var shell = document.querySelector('sh-app-shell');
+    var topbar = document.querySelector('sh-topbar');
+    if (shell) shell.setAttribute('theme', theme);
+    if (topbar) topbar.setAttribute('theme', theme);
+  });
+  if (densitySelect) densitySelect.addEventListener('change', function () {
+    var density = densitySelect.value;
+    try { tk.setState('density', density); } catch (e) {}
+    var shell = document.querySelector('sh-app-shell');
+    if (shell) shell.setAttribute('density', density);
+  });
+
+  if (settingsSaveBtn) settingsSaveBtn.addEventListener('click', function () {
+    var theme = themeSelect ? themeSelect.value : '';
+    var density = densitySelect ? densitySelect.value : '';
+    setDisabled(settingsSaveBtn, true);
+    emit('settings_ops.update_settings', { theme: theme, density: density });
+  });
 
   if (exportBtn) exportBtn.addEventListener('click', function () {
     setDisabled(exportBtn, true);
-    document.dispatchEvent(new CustomEvent('export_ops.export_all', { detail: {}, bubbles: true, composed: true }));
+    emit('export_ops.export_all', {});
   });
 
   if (importPreviewBtn) importPreviewBtn.addEventListener('click', function () {
@@ -319,10 +354,7 @@
       return;
     }
     setDisabled(importPreviewBtn, true);
-    var reader = new FileReader();
-    reader.onload = function () {
-      var text = '';
-      try { text = typeof reader.result === 'string' ? reader.result : String(reader.result || ''); } catch (e) {}
+    function handleText(text) {
       var parsed;
       try { parsed = JSON.parse(text); } catch (e) {
         setDisabled(importPreviewBtn, false);
@@ -337,44 +369,32 @@
       pendingImportDocument = parsed;
       previewValid = false;
       if (importConfirmBtn) importConfirmBtn.disabled = true;
-      document.dispatchEvent(new CustomEvent('import_ops.preview_import', { detail: { document: parsed }, bubbles: true, composed: true }));
-    };
-    reader.onerror = function () {
-      setDisabled(importPreviewBtn, false);
-      var msg = 'Could not read import file.';
-      if (importPreviewResult) importPreviewResult.textContent = msg;
-      toast(msg, 'error');
-    };
+      emit('import_ops.preview_import', { document: parsed });
+    }
     if (typeof file.text === 'function') {
-      file.text().then(function (text) {
-        var parsed;
-        try { parsed = JSON.parse(text); } catch (e) {
-          setDisabled(importPreviewBtn, false);
-          pendingImportDocument = null;
-          previewValid = false;
-          if (importConfirmBtn) importConfirmBtn.disabled = true;
-          var parseMsg = 'Invalid JSON: ' + e.message;
-          if (importPreviewResult) importPreviewResult.textContent = parseMsg;
-          toast(parseMsg, 'error');
-          return;
-        }
-        pendingImportDocument = parsed;
-        previewValid = false;
-        if (importConfirmBtn) importConfirmBtn.disabled = true;
-        document.dispatchEvent(new CustomEvent('import_ops.preview_import', { detail: { document: parsed }, bubbles: true, composed: true }));
-      }).catch(function () { reader.readAsText(file); });
+      file.text().then(handleText).catch(function () {
+        setDisabled(importPreviewBtn, false);
+        var m = 'Could not read import file.';
+        if (importPreviewResult) importPreviewResult.textContent = m;
+        toast(m, 'error');
+      });
     } else {
+      var reader = new FileReader();
+      reader.onload = function () { handleText(typeof reader.result === 'string' ? reader.result : String(reader.result || '')); };
+      reader.onerror = function () {
+        setDisabled(importPreviewBtn, false);
+        var m2 = 'Could not read import file.';
+        if (importPreviewResult) importPreviewResult.textContent = m2;
+        toast(m2, 'error');
+      };
       reader.readAsText(file);
     }
   });
 
   if (importConfirmBtn) importConfirmBtn.addEventListener('click', function () {
-    if (!pendingImportDocument || !previewValid) {
-      toast('Preview a valid import before confirming.', 'error');
-      return;
-    }
+    if (!pendingImportDocument) { toast('Preview a valid import before confirming.', 'error'); return; }
     setDisabled(importConfirmBtn, true);
-    document.dispatchEvent(new CustomEvent('import_ops.import_document', { detail: { document: pendingImportDocument }, bubbles: true, composed: true }));
+    emit('import_ops.import_document', { document: pendingImportDocument });
   });
 
   if (importCancelBtn) importCancelBtn.addEventListener('click', function () {
@@ -385,23 +405,10 @@
     if (importConfirmBtn) importConfirmBtn.disabled = true;
   });
 
-  function closeDialog() {
-    if (!resetConfirmDialog) return;
-    try { if (typeof resetConfirmDialog.close === 'function') resetConfirmDialog.close(); } catch (e) {}
-    try { resetConfirmDialog.removeAttribute('open'); } catch (e) {}
-  }
-
   if (resetBtn) resetBtn.addEventListener('click', function () {
     var val = resetConfirmationInput ? resetConfirmationInput.value.trim() : '';
-    if (val !== 'RESET') {
-      toast('Type RESET to confirm reset.', 'error');
-      return;
-    }
-    if (!resetConfirmDialog) {
-      setDisabled(resetBtn, true);
-      document.dispatchEvent(new CustomEvent('reset_ops.reset_all', { detail: { confirmation: val }, bubbles: true, composed: true }));
-      return;
-    }
+    if (!val) { toast('Type RESET to confirm reset.', 'error'); return; }
+    if (!resetConfirmDialog) return;
     try {
       if (typeof resetConfirmDialog.showModal === 'function') resetConfirmDialog.showModal();
       else resetConfirmDialog.setAttribute('open', '');
@@ -411,24 +418,15 @@
   });
 
   if (resetDialogConfirmBtn) resetDialogConfirmBtn.addEventListener('click', function () {
-    var val = resetConfirmationInput ? resetConfirmationInput.value.trim() : '';
-    if (val !== 'RESET') {
-      toast('Type RESET to confirm reset.', 'error');
-      return;
-    }
+    var val = resetConfirmationInput ? resetConfirmationInput.value : '';
     setDisabled(resetDialogConfirmBtn, true);
     setDisabled(resetBtn, true);
+    emit('reset_ops.reset_all', { confirmation: val });
+  });
+
+  if (resetDialogCancelBtn) resetDialogCancelBtn.addEventListener('click', function () {
     closeDialog();
-    document.dispatchEvent(new CustomEvent('reset_ops.reset_all', { detail: { confirmation: val }, bubbles: true, composed: true }));
-  });
-
-  if (resetDialogCancelBtn) resetDialogCancelBtn.addEventListener('click', function () { closeDialog(); });
-
-  if (resetConfirmDialog) resetConfirmDialog.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') closeDialog();
-  });
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && resetConfirmDialog && resetConfirmDialog.hasAttribute && resetConfirmDialog.hasAttribute('open')) closeDialog();
+    if (resetConfirmationInput) resetConfirmationInput.value = '';
   });
 
   loadInitial();

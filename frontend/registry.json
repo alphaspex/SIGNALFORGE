@@ -10,21 +10,21 @@
       "artifact-list-empty",
       "artifact-list-error",
       "artifact-retry",
-      "artifact-prev",
       "artifact-page-info",
+      "artifact-prev",
       "artifact-next",
+      "artifact-create-error",
       "artifact-create-form",
       "artifact-name-input",
       "artifact-media-type-input",
       "artifact-task-id-input",
-      "artifact-text-input",
       "artifact-file-input",
-      "artifact-create-error",
+      "artifact-text-input",
       "artifact-create-btn",
       "artifact-preview-modal",
       "artifact-preview-content",
-      "artifact-preview-close",
       "artifact-download-btn",
+      "artifact-preview-close",
       "artifact-delete-confirm",
       "artifact-delete-message",
       "artifact-delete-cancel",
@@ -34,7 +34,8 @@
       "artifact_create_ops.create_artifact_result",
       "artifact_detail_ops.delete_artifact_result",
       "artifact_detail_ops.get_artifact_result",
-      "artifact_list_ops.list_artifacts_result"
+      "artifact_list_ops.list_artifacts_result",
+      "sh-refresh-data"
     ],
     "page": "artifacts",
     "shared_tags": [
@@ -410,6 +411,12 @@
           "theme": "string"
         }
       },
+      "sh-theme-change": {
+        "comment": "",
+        "payload": {
+          "theme": "string"
+        }
+      },
       "sh-toast": {
         "comment": "",
         "payload": {
@@ -489,6 +496,9 @@
       "task-list-empty",
       "task-list-error",
       "task-retry",
+      "task-prev",
+      "task-page-info",
+      "task-next",
       "task-detail",
       "tab-overview",
       "tab-run-log",
@@ -625,6 +635,7 @@
       "task_list_ops.list_tasks": {
         "comment": "",
         "payload": {
+          "page": "int",
           "priority": "string",
           "q": "string",
           "sort": "string",

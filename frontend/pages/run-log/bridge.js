@@ -14,7 +14,7 @@
           severity: 'string?',
           date_from: 'string?',
           date_to: 'string?',
-          page: 'int?'
+          page: 'int'
         },
         outputs: {
           items: 'list',
@@ -94,7 +94,7 @@
         }, bubbles: true, composed: true }));
         return;
       }
-      var items = Array.isArray(data.items) ? data.items : [];
+      var items = data.items || data.run_events || data.records || [];
       document.dispatchEvent(new CustomEvent('runlog:list-result', { detail: {
         items: items,
         page: data.page !== undefined ? data.page : (p.page || 1),
@@ -102,7 +102,7 @@
         pages: data.pages !== undefined ? data.pages : 1,
         total: data.total !== undefined ? data.total : 0,
         status_code: data.status_code !== undefined ? data.status_code : statusCode,
-        error: data.error !== undefined ? data.error : undefined
+        error: data.error
       }, bubbles: true, composed: true }));
     } catch (err) {
       var message = err && err.message ? String(err.message) : String(err || 'Request failed');

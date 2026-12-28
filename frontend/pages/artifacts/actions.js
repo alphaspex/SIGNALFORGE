@@ -89,25 +89,27 @@
   function isErrorPayload(p) {
     if (!p) return true;
     if (p.error) return true;
+    if (typeof p.status === 'number' && p.status >= 400) return true;
     if (typeof p.status_code === 'number' && p.status_code >= 400) return true;
     return false;
   }
   function errorMessage(p, fallback) {
     if (p && p.error) return String(p.error);
+    if (p && typeof p.status === 'number' && p.status >= 400) return 'Request failed (' + p.status + ')';
     if (p && typeof p.status_code === 'number' && p.status_code >= 400) return 'Request failed (' + p.status_code + ')';
     return fallback;
   }
   function unwrapPayload(d) {
     var payload = d || {};
-    if (payload && payload.items === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
-    if (payload && payload.items === undefined && payload.result && typeof payload.result === 'object') payload = payload.result;
+    if (payload && payload.items === undefined && payload.artifacts === undefined && payload.records === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
+    if (payload && payload.items === undefined && payload.artifacts === undefined && payload.records === undefined && payload.result && typeof payload.result === 'object') payload = payload.result;
     return payload;
   }
   function combinedError(d, payload) {
     return isErrorPayload(d) || isErrorPayload(payload);
   }
   function combinedErrorMessage(d, payload, fallback) {
-    if (d && (d.error || (typeof d.status_code === 'number' && d.status_code >= 400))) return errorMessage(d, fallback);
+    if (d && (d.error || (typeof d.status === 'number' && d.status >= 400) || (typeof d.status_code === 'number' && d.status_code >= 400))) return errorMessage(d, fallback);
     return errorMessage(payload, fallback);
   }
   function renderRows(items) {
@@ -213,9 +215,7 @@
     if (els['artifact-delete-cancel']) els['artifact-delete-cancel'].addEventListener('click', function () { closeDeleteDialog(); try { tk.setState('artifact_pending_delete_id', null); } catch (e) {} });
     if (els['artifact-delete-confirm-btn']) els['artifact-delete-confirm-btn'].addEventListener('click', function () {
       var id = tk.getState('artifact_pending_delete_id');
-      closeDeleteDialog();
       if (id !== null && id !== undefined) emitSignal('artifact_detail_ops.delete_artifact', { id: id });
-      try { tk.setState('artifact_pending_delete_id', null); } catch (e) {}
     });
     if (els['artifact-file-input']) els['artifact-file-input'].addEventListener('change', function () {
       var file = els['artifact-file-input'].files && els['artifact-file-input'].files[0];
@@ -225,10 +225,13 @@
         file.text().then(function (txt) { if (els['artifact-text-input']) els['artifact-text-input'].value = txt; }).catch(function () {});
       }
     });
-    if (els['artifact-create-form']) els['artifact-create-form'].addEventListener('submit', function (ev) {
+    if (els['artifact-create-form']) els['artifact-create-form'].addEventListener('submit', async function (ev) {
       ev.preventDefault();
       var name = els['artifact-name-input'] ? String(els['artifact-name-input'].value || '').trim() : '';
       var textContentVal = els['artifact-text-input'] ? String(els['artifact-text-input'].value || '') : '';
+      if (!textContentVal && els['artifact-file-input'] && els['artifact-file-input'].files && els['artifact-file-input'].files[0]) {
+        try { textContentVal = await els['artifact-file-input'].files[0].text(); } catch (e) {}
+      }
       var mediaRaw = els['artifact-media-type-input'] ? String(els['artifact-media-type-input'].value || '').trim() : '';
       var taskId = parseTaskId(els['artifact-task-id-input'] ? els['artifact-task-id-input'].value : '');
       if (!name) { showCreateError('Name is required'); toast('Name is required', 'error'); return; }
@@ -256,7 +259,7 @@
       }
       hideListError();
       setLoading(false);
-      var items = Array.isArray(payload.items) ? payload.items : [];
+      var items = Array.isArray(payload.items) ? payload.items : (Array.isArray(payload.artifacts) ? payload.artifacts : (Array.isArray(payload.records) ? payload.records : []));
       var page = typeof payload.page === 'number' ? payload.page : (tk.getState('artifacts_page') || 1);
       var pages = typeof payload.pages === 'number' ? payload.pages : (tk.getState('artifacts_pages') || 1);
       var total = typeof payload.total === 'number' ? payload.total : (tk.getState('artifacts_total') !== undefined && tk.getState('artifacts_total') !== null ? tk.getState('artifacts_total') : items.length);
@@ -301,8 +304,11 @@
         showListError(msg); toast(msg, 'error'); return;
       }
       toast('Artifact deleted', 'success');
+      closeDeleteDialog();
+      try { tk.setState('artifact_pending_delete_id', null); } catch (e) {}
       emitList(tk.getState('artifacts_page') || 1);
     });
+    document.addEventListener('sh-refresh-data', function () { cacheEls(); emitList(tk.getState('artifacts_page') || 1); });
     bindDom();
     try {
       if (tk.getState('artifacts_page') === undefined || tk.getState('artifacts_page') === null) tk.setState('artifacts_page', 1);

@@ -7,7 +7,7 @@
 .dashboard-actions{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm)}
 .dashboard-page button{font-family:inherit;font-size:inherit;cursor:pointer;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm) var(--sh-spacing);background:var(--sh-surface-2);color:var(--sh-text)}
 .dashboard-page button:hover{border-color:var(--sh-accent)}
-.dashboard-page button:focus-visible,.dashboard-page input:focus-visible,.dashboard-page textarea:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}
+.dashboard-page button:focus-visible,.dashboard-page input:focus-visible,.dashboard-page textarea:focus-visible,.dashboard-page select:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}
 #quick-new-task{background:var(--sh-accent);color:var(--sh-accent-text);border-color:var(--sh-accent)}
 .dashboard-error{background:var(--sh-surface);border:1px solid var(--sh-danger);border-radius:var(--sh-radius);padding:var(--sh-spacing);margin-bottom:var(--sh-spacing);display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);align-items:center}
 .dashboard-error p{margin:0;flex:1 1 200px;color:var(--sh-danger)}
@@ -26,7 +26,7 @@
 .dashboard-dialog::backdrop{background:rgba(0,0,0,.55)}
 .dashboard-form{display:grid;gap:var(--sh-spacing-sm)}
 .dashboard-form label{display:grid;gap:4px;color:var(--sh-text-muted)}
-.dashboard-form input,.dashboard-form textarea{font-family:inherit;font-size:inherit;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm);width:100%}
+.dashboard-form input,.dashboard-form textarea,.dashboard-form select{font-family:inherit;font-size:inherit;background:var(--sh-surface-2);color:var(--sh-text);border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);padding:var(--sh-spacing-sm);width:100%}
 .dashboard-form-actions{display:flex;flex-wrap:wrap;gap:var(--sh-spacing-sm);justify-content:flex-end;margin-top:var(--sh-spacing-sm)}
 #new-task-submit{background:var(--sh-accent);color:var(--sh-accent-text);border-color:var(--sh-accent)}
 @media (max-width:640px){.dashboard-page{padding:var(--sh-spacing-sm)}.dashboard-header{align-items:flex-start;flex-direction:column}.dashboard-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
@@ -51,12 +51,13 @@
     </div>
     <div id="dashboard-empty" class="dashboard-empty" hidden><p>No dashboard data yet. Create a task to get started.</p></div>
     <section id="dashboard-metrics" class="dashboard-metrics" aria-label="Metrics">
-      <sh-metric-card data-metric="open" label="Open tasks" title="Open tasks" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="in_progress" label="In progress" title="In progress" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="blocked" label="Blocked" title="Blocked" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="completed_today" label="Completed today" title="Completed today" page="tasks" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="recent" label="Recent run events" title="Recent run events" page="run-log" value="0"></sh-metric-card>
-      <sh-metric-card data-metric="storage" label="Storage usage" title="Storage usage" page="artifacts" value="0"></sh-metric-card>
+      <sh-metric-card label="Open tasks" title="Open tasks" value="0" page="tasks"></sh-metric-card>
+      <sh-metric-card label="In progress" title="In progress" value="0" page="tasks"></sh-metric-card>
+      <sh-metric-card label="Blocked" title="Blocked" value="0" page="tasks"></sh-metric-card>
+      <sh-metric-card label="Done" title="Done" value="0" page="tasks"></sh-metric-card>
+      <sh-metric-card label="Completed today" title="Completed today" value="0" page="tasks"></sh-metric-card>
+      <sh-metric-card label="Recent run events" title="Recent run events" value="0" page="run-log"></sh-metric-card>
+      <sh-metric-card label="Storage usage" title="Storage usage" value="0" page="tasks"></sh-metric-card>
     </section>
     <section class="dashboard-section">
       <h2>Task Queue</h2>
@@ -72,8 +73,8 @@
       <form id="new-task-form" class="dashboard-form" method="dialog">
         <label for="new-task-title">Title <input id="new-task-title" name="title" type="text" required></label>
         <label for="new-task-description">Description <textarea id="new-task-description" name="description"></textarea></label>
-        <label for="new-task-status">Status <input id="new-task-status" name="status" type="text"></label>
-        <label for="new-task-priority">Priority <input id="new-task-priority" name="priority" type="text"></label>
+        <label for="new-task-status">Status <select id="new-task-status" name="status"><option value=""></option><option value="backlog">backlog</option><option value="queued">queued</option><option value="in_progress">in_progress</option><option value="blocked">blocked</option><option value="done">done</option><option value="cancelled">cancelled</option></select></label>
+        <label for="new-task-priority">Priority <select id="new-task-priority" name="priority"><option value=""></option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="urgent">urgent</option></select></label>
         <div class="dashboard-form-actions">
           <button id="new-task-submit" type="submit">Create Task</button>
           <button id="new-task-cancel" type="button">Cancel</button>

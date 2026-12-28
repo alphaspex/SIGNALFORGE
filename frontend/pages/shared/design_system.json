@@ -87,6 +87,24 @@
         }
       }
     },
+    "sh-metric-card": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [
+        "label",
+        "page",
+        "title",
+        "value"
+      ],
+      "slots": [
+        "default"
+      ],
+      "emits": {
+        "sh-navigate": {
+          "page": "string"
+        }
+      }
+    },
     "sh-sidebar": {
       "file": "pages/shared/shared.js",
       "description": "",
@@ -101,6 +119,18 @@
       "emits": {
         "sh-navigate": {
           "page": "string"
+        }
+      }
+    },
+    "sh-toast-host": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "sh-toast": {
+          "message": "string",
+          "type": "string"
         }
       }
     },
@@ -129,37 +159,7 @@
           "theme": "string"
         }
       }
-    },
-    "sh-toast-host": {
-      "file": "pages/shared/shared.js",
-      "description": "",
-      "attributes": [],
-      "slots": [],
-      "emits": {
-        "sh-toast": {
-          "message": "string",
-          "type": "string"
-        }
-      }
-    },
-    "sh-metric-card": {
-      "file": "pages/shared/shared.js",
-      "description": "",
-      "attributes": [
-        "label",
-        "page",
-        "title",
-        "value"
-      ],
-      "slots": [
-        "default"
-      ],
-      "emits": {
-        "sh-navigate": {
-          "page": "string"
-        }
-      }
     }
   },
-  "updated_at": "2026-12-28T11:09:39.216Z"
+  "updated_at": "2026-12-28T12:28:47.328Z"
 }

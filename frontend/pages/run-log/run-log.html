@@ -8,7 +8,7 @@
 .runlog-field{display:flex;flex-direction:column;gap:6px;flex:1 1 150px;min-width:0;}
 .runlog-field label{font-size:.82rem;font-weight:600;color:var(--sh-text-muted);letter-spacing:.02em;}
 .runlog-field input,.runlog-field select{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-surface-2);color:var(--sh-text);font:inherit;color-scheme:dark;}
-.runlog-field input:focus,.runlog-field select:focus{outline:2px solid var(--sh-accent);outline-offset:1px;}
+.runlog-field input:focus,.runlog-field select:focus,.runlog-field input:focus-visible,.runlog-field select:focus-visible{outline:2px solid var(--sh-accent);outline-offset:1px;}
 .runlog-panel{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:var(--sh-spacing);}
 .runlog-panel h2{margin:0 0 var(--sh-spacing-sm);font-size:1.05rem;color:var(--sh-text);}
 .runlog-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sh-spacing-sm);}
@@ -68,7 +68,7 @@
         <input id="runlog-date-to" type="date">
       </div>
     </section>
-    <section class="runlog-panel" aria-label="Run events timeline">
+    <section class="runlog-panel" aria-label="Run log timeline">
       <h2>Timeline</h2>
       <ul id="runlog-list" class="runlog-list"></ul>
       <div id="runlog-empty" class="runlog-empty" hidden>

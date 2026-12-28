@@ -11,9 +11,20 @@
     }));
   }
 
+  function emitSignalError(signal, message, statusCode) {
+    if (typeof document === 'undefined' || typeof CustomEvent === 'undefined') return;
+    document.dispatchEvent(new CustomEvent(signal, {
+      detail: { error: String(message || 'Request failed'), status_code: statusCode || 500 },
+      bubbles: true,
+      composed: true
+    }));
+  }
+
   function handleError(signal, result) {
     var message = (result && result.error) ? String(result.error) : 'Request failed';
+    var statusCode = (result && (result.status_code || result.status)) || 500;
     showToast(message, 'error');
+    emitSignalError(signal, message, statusCode);
     if (signal === 'health_ops.get_health') {
       tk.setState('health_status', { status: 'error', error: message, retryable: true });
     } else if (signal === 'profile_ops.get_profile') {
@@ -23,7 +34,7 @@
     } else if (signal === 'settings_ops.get_settings' || signal === 'settings_ops.update_settings') {
       tk.setState('theme', { error: message, retryable: true });
     }
-    return { ok: false, error: message, retryable: true };
+    return { ok: false, error: message, status_code: statusCode, retryable: true };
   }
 
   function applyResult(signal, result) {
@@ -51,15 +62,27 @@
   async function fetchJson(url, options) {
     var response = await fetch(url, options);
     var result = null;
-    try { result = await response.json(); } catch (e) { result = null; }
-    if (!response.ok && (!result || !result.error)) {
-      result = { error: 'Request failed with status ' + response.status };
+    var parseFailed = false;
+    try { result = await response.json(); } catch (e) { parseFailed = true; result = null; }
+    if (parseFailed) {
+      return { error: 'Failed to parse response', status_code: response.status || 500 };
+    }
+    if (!response.ok) {
+      var message = (result && result.error) ? String(result.error) : 'Request failed with status ' + response.status;
+      return { error: message, status_code: response.status || 500 };
+    }
+    if (result && result.error) {
+      return { error: String(result.error), status_code: result.status_code || response.status || 500 };
     }
     return result;
   }
 
   async function handleRequest(signal, event) {
     var detail = (event && event.detail) || {};
+    if (detail && detail.error && typeof detail.status_code !== 'undefined') {
+      showToast(detail.error, 'error');
+      return { ok: false, error: String(detail.error), status_code: detail.status_code || 500, retryable: true };
+    }
     try {
       var result = null;
       if (signal === 'health_ops.get_health') {
@@ -73,7 +96,7 @@
       } else if (signal === 'settings_ops.update_settings') {
         var body = buildUpdateSettingsBody(detail);
         if (!body.theme && !body.density) {
-          return handleError(signal, { error: 'require_at_least_one_of_theme_density' });
+          return handleError(signal, { error: 'require_at_least_one_of_theme_density', status_code: 500 });
         }
         result = await fetchJson('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       } else {
@@ -81,7 +104,7 @@
       }
       return applyResult(signal, result);
     } catch (err) {
-      return handleError(signal, { error: (err && err.message) ? String(err.message) : 'Request failed' });
+      return handleError(signal, { error: (err && err.message) ? String(err.message) : 'Request failed', status_code: (err && err.status_code) || 500 });
     }
   }
 
