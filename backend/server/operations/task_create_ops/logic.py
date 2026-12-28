@@ -25,9 +25,13 @@ def _error(message):
     return {'status_code': 422, 'error': str(message) if str(message) else 'invalid request'}
 
 
+def _title_required_error():
+    return {'task': None, 'error': 'title is required', 'status_code': 422}
+
+
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
-        return _error('inputs must be a dict')
+        return {'task': None, 'error': 'title is required', 'status_code': 422}
     action = None
     try:
         if isinstance(transport, dict):
@@ -38,12 +42,10 @@ def handle(inputs, transport):
         action = inputs.get('action')
     if action != 'create_task':
         return {'status_code': 400, 'error': 'unknown action'}
-    title_raw = inputs.get('title')
-    if not isinstance(title_raw, str):
-        return _error('title is required')
-    title = title_raw.strip()
-    if not title:
-        return _error('title is required')
+    raw_title = inputs.get('title') if isinstance(inputs, dict) else None
+    if raw_title is None or not isinstance(raw_title, str) or raw_title.strip() == '':
+        return {'task': None, 'error': 'title is required', 'status_code': 422}
+    title = raw_title.strip()
     if len(title) > 500:
         return _error('title must be non-empty and <=500 chars after trim')
     description = None

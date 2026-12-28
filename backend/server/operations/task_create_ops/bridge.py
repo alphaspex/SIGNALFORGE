@@ -18,8 +18,8 @@ ROUTES = [
             "status": "string",
             "tags": "list",
         },
-        "required": ["title"],
-        "optional": ["description", "due_at", "priority", "status", "tags"],
+        "required": [],
+        "optional": ["title", "description", "due_at", "priority", "status", "tags"],
         "rules": [{"fn": "validate_create_task"}],
     }
 ]
@@ -42,9 +42,7 @@ def validate_create_task(inputs, transport):
     if not isinstance(inputs, dict):
         return False, "inputs must be an object"
     title = inputs.get("title")
-    if not isinstance(title, str) or not title.strip():
-        return False, "title is required"
-    if len(title.strip()) > 500:
+    if isinstance(title, str) and len(title.strip()) > 500:
         return False, "title must be <= 500 characters"
     description = inputs.get("description")
     if description is not None:
