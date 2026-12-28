@@ -52,60 +52,28 @@
     return { ok: true };
   }
 
-  function buildUpdateSettingsBody(detail) {
-    var body = {};
-    if (typeof detail.theme === 'string' && detail.theme.trim()) body.theme = detail.theme;
-    if (typeof detail.density === 'string' && detail.density.trim()) body.density = detail.density;
-    return body;
-  }
-
-  async function fetchJson(url, options) {
-    var response = await fetch(url, options);
-    var result = null;
-    var parseFailed = false;
-    try { result = await response.json(); } catch (e) { parseFailed = true; result = null; }
-    if (parseFailed) {
-      return { error: 'Failed to parse response', status_code: response.status || 500 };
-    }
-    if (!response.ok) {
-      var message = (result && result.error) ? String(result.error) : 'Request failed with status ' + response.status;
-      return { error: message, status_code: response.status || 500 };
-    }
-    if (result && result.error) {
-      return { error: String(result.error), status_code: result.status_code || response.status || 500 };
-    }
-    return result;
-  }
-
-  async function handleRequest(signal, event) {
+  function handleRequest(signal, event) {
     var detail = (event && event.detail) || {};
-    if (detail && detail.error && typeof detail.status_code !== 'undefined') {
+    if (detail && detail.error) {
       showToast(detail.error, 'error');
+      if (signal === 'health_ops.get_health') {
+        tk.setState('health_status', { status: 'error', error: String(detail.error), retryable: true });
+      } else if (signal === 'profile_ops.get_profile') {
+        tk.setState('agent_profile', { error: String(detail.error), retryable: true });
+      } else if (signal === 'search_ops.search') {
+        tk.setState('global_search_query', { error: String(detail.error), retryable: true });
+      } else if (signal === 'settings_ops.get_settings' || signal === 'settings_ops.update_settings') {
+        tk.setState('theme', { error: String(detail.error), retryable: true });
+      }
       return { ok: false, error: String(detail.error), status_code: detail.status_code || 500, retryable: true };
     }
-    try {
-      var result = null;
-      if (signal === 'health_ops.get_health') {
-        result = await fetchJson('/health', { method: 'GET' });
-      } else if (signal === 'profile_ops.get_profile') {
-        result = await fetchJson('/api/profile', { method: 'GET' });
-      } else if (signal === 'search_ops.search') {
-        result = await fetchJson('/api/search?q=' + encodeURIComponent(detail.q || ''), { method: 'GET' });
-      } else if (signal === 'settings_ops.get_settings') {
-        result = await fetchJson('/api/settings', { method: 'GET' });
-      } else if (signal === 'settings_ops.update_settings') {
-        var body = buildUpdateSettingsBody(detail);
-        if (!body.theme && !body.density) {
-          return handleError(signal, { error: 'require_at_least_one_of_theme_density', status_code: 500 });
-        }
-        result = await fetchJson('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      } else {
-        return { ok: true };
-      }
-      return applyResult(signal, result);
-    } catch (err) {
-      return handleError(signal, { error: (err && err.message) ? String(err.message) : 'Request failed', status_code: (err && err.status_code) || 500 });
-    }
+    var hasResult = false;
+    if (signal === 'health_ops.get_health' && typeof detail.status === 'string') hasResult = true;
+    if (signal === 'profile_ops.get_profile' && (typeof detail.id !== 'undefined' || typeof detail.name === 'string')) hasResult = true;
+    if (signal === 'search_ops.search' && (typeof detail.tasks !== 'undefined' || typeof detail.notes !== 'undefined' || typeof detail.artifacts !== 'undefined')) hasResult = true;
+    if ((signal === 'settings_ops.get_settings' || signal === 'settings_ops.update_settings') && (typeof detail.theme === 'string' || typeof detail.density === 'string')) hasResult = true;
+    if (hasResult) return applyResult(signal, detail);
+    return { ok: true };
   }
 
   if (typeof window !== 'undefined' && !window['__sharedBridgeRegistered_health_ops.get_health']) {

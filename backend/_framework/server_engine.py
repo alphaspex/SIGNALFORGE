@@ -808,12 +808,24 @@ class ServerEngine:
         rt_in_schema = route["inputs"] if isinstance(route["inputs"], dict) else {}
         if isinstance(client_inputs, dict) and matched_params:
             for pname, pval in matched_params.items():
-                if (not rt_in_schema or pname in rt_in_schema) and pname not in client_inputs:
-                    client_inputs[pname] = _coerce_path_param(pval, rt_in_schema.get(pname)) if pname in rt_in_schema else pval
+                if not rt_in_schema or pname in rt_in_schema:
+                    if pname not in client_inputs:
+                        client_inputs[pname] = _coerce_path_param(pval, rt_in_schema.get(pname)) if pname in rt_in_schema else pval
+                    elif pname in rt_in_schema and isinstance(client_inputs[pname], str):
+                        client_inputs[pname] = _coerce_path_param(client_inputs[pname], rt_in_schema.get(pname))
         if isinstance(client_inputs, dict) and isinstance(transport_ctx.get("query"), dict) and transport_ctx["query"]:
             for qk, qv in transport_ctx["query"].items():
                 if (not rt_in_schema or qk in rt_in_schema) and qk not in client_inputs:
-                    client_inputs[qk] = _coerce_path_param(qv, rt_in_schema.get(qk)) if (isinstance(qv, str) and qk in rt_in_schema) else qv
+                    qspec = rt_in_schema.get(qk)
+                    if (
+                        isinstance(qv, str)
+                        and qv.strip() == ""
+                        and qk in rt_in_schema
+                        and core.is_optional_type_spec(qspec)
+                        and core.base_type_spec(qspec) not in ("string", "any")
+                    ):
+                        continue
+                    client_inputs[qk] = _coerce_path_param(qv, qspec) if (isinstance(qv, str) and qk in rt_in_schema) else qv
         if isinstance(client_inputs, dict) and route.get("action") and "action" in route["inputs"] and "action" not in client_inputs:
             client_inputs["action"] = route["action"]
 

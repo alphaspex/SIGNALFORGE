@@ -52,7 +52,7 @@
     return false;
   }
 
-  function resolveEndpointUrl(urlPattern, payload, appendQuery) {
+  function resolveEndpointRequest(urlPattern, payload, appendQuery) {
     const consumed = {};
     let resolved = urlPattern;
     if (urlPattern.indexOf(":") !== -1 || urlPattern.indexOf("*") !== -1) {
@@ -94,7 +94,11 @@
         resolved += (resolved.indexOf("?") === -1 ? "?" : "&") + qParts.join("&");
       }
     }
-    return resolved;
+    return { url: resolved, consumed: consumed };
+  }
+
+  function resolveEndpointUrl(urlPattern, payload, appendQuery) {
+    return resolveEndpointRequest(urlPattern, payload, appendQuery).url;
   }
 
   function resolveDynamicApiUrl(urlPath) {
@@ -324,8 +328,8 @@
       }
       const reqMethod = (ep.method || "POST").toUpperCase();
       const noBodyMethod = (reqMethod === "GET" || reqMethod === "HEAD");
-      const resolvedPath = resolveEndpointUrl(ep.url, payload, noBodyMethod);
-      const targetUrl = resolveDynamicApiUrl(resolvedPath);
+      const resolvedReq = resolveEndpointRequest(ep.url, payload, noBodyMethod);
+      const targetUrl = resolveDynamicApiUrl(resolvedReq.url);
       const dynamicHeaders = resolveDynamicHeaders({
         owner: owner,
         signal: signalLabel,
@@ -347,7 +351,20 @@
           fetchInit.body = payload;
         } else {
           fetchInit.headers = Object.assign({ "Content-Type": "application/json" }, dynamicHeaders || {}, ep.headers || {});
-          fetchInit.body = JSON.stringify(payload === undefined ? {} : payload);
+          let bodyPayload = payload === undefined ? {} : payload;
+          const consumedKeys = Object.keys(resolvedReq.consumed);
+          if (consumedKeys.length > 0 && bodyPayload && typeof bodyPayload === "object" && !Array.isArray(bodyPayload)) {
+            const cleaned = {};
+            const pKeys = Object.keys(bodyPayload);
+            for (let i = 0; i < pKeys.length; i += 1) {
+              const pk = pKeys[i];
+              if (!resolvedReq.consumed[pk]) {
+                cleaned[pk] = bodyPayload[pk];
+              }
+            }
+            bodyPayload = cleaned;
+          }
+          fetchInit.body = JSON.stringify(bodyPayload);
         }
         if (ep.credentials) {
           fetchInit.credentials = ep.credentials;
@@ -487,7 +504,14 @@
         logBuffer.append({ event: "unrouted", source: sourceOwner, signal: sig.signal, message: "emitted, not routed" });
         return { ok: true, routed: false, results: [] };
       }
-      return { ok: true, routed: true, results: results };
+      let allOk = true;
+      for (let i = 0; i < results.length; i += 1) {
+        if (results[i] && results[i].ok === false) {
+          allOk = false;
+          break;
+        }
+      }
+      return { ok: allOk, routed: true, results: results };
     }
 
     return {

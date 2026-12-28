@@ -72,7 +72,7 @@
       const pendingLogPosts = [];
 
       const TK_VERIFIER_STORAGE_KEY = "titankron_verifier_session";
-      const TK_BUILD_ROUND = 43;
+      const TK_BUILD_ROUND = 44;
       const TK_ORIG_FETCH = window.fetch ? window.fetch.bind(window) : null;
 
       function normalizeApiBase(raw) {
@@ -164,7 +164,15 @@
 
       let TK_DRIVER_TIMER = null;
       let TK_DRIVER_BUSY = false;
+      let TK_INFLIGHT_FETCHES = 0;
+      let TK_DRIVER_TRACE = null;
       const TK_PAGE_ERRORS = [];
+      const TK_NETWORK_ERRORS = [];
+
+      function pushNetworkError(entry) {
+        TK_NETWORK_ERRORS.push(entry);
+        if (TK_NETWORK_ERRORS.length > 30) TK_NETWORK_ERRORS.shift();
+      }
 
       function stopBrowserDriverLoop() {
         if (TK_DRIVER_TIMER) {
@@ -258,11 +266,13 @@
         );
       }
 
-      // Cast active verifier session ID + UI surface ID + UI origin to backend ServerEngine on fetch().
+      // Cast active verifier session ID + UI surface ID + UI origin + active test_run_id to backend ServerEngine on fetch(),
+      // and capture HTTP >= 400 / network errors + in-flight fetch count for browser_flow assertions.
       if (TK_ORIG_FETCH) {
         window.fetch = function (input, init) {
           const sess = readVerifierSession();
           const apiBase = resolveApiBase(sess);
+          const rawUrl = typeof input === "string" ? input : (input && input.url ? String(input.url) : "");
           const isStatic = typeof input === "string" && isStaticFrontendPath(input);
           let targetInput = input;
           if (apiBase && typeof input === "string" && input.startsWith("/") && !isStatic) {
@@ -276,8 +286,47 @@
           hdrs.set("X-TitanKron-Verifier-Id", sess.verifier_id);
           hdrs.set("X-TitanKron-UI-Id", resolvePageName());
           hdrs.set("X-TitanKron-UI-Origin", String(window.location.origin || ""));
+          if (TK_DRIVER_TRACE && TK_DRIVER_TRACE.test_run_id) {
+            hdrs.set("X-TitanKron-Test-Run-Id", String(TK_DRIVER_TRACE.test_run_id));
+            if (TK_DRIVER_TRACE.test_case_id) {
+              hdrs.set("X-TitanKron-Test-Case-Id", String(TK_DRIVER_TRACE.test_case_id));
+            }
+            if (TK_DRIVER_TRACE.test_intent) {
+              hdrs.set("X-TitanKron-Test-Intent", String(TK_DRIVER_TRACE.test_intent));
+            }
+          }
           nextInit.headers = hdrs;
-          return TK_ORIG_FETCH(targetInput, nextInit);
+          const reqMethod = String(nextInit.method || (input instanceof Request ? input.method : "GET") || "GET").toUpperCase();
+          const reqUrlLabel = typeof targetInput === "string" ? targetInput : rawUrl;
+          TK_INFLIGHT_FETCHES += 1;
+          return TK_ORIG_FETCH(targetInput, nextInit).then(
+            function (resp) {
+              TK_INFLIGHT_FETCHES = Math.max(0, TK_INFLIGHT_FETCHES - 1);
+              if (resp && !resp.ok && resp.status >= 400) {
+                const status = resp.status;
+                try {
+                  resp.clone().text().then(function (txt) {
+                    let snippet = String(txt || "").trim().slice(0, 300);
+                    try {
+                      const parsed = JSON.parse(txt);
+                      if (parsed && typeof parsed.error === "string") snippet = parsed.error.slice(0, 300);
+                    } catch (_j) {}
+                    pushNetworkError({ method: reqMethod, url: reqUrlLabel, status: status, error: snippet });
+                  }).catch(function () {
+                    pushNetworkError({ method: reqMethod, url: reqUrlLabel, status: status, error: "" });
+                  });
+                } catch (_c) {
+                  pushNetworkError({ method: reqMethod, url: reqUrlLabel, status: status, error: "" });
+                }
+              }
+              return resp;
+            },
+            function (err) {
+              TK_INFLIGHT_FETCHES = Math.max(0, TK_INFLIGHT_FETCHES - 1);
+              pushNetworkError({ method: reqMethod, url: reqUrlLabel, status: 0, error: String((err && err.message) || err || "Network error").slice(0, 300) });
+              throw err;
+            }
+          );
         };
       }
 
@@ -300,6 +349,17 @@
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
       }
 
+      async function tkWaitNetworkIdle(maxMs) {
+        const limit = Math.min(Math.max(Number(maxMs || 1500), 200), 4000);
+        const start = Date.now();
+        await tkSleep(250);
+        while (TK_INFLIGHT_FETCHES > 0 && (Date.now() - start) < limit) {
+          await tkSleep(80);
+        }
+        // Allow microtasks/DOM render + resp.clone().text() to settle after last fetch finishes.
+        await tkSleep(80);
+      }
+
       function tkCollectDomState() {
         let layoutAudit = null;
         try {
@@ -316,6 +376,7 @@
           verifier_pill_active: Boolean(document.getElementById("titankron-verifier-pill")),
           visible_text_excerpt: bodyText.slice(0, 2000),
           console_errors: TK_PAGE_ERRORS.slice(-20),
+          network_errors: TK_NETWORK_ERRORS.slice(-20),
           layout_audit: layoutAudit,
         };
       }
@@ -335,8 +396,15 @@
         } catch (_e) {}
       }
 
-      async function tkExecuteDriverCommand(sess, cmdId, steps, startIndex, priorResults) {
+      async function tkExecuteDriverCommand(sess, cmdId, steps, startIndex, priorResults, traceMeta) {
         TK_DRIVER_BUSY = true;
+        TK_DRIVER_TRACE = traceMeta || null;
+        if (!startIndex) {
+          TK_NETWORK_ERRORS.length = 0;
+          TK_PAGE_ERRORS.length = 0;
+        } else {
+          await tkWaitNetworkIdle(1800);
+        }
         const stepResults = Array.isArray(priorResults) ? priorResults.slice() : [];
         let ok = true;
         let errMsg = "";
@@ -366,12 +434,14 @@
                     steps: steps,
                     next_index: i + 1,
                     step_results: stepResults,
+                    trace_meta: TK_DRIVER_TRACE,
                   }));
                 } catch (_e) {}
                 navigating = true;
                 window.location.href = targetUrl.href;
                 return;
               }
+              await tkWaitNetworkIdle(1800);
             } else if (op === "click") {
               const sel = String(st.selector || "").trim();
               const target = sel ? document.querySelector(sel) : null;
@@ -382,7 +452,7 @@
                 break;
               }
               target.click();
-              await tkSleep(250);
+              await tkWaitNetworkIdle(1800);
               stepResults.push({ op: "click", selector: sel, ok: true });
             } else if (op === "fill" || op === "type") {
               const sel = String(st.selector || "").trim();
@@ -416,26 +486,46 @@
                 break;
               }
             } else if (op === "snapshot" || op === "audit_layout") {
+              await tkWaitNetworkIdle(1200);
               stepResults.push({ op: op, ok: true });
             }
           }
         } catch (e) {
           ok = false;
           errMsg = String((e && e.message) || e || "Driver error");
+        }
+        try {
+          if (!navigating) {
+            await tkWaitNetworkIdle(1200);
+            const domState = tkCollectDomState();
+            const isNegativeIntent = Boolean(TK_DRIVER_TRACE && TK_DRIVER_TRACE.test_intent === "negative_expected");
+            if (ok && !isNegativeIntent && domState.network_errors && domState.network_errors.length > 0) {
+              const firstNet = domState.network_errors[0];
+              ok = false;
+              errMsg =
+                "HTTP " +
+                String(firstNet.status) +
+                " on " +
+                String(firstNet.method || "GET") +
+                " " +
+                String(firstNet.url || "") +
+                (firstNet.error ? ": " + String(firstNet.error) : "");
+            }
+            const payload = Object.assign({
+              ok: ok,
+              engine: "client_browser_verifier",
+              step_results: stepResults,
+              error: errMsg || undefined,
+            }, domState);
+            await tkSendDriverResult(sess, cmdId, payload);
+          }
         } finally {
           if (!navigating) {
             try { window.sessionStorage.removeItem("titankron_driver_pending"); } catch (_e) {}
+            TK_DRIVER_TRACE = null;
             TK_DRIVER_BUSY = false;
           }
         }
-        const domState = tkCollectDomState();
-        const payload = Object.assign({
-          ok: ok,
-          engine: "client_browser_verifier",
-          step_results: stepResults,
-          error: errMsg || undefined,
-        }, domState);
-        await tkSendDriverResult(sess, cmdId, payload);
       }
 
       async function tkPollBrowserDriver() {
@@ -467,7 +557,12 @@
             if (Array.isArray(cmd.steps)) {
               for (let i = 0; i < cmd.steps.length; i++) steps.push(cmd.steps[i]);
             }
-            await tkExecuteDriverCommand(sess, cmd.cmd_id, steps, 0, []);
+            const traceMeta = {
+              test_run_id: String(cmd.test_run_id || ""),
+              test_case_id: String(cmd.test_case_id || cmd.case_id || ""),
+              test_intent: String(cmd.test_intent || "positive"),
+            };
+            await tkExecuteDriverCommand(sess, cmd.cmd_id, steps, 0, [], traceMeta);
           }
         } catch (_e) {}
       }
@@ -484,8 +579,16 @@
             window.sessionStorage.removeItem("titankron_driver_pending");
             if (pending && pending.cmd_id && Array.isArray(pending.steps)) {
               TK_DRIVER_BUSY = true;
+              TK_DRIVER_TRACE = pending.trace_meta || null;
               setTimeout(function () {
-                tkExecuteDriverCommand(sess, pending.cmd_id, pending.steps, pending.next_index || 0, pending.step_results || []);
+                tkExecuteDriverCommand(
+                  sess,
+                  pending.cmd_id,
+                  pending.steps,
+                  pending.next_index || 0,
+                  pending.step_results || [],
+                  pending.trace_meta || null
+                );
               }, 450);
             }
           }
@@ -513,14 +616,27 @@
           ui_origin: uiOrigin,
           build_round: TK_BUILD_ROUND,
         });
+        const hdrs = {
+          "Content-Type": "application/json",
+          "X-TitanKron-Verifier-Id": sess.verifier_id,
+          "X-TitanKron-UI-Id": resolvePageName(),
+          "X-TitanKron-UI-Origin": uiOrigin,
+        };
+        if (TK_DRIVER_TRACE && TK_DRIVER_TRACE.test_run_id) {
+          enriched.test_run_id = String(TK_DRIVER_TRACE.test_run_id);
+          hdrs["X-TitanKron-Test-Run-Id"] = enriched.test_run_id;
+          if (TK_DRIVER_TRACE.test_case_id) {
+            enriched.test_case_id = String(TK_DRIVER_TRACE.test_case_id);
+            hdrs["X-TitanKron-Test-Case-Id"] = enriched.test_case_id;
+          }
+          if (TK_DRIVER_TRACE.test_intent) {
+            enriched.test_intent = String(TK_DRIVER_TRACE.test_intent);
+            hdrs["X-TitanKron-Test-Intent"] = enriched.test_intent;
+          }
+        }
         const req = TK_ORIG_FETCH(buildApiUrl("/_framework/logs/bridge", sess), {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-TitanKron-Verifier-Id": sess.verifier_id,
-            "X-TitanKron-UI-Id": resolvePageName(),
-            "X-TitanKron-UI-Origin": uiOrigin,
-          },
+          headers: hdrs,
           body: JSON.stringify(enriched),
           keepalive: true,
         }).then(function (resp) {

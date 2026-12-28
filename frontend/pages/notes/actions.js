@@ -229,7 +229,6 @@
       toast(msg, 'error');
       return;
     }
-    }
     toast('Note saved successfully', 'success');
     var savedNote = payload && (payload.note || payload.data || payload);
     if (savedNote && savedNote.id !== undefined && savedNote.id !== null) {

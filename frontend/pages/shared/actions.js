@@ -91,9 +91,9 @@
     return fallback;
   }
   function emitUpdateSettings(theme) { var detail = {theme: String(theme)}; var t = safeTk(); var d = null; try { if (t && typeof t.getState === 'function') d = t.getState('density'); } catch (e) {} if (typeof d === 'string' && d.trim()) detail.density = d; else if (d && typeof d !== 'string') detail.density = String(d); document.dispatchEvent(new CustomEvent('settings_ops.update_settings',{detail:detail,bubbles:true,composed:true})); }
+  function emitHealth() { document.dispatchEvent(new CustomEvent('health_ops.get_health',{detail:{},bubbles:true,composed:true})); }
   function emitProfile() { document.dispatchEvent(new CustomEvent('profile_ops.get_profile',{detail:{},bubbles:true,composed:true})); }
   function emitGetSettings() { document.dispatchEvent(new CustomEvent('settings_ops.get_settings',{detail:{},bubbles:true,composed:true})); }
-  function emitUpdateSettings(theme) { document.dispatchEvent(new CustomEvent('settings_ops.update_settings',{detail:{theme:String(theme)},bubbles:true,composed:true})); }
   function emitSearch(q) { document.dispatchEvent(new CustomEvent('search_ops.search',{detail:{q:String(q)},bubbles:true,composed:true})); }
   function loadProfile() { emitProfile(); }
   function loadHealth() { emitHealth(); }
@@ -227,6 +227,9 @@
   function onUpdateSettingsError(detail) { showToast(errorMessage(detail, 'Failed to save settings.'), 'error'); }
   function onSearchResult(detail) { var res = resultOf(detail); renderSearchResults(lastSearchQuery, res || {}); }
   function onSearchError(detail) { var msg = errorMessage(detail, 'Search failed.'); renderSearchResults(lastSearchQuery, {error: msg}); showErrorWithRetry(msg, function () { runSearch(lastSearchQuery); }); }
+  function onShGlobalSearch(detail) { runSearch(detail && typeof detail.query === 'string' ? detail.query : ''); }
+  function onShRefreshData() { handleRefresh(); }
+  function onShOpenNewTask() { handleOpenNewTask(); }
   function bindSharedEvents() {
     document.addEventListener('sh-navigate', (e) => onShNavigate((e && e.detail) || {}));
     document.addEventListener('sh-toast', (e) => onShToast((e && e.detail) || {}));
@@ -248,6 +251,7 @@
     document.addEventListener('search_ops.search.error', (e) => onSearchError((e && e.detail) || {}));
   }
   bindSharedEvents();
+  bindBridgeResults();
   var tkInit = safeTk();
   if (tkInit && typeof tkInit.getState === 'function') {
     try { applyTheme(tkInit.getState('theme')); applyDensity(tkInit.getState('density')); applyProfile(tkInit.getState('agent_profile')); applyHealth(tkInit.getState('health_status')); applySelectedTask(tkInit.getState('selected_task_id')); var q = tkInit.getState('global_search_query'); var tb = topbar(); if (tb && typeof q === 'string') tb.setAttribute('query', q); } catch (e) {}

@@ -592,6 +592,8 @@ def create_product_http_server(project_root, host="127.0.0.1", port=0, engine=No
     server = http.server.ThreadingHTTPServer((host, int(port)), handler_cls)
     server.engine = eng
     _pub_url = (os.environ.get("TITANKRON_PUBLIC_URL") or "").strip()
+    if not _pub_url and os.environ.get("RENDER_EXTERNAL_URL"):
+        _pub_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
     if not _pub_url and os.environ.get("RAILWAY_PUBLIC_DOMAIN"):
         _pub_url = "https://" + os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
     core._tk_send_deploy_ready_async(
