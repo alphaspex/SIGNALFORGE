@@ -20,8 +20,16 @@
   --sh-topbar-height: 56px;
   --sh-warning: #e0a32e;
 }
-html, body { overflow-x: hidden; min-width: 0; max-width: 100%; }
+html, body { overflow-x: hidden; min-width: 0; max-width: 100%; width: 100%; }
 body { margin: 0; }
 *, *::before, *::after { box-sizing: border-box; }
-main, section, article, div { min-width: 0; }
+main, section, article, div { min-width: 0; max-width: 100%; }
+sh-app-shell, sh-sidebar, sh-topbar, sh-metric-card, sh-toast-host { box-sizing: border-box; max-width: 100%; min-width: 0; }
+sh-app-shell { display: block; width: 100%; }
+sh-sidebar { width: 100%; }
+sh-topbar { width: 100%; }
+sh-metric-card { flex: 1 1 22%; min-width: min(100%, 180px); max-width: 100%; }
+sh-toast-host { width: min(92%, 420px); max-width: 100%; }
+img, video, canvas, svg { max-width: 100%; height: auto; }
 :focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+@media (max-width: 768px) { sh-metric-card { flex: 1 1 100%; } sh-toast-host { width: min(92%, 420px); } }
