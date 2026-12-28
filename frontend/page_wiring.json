@@ -380,12 +380,12 @@
         "to": "settings_ops.get_settings:result"
       },
       {
-        "from": "settings_ops.update_settings",
-        "to": "settings_ops.update_settings:result"
-      },
-      {
         "from": "profile_ops.get_profile",
         "to": "profile_ops.get_profile:result"
+      },
+      {
+        "from": "settings_ops.update_settings",
+        "to": "settings_ops.update_settings:result"
       },
       {
         "from": "profile_ops.update_profile",

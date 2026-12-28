@@ -433,5 +433,5 @@
     if (resetConfirmationInput) resetConfirmationInput.value = '';
   });
 
-  setTimeout(function () { loadInitial(); }, 0);
+  if (window.__settingsBridgeReady === true) { loadInitial(); } else { window.addEventListener('tk-settings-bridge-ready', function handler(){ window.removeEventListener('tk-settings-bridge-ready', handler); loadInitial(); }, { once: true }); }
 })();

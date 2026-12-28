@@ -42,4 +42,6 @@
       return { ok: true };
     });
   }
+  window.__settingsBridgeReady = true;
+  window.dispatchEvent(new CustomEvent('tk-settings-bridge-ready'));
 })();
