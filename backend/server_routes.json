@@ -1,0 +1,398 @@
+{
+  "db/user_profiles": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/profile"
+      ],
+      "feeds": "db/user_profiles",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "action": "get_profile_by_user_id",
+          "allow": [
+            "operations/auth",
+            "operations/profile"
+          ],
+          "requires": [
+            "user_id"
+          ],
+          "validators": [
+            {
+              "fn": "validate_user_id"
+            }
+          ]
+        },
+        {
+          "action": "upsert_profile",
+          "allow": [
+            "operations/auth",
+            "operations/profile"
+          ],
+          "optional": [
+            "first_name",
+            "last_name",
+            "age",
+            "nickname"
+          ],
+          "requires": [
+            "user_id"
+          ],
+          "validators": [
+            {
+              "fn": "validate_user_id"
+            },
+            {
+              "fn": "validate_age"
+            },
+            {
+              "fn": "validate_optional_strings"
+            }
+          ]
+        }
+      ]
+    },
+    "dir": "server/db/user_profiles",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "get_profile_by_user_id": {
+          "inputs": {
+            "user_id": "string"
+          },
+          "outputs": {
+            "profile": "dict?"
+          }
+        },
+        "upsert_profile": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "user_id": "string"
+          },
+          "outputs": {
+            "profile": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "user_profiles"
+  },
+  "db/users": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth"
+      ],
+      "feeds": "db/users",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": [
+        {
+          "fn": "validate_caller"
+        },
+        {
+          "fn": "validate_password_hash_internal_only"
+        },
+        {
+          "fn": "validate_no_plaintext_password"
+        },
+        {
+          "action": "create_user",
+          "fn": "validate_create_user"
+        },
+        {
+          "action": "get_user_by_email",
+          "fn": "validate_get_user_by_email"
+        },
+        {
+          "action": "get_user_by_id",
+          "fn": "validate_get_user_by_id"
+        },
+        {
+          "action": "create_user",
+          "fn": "validate_email_normalization"
+        },
+        {
+          "action": "get_user_by_email",
+          "fn": "validate_email_normalization"
+        }
+      ]
+    },
+    "dir": "server/db/users",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_user": {
+          "inputs": {
+            "email": "string",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "email": "string",
+            "id": "string"
+          }
+        },
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "email": "string",
+            "id": "string",
+            "password_hash": "string"
+          }
+        },
+        "get_user_by_id": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "email": "string",
+            "id": "string",
+            "password_hash": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "users"
+  },
+  "operations/auth": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth",
+      "outbound_bridges": [
+        "db/user_profiles",
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "register",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "route_id": "auth_register",
+          "rules": []
+        },
+        {
+          "action": "login",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "route_id": "auth_login",
+          "rules": []
+        }
+      ],
+      "rules": [
+        {
+          "action": "register",
+          "description": "trim+lowercase email; email contains '@' and '.'; password min 6 chars; 400 invalid_input on invalid input",
+          "fn": "validate_auth_inputs",
+          "route_id": "auth_register"
+        },
+        {
+          "action": "login",
+          "description": "trim+lowercase email; email contains '@' and '.'; password min 6 chars; 400 invalid_input on invalid input",
+          "fn": "validate_auth_inputs",
+          "route_id": "auth_login"
+        },
+        {
+          "action": "register",
+          "description": "flat-dict forwarding: parse flat JSON body, forward {'email': email, 'password': password} to logic.handle; never wrap in {inputs, outputs} envelope",
+          "fn": "normalize_flat_inputs",
+          "route_id": "auth_register"
+        },
+        {
+          "action": "login",
+          "description": "flat-dict forwarding: parse flat JSON body, forward {'email': email, 'password': password} to logic.handle; never wrap in {inputs, outputs} envelope",
+          "fn": "normalize_flat_inputs",
+          "route_id": "auth_login"
+        },
+        {
+          "action": "register",
+          "description": "409 duplicate on register when email already exists",
+          "route_id": "auth_register",
+          "rule": "duplicate_email_409"
+        },
+        {
+          "action": "login",
+          "description": "401 invalid_credentials on login for unknown email or wrong password",
+          "route_id": "auth_login",
+          "rule": "invalid_credentials_401"
+        },
+        {
+          "action": "register",
+          "description": "429 rate-limit register 20/min/IP",
+          "route_id": "auth_register",
+          "rule": "rate_limit_429"
+        },
+        {
+          "action": "login",
+          "description": "429 rate-limit login 20/min/IP",
+          "route_id": "auth_login",
+          "rule": "rate_limit_429"
+        },
+        {
+          "action": "register",
+          "description": "public auth (no session required); response passthrough flat {user_id, email, profile_complete, next}",
+          "route_id": "auth_register",
+          "rule": "public_auth"
+        },
+        {
+          "action": "login",
+          "description": "public auth (no session required); response passthrough flat {user_id, email, profile_complete, next}",
+          "route_id": "auth_login",
+          "rule": "public_auth"
+        }
+      ]
+    },
+    "dir": "server/operations/auth",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "next": "string",
+            "profile_complete": "bool",
+            "user_id": "string"
+          }
+        },
+        "register": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "next": "string",
+            "profile_complete": "bool",
+            "user_id": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "user_profiles",
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth"
+  },
+  "operations/profile": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/profile",
+      "outbound_bridges": [
+        "db/user_profiles"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "load_profile",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/profile/load",
+          "route_id": "profile_load",
+          "rules": [
+            {
+              "fn": "validate_load_profile"
+            }
+          ]
+        },
+        {
+          "action": "save_profile",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/profile/save",
+          "route_id": "profile_save",
+          "rules": [
+            {
+              "fn": "validate_save_profile"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "action": "load_profile",
+          "fn": "validate_load_profile",
+          "route_id": "profile_load"
+        },
+        {
+          "action": "save_profile",
+          "fn": "validate_save_profile",
+          "route_id": "profile_save"
+        }
+      ]
+    },
+    "dir": "server/operations/profile",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "load_profile": {
+          "inputs": {},
+          "outputs": {
+            "next": "string",
+            "profile": "dict?",
+            "profile_complete": "bool"
+          }
+        },
+        "save_profile": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?"
+          },
+          "outputs": {
+            "next": "string",
+            "profile": "dict",
+            "profile_complete": "bool"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "db/user_profiles"
+      ],
+      "inputs": {
+        "action": "string",
+        "age": "int?",
+        "first_name": "string?",
+        "last_name": "string?",
+        "nickname": "string?"
+      },
+      "outputs": {
+        "error": "string?",
+        "next": "string",
+        "profile": "dict?",
+        "profile_complete": "bool",
+        "status": "int?"
+      }
+    },
+    "name": "profile"
+  }
+}

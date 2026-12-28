@@ -1,0 +1,99 @@
+{
+  "home": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [],
+    "page": "home",
+    "shared_tags": [],
+    "signals": {
+      "home.guard.result": {
+        "comment": "Internal result of profile_load guard check",
+        "payload": {
+          "profile_complete": "bool"
+        }
+      },
+      "home.mount": {
+        "comment": "Internal mount trigger to verify guard via profile_load",
+        "payload": {}
+      }
+    }
+  },
+  "login": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [],
+    "page": "login",
+    "shared_tags": [],
+    "signals": {
+      "login:login-submit": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "login:register-submit": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "sh-auth-changed": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "user_id": "string"
+        }
+      },
+      "sh-navigate": {
+        "comment": "",
+        "payload": {
+          "next": "string"
+        }
+      }
+    }
+  },
+  "set-profile": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [
+      "sh-auth-changed",
+      "sh-navigate"
+    ],
+    "page": "set-profile",
+    "shared_tags": [],
+    "signals": {
+      "profile_load:success": {
+        "comment": "",
+        "payload": {
+          "profile": "dict?",
+          "profile_complete": "bool"
+        }
+      },
+      "profile_save:success": {
+        "comment": "",
+        "payload": {
+          "profile": "dict",
+          "profile_complete": "bool"
+        }
+      },
+      "request-profile-load": {
+        "comment": "",
+        "payload": {}
+      },
+      "request-profile-save": {
+        "comment": "",
+        "payload": {
+          "age": "int?",
+          "first_name": "string?",
+          "last_name": "string?",
+          "nickname": "string?"
+        }
+      }
+    }
+  }
+}

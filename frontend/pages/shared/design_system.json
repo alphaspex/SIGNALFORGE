@@ -1,0 +1,55 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {},
+  "components": {},
+  "layout_blueprint": {
+    "shell_type": "css-grid-app-shell",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-app-shell",
+      "sh-nav",
+      "sh-topbar"
+    ],
+    "chrome_exempt_pages": [],
+    "page_chrome": {
+      "login": [
+        "sh-app-shell",
+        "sh-nav",
+        "sh-topbar"
+      ],
+      "set-profile": [
+        "sh-app-shell",
+        "sh-nav",
+        "sh-topbar"
+      ],
+      "home": [
+        "sh-app-shell",
+        "sh-nav",
+        "sh-topbar"
+      ]
+    },
+    "layout_tokens": {
+      "--sh-nav-height": "8%",
+      "--sh-z-nav": "100",
+      "--sh-z-modal": "200",
+      "--sh-brand": "Test",
+      "--sh-bg": "#f7f7f8",
+      "--sh-surface": "#ffffff",
+      "--sh-ink": "#1a1a1e",
+      "--sh-accent": "#2f6fed",
+      "--sh-radius": "2%",
+      "--sh-gap": "2%"
+    },
+    "immutable_zones": [
+      "sh-app-shell",
+      "sh-topbar",
+      "sh-nav"
+    ],
+    "mutable_zones": [
+      "page-slot-main",
+      "page-content"
+    ]
+  },
+  "updated_at": "2026-12-28T22:08:58.644Z"
+}
