@@ -848,8 +848,7 @@
           "created_at": "string",
           "pinned_int": "int?",
           "tags": "string?",
-          "title": "string?",
-          "updated_at": "string?"
+          "title": "string?"
         },
         "delete_note": {
           "id": "int"
@@ -863,8 +862,7 @@
           "id": "int",
           "pinned_int": "int?",
           "tags": "string?",
-          "title": "string?",
-          "updated_at": "string?"
+          "title": "string?"
         },
         "list_all": {},
         "list_notes": {
@@ -883,8 +881,7 @@
           "id": "int",
           "pinned_int": "int?",
           "tags": "string?",
-          "title": "string?",
-          "updated_at": "string?"
+          "title": "string?"
         }
       },
       "actions": [
@@ -913,7 +910,7 @@
       "http_route_ids": [],
       "inputs": {
         "body": "string?",
-        "created_at": "string",
+        "created_at": "string?",
         "id": "int?",
         "limit": "int?",
         "page": "int?",
@@ -922,8 +919,7 @@
         "q": "string?",
         "tag": "string?",
         "tags": "string?",
-        "title": "string?",
-        "updated_at": "string?"
+        "title": "string?"
       },
       "kind": "db",
       "name": "notes",
@@ -2888,5 +2884,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T10:06:30.518Z"
+  "updated_at": "2026-12-28T10:10:25.947Z"
 }

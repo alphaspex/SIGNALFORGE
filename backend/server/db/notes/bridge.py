@@ -36,20 +36,20 @@ def _validate_common(inputs, transport):
         'delete_note': (['id'], {'id': 'int'}),
         'list_notes': (
             [],
-            {'page': 'int', 'page_size': 'int', 'pinned_int': 'pinned', 'q': 'str', 'tag': 'str'},
+            {'page': 'int', 'page_size': 'int', 'pinned_int': 'pinned_int 0/1 int', 'q': 'str', 'tag': 'str'},
         ),
         'search_notes': (['q'], {'q': 'str', 'limit': 'int'}),
         'create_note': (
             ['created_at'],
-            {'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned', 'created_at': 'str', 'updated_at': 'str'},
+            {'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned_int 0/1 int', 'created_at': 'str', 'updated_at': 'str'},
         ),
         'insert_with_id': (
             ['id', 'created_at'],
-            {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned', 'created_at': 'str', 'updated_at': 'str'},
+            {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned_int 0/1 int', 'created_at': 'str'},
         ),
         'update_note': (
             ['id'],
-            {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned', 'updated_at': 'str'},
+            {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned_int 0/1 int'},
         ),
     }
     if action in specs:
@@ -65,23 +65,8 @@ def _validate_common(inputs, transport):
                 return (False, f'{_f} must be a string')
             if _t == 'int' and not _is_int(_v):
                 return (False, f'{_f} must be an integer')
-            if _t == 'pinned' and (not _is_int(_v) or _v not in (0, 1)):
+            if _t == 'pinned_int 0/1 int' and (not _is_int(_v) or _v not in (0, 1)):
                 return (False, 'pinned_int must be an integer 0 or 1')
-    else:
-        if 'pinned_int' in inputs:
-            _v = inputs['pinned_int']
-            if not _is_int(_v) or _v not in (0, 1):
-                return (False, 'pinned_int must be an integer 0 or 1')
-        for _f in ('title', 'body', 'created_at', 'updated_at', 'q', 'tag', 'tags'):
-            if _f in inputs and not isinstance(inputs[_f], str):
-                return (False, f'{_f} must be a string')
-        for _f in ('id', 'page', 'page_size', 'limit'):
-            if _f in inputs and not _is_int(inputs[_f]):
-                return (False, f'{_f} must be an integer')
-    if 'pinned_int' in inputs:
-        _v = inputs['pinned_int']
-        if not _is_int(_v) or _v not in (0, 1):
-            return (False, 'pinned_int must be an integer 0 or 1')
     return (True, '')
 
 
@@ -106,7 +91,18 @@ def tags_string(inputs, transport):
     return (True, '')
 
 
-RULES = []
+RULES = [
+    {'action': 'count_notes', 'required': [], 'optional': {}, 'outputs': {'count': 'int'}, 'fn': '_validate_common'},
+    {'action': 'list_all', 'required': [], 'optional': {}, 'outputs': {'items': 'list'}, 'fn': '_validate_common'},
+    {'action': 'clear_all', 'required': [], 'optional': {}, 'outputs': {'cleared': 'int'}, 'fn': '_validate_common'},
+    {'action': 'get_note', 'required': ['id'], 'optional': {'id': 'int'}, 'outputs': {'note': 'dict'}, 'fn': '_validate_common'},
+    {'action': 'delete_note', 'required': ['id'], 'optional': {'id': 'int'}, 'outputs': {'deleted': 'bool'}, 'fn': '_validate_common'},
+    {'action': 'list_notes', 'required': [], 'optional': {'page': 'int', 'page_size': 'int', 'pinned_int': 'pinned_int 0/1 int', 'q': 'str', 'tag': 'str'}, 'outputs': {'items': 'list', 'total': 'int', 'page': 'int', 'page_size': 'int', 'pages': 'int'}, 'fn': '_validate_common'},
+    {'action': 'search_notes', 'required': ['q'], 'optional': {'q': 'str', 'limit': 'int'}, 'outputs': {'items': 'list'}, 'fn': '_validate_common'},
+    {'action': 'create_note', 'required': ['created_at'], 'optional': {'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned_int 0/1 int', 'created_at': 'str', 'updated_at': 'str'}, 'outputs': {'note': 'dict'}, 'fn': '_validate_common'},
+    {'action': 'insert_with_id', 'required': ['id', 'created_at'], 'optional': {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned_int 0/1 int', 'created_at': 'str'}, 'outputs': {'note': 'dict'}, 'fn': '_validate_common'},
+    {'action': 'update_note', 'required': ['id'], 'optional': {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned_int 0/1 int'}, 'outputs': {'note': 'dict'}, 'fn': '_validate_common'},
+]
 
 
 import importlib.util as _ilu

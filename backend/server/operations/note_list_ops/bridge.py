@@ -14,6 +14,15 @@ ROUTES = [
             "page": "int?",
             "page_size": "int?",
         },
+        "outputs": {
+            "items": "list",
+            "total": "int",
+            "page": "int",
+            "page_size": "int",
+            "pages": "int",
+            "status_code": "int",
+            "error": "string?",
+        },
     },
 ]
 
@@ -25,7 +34,7 @@ RULES = {
     "list_notes": {
         "auth": "passcode",
         "allowed_callers": ["frontend"],
-        "outbound_bridges": [{"target": "db/notes", "actions": ["list_notes", "count_notes"]}],
+        "outbound_bridges": [{"target": "db/notes", "actions": ["list_notes"]}],
         "inputs": {
             "q": "string?",
             "tag": "string?",
@@ -33,6 +42,15 @@ RULES = {
             "page": "int?",
             "page_size": "int?",
         },
-        "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all; db/notes.list_notes args only {page,page_size,pinned_int?,q?,tag?}; db/notes.count_notes only with {} if needed",
+        "outputs": {
+            "items": "list",
+            "total": "int",
+            "page": "int",
+            "page_size": "int",
+            "pages": "int",
+            "status_code": "int",
+            "error": "string?",
+        },
+        "validation": "page default 1 and page_size default 50 when absent/invalid; pinned bool/int/true/1/false/0 converted to pinned_int 1/0 by logic and omitted when absent; never pass created_at to db/notes; db/notes.list_notes args only {page,page_size,pinned_int?,q?,tag?}; always return items,total,page,page_size,pages,status_code including empty results; downstream error status_code 500 with total 0 pages 0",
     },
 }

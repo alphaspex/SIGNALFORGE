@@ -68,11 +68,11 @@ def handle(inputs, transport):
             conn.commit()
             return {"cleared": c}
         if action == "get_note":
-            if inputs.get("id") is None:
+            if inputs.get("id") is None or isinstance(inputs.get("id"), bool) or not isinstance(inputs.get("id"), int):
                 return {"error": "id is required"}
             return {"note": _get(conn, inputs.get("id"))}
         if action == "delete_note":
-            if inputs.get("id") is None:
+            if inputs.get("id") is None or isinstance(inputs.get("id"), bool) or not isinstance(inputs.get("id"), int):
                 return {"error": "id is required"}
             cur = conn.execute("DELETE FROM notes WHERE id = ?", (inputs.get("id"),))
             conn.commit()
@@ -102,7 +102,7 @@ def handle(inputs, transport):
             return {"note": _get(conn, nid)}
         if action == "update_note":
             nid = inputs.get("id")
-            if nid is None:
+            if nid is None or isinstance(nid, bool) or not isinstance(nid, int):
                 return {"error": "id is required"}
             if _get(conn, nid) is None:
                 return {"note": None}
@@ -162,7 +162,7 @@ def handle(inputs, transport):
             start = (page - 1) * page_size
             return {"items": rows[start:start + page_size], "page": page, "page_size": page_size, "pages": pages, "total": total}
         if action == "search_notes":
-            if inputs.get("q") is None:
+            if not isinstance(inputs.get("q"), str):
                 return {"error": "q is required"}
             try:
                 limit = _int_val(inputs.get("limit")) if inputs.get("limit") is not None else 50

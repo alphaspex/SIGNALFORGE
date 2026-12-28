@@ -368,7 +368,148 @@
       "outbound_bridges": [],
       "response_format": "json",
       "routes": [],
-      "rules": []
+      "rules": [
+        {
+          "action": "count_notes",
+          "fn": "_validate_common",
+          "optional": {},
+          "outputs": {
+            "count": "int"
+          },
+          "required": []
+        },
+        {
+          "action": "list_all",
+          "fn": "_validate_common",
+          "optional": {},
+          "outputs": {
+            "items": "list"
+          },
+          "required": []
+        },
+        {
+          "action": "clear_all",
+          "fn": "_validate_common",
+          "optional": {},
+          "outputs": {
+            "cleared": "int"
+          },
+          "required": []
+        },
+        {
+          "action": "get_note",
+          "fn": "_validate_common",
+          "optional": {
+            "id": "int"
+          },
+          "outputs": {
+            "note": "dict"
+          },
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "action": "delete_note",
+          "fn": "_validate_common",
+          "optional": {
+            "id": "int"
+          },
+          "outputs": {
+            "deleted": "bool"
+          },
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "action": "list_notes",
+          "fn": "_validate_common",
+          "optional": {
+            "page": "int",
+            "page_size": "int",
+            "pinned_int": "pinned_int 0/1 int",
+            "q": "str",
+            "tag": "str"
+          },
+          "outputs": {
+            "items": "list",
+            "page": "int",
+            "page_size": "int",
+            "pages": "int",
+            "total": "int"
+          },
+          "required": []
+        },
+        {
+          "action": "search_notes",
+          "fn": "_validate_common",
+          "optional": {
+            "limit": "int",
+            "q": "str"
+          },
+          "outputs": {
+            "items": "list"
+          },
+          "required": [
+            "q"
+          ]
+        },
+        {
+          "action": "create_note",
+          "fn": "_validate_common",
+          "optional": {
+            "body": "str",
+            "created_at": "str",
+            "pinned_int": "pinned_int 0/1 int",
+            "tags": "str",
+            "title": "str",
+            "updated_at": "str"
+          },
+          "outputs": {
+            "note": "dict"
+          },
+          "required": [
+            "created_at"
+          ]
+        },
+        {
+          "action": "insert_with_id",
+          "fn": "_validate_common",
+          "optional": {
+            "body": "str",
+            "created_at": "str",
+            "id": "int",
+            "pinned_int": "pinned_int 0/1 int",
+            "tags": "str",
+            "title": "str"
+          },
+          "outputs": {
+            "note": "dict"
+          },
+          "required": [
+            "id",
+            "created_at"
+          ]
+        },
+        {
+          "action": "update_note",
+          "fn": "_validate_common",
+          "optional": {
+            "body": "str",
+            "id": "int",
+            "pinned_int": "pinned_int 0/1 int",
+            "tags": "str",
+            "title": "str"
+          },
+          "outputs": {
+            "note": "dict"
+          },
+          "required": [
+            "id"
+          ]
+        }
+      ]
     },
     "dir": "server/db/notes",
     "kind": "db",
@@ -381,8 +522,7 @@
           "created_at": "string",
           "pinned_int": "int?",
           "tags": "string?",
-          "title": "string?",
-          "updated_at": "string?"
+          "title": "string?"
         },
         "delete_note": {
           "id": "int"
@@ -396,8 +536,7 @@
           "id": "int",
           "pinned_int": "int?",
           "tags": "string?",
-          "title": "string?",
-          "updated_at": "string?"
+          "title": "string?"
         },
         "list_all": {},
         "list_notes": {
@@ -416,15 +555,14 @@
           "id": "int",
           "pinned_int": "int?",
           "tags": "string?",
-          "title": "string?",
-          "updated_at": "string?"
+          "title": "string?"
         }
       },
       "data": [],
       "db_calls": [],
       "inputs": {
         "body": "string?",
-        "created_at": "string",
+        "created_at": "string?",
         "id": "int?",
         "limit": "int?",
         "page": "int?",
@@ -433,8 +571,7 @@
         "q": "string?",
         "tag": "string?",
         "tags": "string?",
-        "title": "string?",
-        "updated_at": "string?"
+        "title": "string?"
       },
       "outputs": {
         "cleared": "int?",
@@ -1680,13 +1817,21 @@
           "outbound_bridges": [
             {
               "actions": [
-                "list_notes",
-                "count_notes"
+                "list_notes"
               ],
               "target": "db/notes"
             }
           ],
-          "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all; db/notes.list_notes args only {page,page_size,pinned_int?,q?,tag?}; db/notes.count_notes only with {} if needed"
+          "outputs": {
+            "error": "string?",
+            "items": "list",
+            "page": "int",
+            "page_size": "int",
+            "pages": "int",
+            "status_code": "int",
+            "total": "int"
+          },
+          "validation": "page default 1 and page_size default 50 when absent/invalid; pinned bool/int/true/1/false/0 converted to pinned_int 1/0 by logic and omitted when absent; never pass created_at to db/notes; db/notes.list_notes args only {page,page_size,pinned_int?,q?,tag?}; always return items,total,page,page_size,pages,status_code including empty results; downstream error status_code 500 with total 0 pages 0"
         }
       ]
     },
@@ -1715,7 +1860,6 @@
       },
       "data": [],
       "db_calls": [
-        "db/notes:count_notes",
         "db/notes:list_notes"
       ],
       "inputs": {
