@@ -30,16 +30,16 @@
       ]
     },
     "layout_tokens": {
-      "--sh-nav-height": "8%",
-      "--sh-z-nav": "100",
-      "--sh-z-modal": "200",
-      "--sh-brand": "Test",
       "--sh-bg": "#f7f7f8",
       "--sh-surface": "#ffffff",
       "--sh-ink": "#1a1a1e",
       "--sh-accent": "#2f6fed",
+      "--sh-brand": "Test",
+      "--sh-gap": "2%",
+      "--sh-nav-height": "8%",
       "--sh-radius": "2%",
-      "--sh-gap": "2%"
+      "--sh-z-nav": "100",
+      "--sh-z-modal": "200"
     },
     "immutable_zones": [
       "sh-app-shell",
@@ -51,5 +51,5 @@
       "page-content"
     ]
   },
-  "updated_at": "2026-12-28T22:08:58.644Z"
+  "updated_at": "2026-12-28T22:11:57.782Z"
 }
