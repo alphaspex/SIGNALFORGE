@@ -433,5 +433,5 @@
     if (resetConfirmationInput) resetConfirmationInput.value = '';
   });
 
-  loadInitial();
+  setTimeout(function () { loadInitial(); }, 0);
 })();

@@ -461,14 +461,6 @@
         "schema": {},
         "url": "/health"
       },
-      "profile_ops.get_profile": {
-        "credentials": null,
-        "headers": null,
-        "method": "GET",
-        "route_id": "profile_ops.get_profile",
-        "schema": {},
-        "url": "/api/profile"
-      },
       "search_ops.search": {
         "credentials": null,
         "headers": null,
@@ -478,14 +470,6 @@
           "q": "string"
         },
         "url": "/api/search"
-      },
-      "settings_ops.get_settings": {
-        "credentials": null,
-        "headers": null,
-        "method": "GET",
-        "route_id": "settings_ops.get_settings",
-        "schema": {},
-        "url": "/api/settings"
       },
       "settings_ops.update_settings": {
         "credentials": null,
@@ -503,14 +487,6 @@
       {
         "from": "health_ops.get_health",
         "to": "health_ops.get_health"
-      },
-      {
-        "from": "settings_ops.get_settings",
-        "to": "settings_ops.get_settings"
-      },
-      {
-        "from": "profile_ops.get_profile",
-        "to": "profile_ops.get_profile"
       },
       {
         "from": "search_ops.search",
@@ -533,24 +509,9 @@
         "signal": "settings_ops.update_settings"
       },
       {
-        "route_id": "profile_ops.get_profile",
-        "rule": "no_inputs",
-        "signal": "profile_ops.get_profile"
-      },
-      {
         "route_id": "health_ops.get_health",
         "rule": "no_inputs",
         "signal": "health_ops.get_health"
-      },
-      {
-        "route_id": "settings_ops.get_settings",
-        "rule": "no_inputs",
-        "signal": "settings_ops.get_settings"
-      },
-      {
-        "route_id": "profile_ops.get_profile",
-        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState agent_profile",
-        "signal": "profile_ops.get_profile"
       },
       {
         "route_id": "health_ops.get_health",
@@ -563,11 +524,6 @@
         "signal": "search_ops.search"
       },
       {
-        "route_id": "settings_ops.get_settings",
-        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState theme",
-        "signal": "settings_ops.get_settings"
-      },
-      {
         "route_id": "settings_ops.update_settings",
         "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState theme; success sets theme and density",
         "signal": "settings_ops.update_settings"
@@ -578,19 +534,9 @@
         "signal": "health_ops.get_health"
       },
       {
-        "route_id": "profile_ops.get_profile",
-        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
-        "signal": "profile_ops.get_profile"
-      },
-      {
         "route_id": "search_ops.search",
         "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
         "signal": "search_ops.search"
-      },
-      {
-        "route_id": "settings_ops.get_settings",
-        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
-        "signal": "settings_ops.get_settings"
       },
       {
         "route_id": "settings_ops.update_settings",

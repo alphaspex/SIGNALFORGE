@@ -454,19 +454,11 @@
         "comment": "",
         "payload": {}
       },
-      "profile_ops.get_profile": {
-        "comment": "",
-        "payload": {}
-      },
       "search_ops.search": {
         "comment": "",
         "payload": {
           "q": "string"
         }
-      },
-      "settings_ops.get_settings": {
-        "comment": "",
-        "payload": {}
       },
       "settings_ops.update_settings": {
         "comment": "",

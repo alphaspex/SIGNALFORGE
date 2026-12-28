@@ -92,12 +92,8 @@
   }
   function emitUpdateSettings(theme) { var detail = {theme: String(theme)}; var t = safeTk(); var d = null; try { if (t && typeof t.getState === 'function') d = t.getState('density'); } catch (e) {} if (typeof d === 'string' && d.trim()) detail.density = d; else if (d && typeof d !== 'string') detail.density = String(d); document.dispatchEvent(new CustomEvent('settings_ops.update_settings',{detail:detail,bubbles:true,composed:true})); }
   function emitHealth() { document.dispatchEvent(new CustomEvent('health_ops.get_health',{detail:{},bubbles:true,composed:true})); }
-  function emitProfile() { document.dispatchEvent(new CustomEvent('profile_ops.get_profile',{detail:{},bubbles:true,composed:true})); }
-  function emitGetSettings() { document.dispatchEvent(new CustomEvent('settings_ops.get_settings',{detail:{},bubbles:true,composed:true})); }
   function emitSearch(q) { document.dispatchEvent(new CustomEvent('search_ops.search',{detail:{q:String(q)},bubbles:true,composed:true})); }
-  function loadProfile() { emitProfile(); }
   function loadHealth() { emitHealth(); }
-  function loadSettings() { emitGetSettings(); }
   function persistTheme(theme) { if (!theme) return; emitUpdateSettings(theme); }
   function renderSearchResults(query, res) {
     var area = document.getElementById('global-search-results');
@@ -151,7 +147,7 @@
     setPending('shared-open-new-task');
     navigateTo('tasks');
   }
-  function handleRefresh() { emitHealth(); emitProfile(); emitGetSettings(); }
+  function handleRefresh() { emitHealth(); }
   function focusGlobalSearch() {
     var tb = topbar();
     if (tb && typeof tb.focusSearch === 'function') { tb.focusSearch(); return; }
@@ -190,7 +186,6 @@
     var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('theme', theme);
     applyTheme(theme);
     persistTheme(theme);
-    emitGetSettings();
     emitHealth();
   }
   function onHealthResult(detail) {
@@ -200,14 +195,6 @@
     if (status) { var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('health_status', String(status)); applyHealth(status); }
   }
   function onHealthError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('health_status', 'error'); } catch (e) {} } showErrorWithRetry(errorMessage(detail, 'Failed to load health status.'), function () { loadHealth(); }); }
-  function onProfileResult(detail) {
-    var res = resultOf(detail);
-    if (res && res.error) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('agent_profile', 'error'); } catch (e) {} } showErrorWithRetry(errorMessage(res, 'Failed to load agent profile.'), function () { loadProfile(); }); return; }
-    var profile = (res && res.profile) ? res.profile : res;
-    if (profile && typeof profile === 'object' && (profile.name || profile.id)) { var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('agent_profile', profile); applyProfile(profile); }
-    else if (typeof profile === 'string' && profile) { var t2 = safeTk(); if (t2 && typeof t2.setState === 'function') t2.setState('agent_profile', profile); applyProfile(profile); }
-  }
-  function onProfileError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('agent_profile', 'error'); } catch (e) {} } showErrorWithRetry(errorMessage(detail, 'Failed to load agent profile.'), function () { loadProfile(); }); }
   function applySettingsResult(detail, isUpdate) {
     var res = resultOf(detail);
     if (res && res.error) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('theme', 'error'); } catch (e) {} } showToast(errorMessage(res, isUpdate ? 'Failed to save settings.' : 'Failed to load settings.'), 'error'); return; }
@@ -218,8 +205,6 @@
       if (settings.density) { if (t && typeof t.setState === 'function') t.setState('density', String(settings.density)); applyDensity(settings.density); }
     }
   }
-  function onGetSettingsResult(detail) { applySettingsResult(detail, false); }
-  function onGetSettingsError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('theme', 'error'); } catch (e) {} } showErrorWithRetry(errorMessage(detail, 'Failed to load settings.'), function () { loadSettings(); }); }
   function onUpdateSettingsResult(detail) { applySettingsResult(detail, true); }
   function onUpdateSettingsError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('theme', 'error'); } catch (e) {} } showToast(errorMessage(detail, 'Failed to save settings.'), 'error'); }
   function onSearchResult(detail) { var res = resultOf(detail); renderSearchResults(lastSearchQuery, res || {}); }
@@ -239,10 +224,6 @@
   function bindBridgeResults() {
     document.addEventListener('health_ops.get_health.result', (e) => onHealthResult((e && e.detail) || {}));
     document.addEventListener('health_ops.get_health.error', (e) => onHealthError((e && e.detail) || {}));
-    document.addEventListener('profile_ops.get_profile.result', (e) => onProfileResult((e && e.detail) || {}));
-    document.addEventListener('profile_ops.get_profile.error', (e) => onProfileError((e && e.detail) || {}));
-    document.addEventListener('settings_ops.get_settings.result', (e) => onGetSettingsResult((e && e.detail) || {}));
-    document.addEventListener('settings_ops.get_settings.error', (e) => onGetSettingsError((e && e.detail) || {}));
     document.addEventListener('settings_ops.update_settings.result', (e) => onUpdateSettingsResult((e && e.detail) || {}));
     document.addEventListener('settings_ops.update_settings.error', (e) => onUpdateSettingsError((e && e.detail) || {}));
     document.addEventListener('search_ops.search.result', (e) => onSearchResult((e && e.detail) || {}));

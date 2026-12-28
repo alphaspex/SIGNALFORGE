@@ -2680,14 +2680,6 @@
           "schema": {},
           "url": "/health"
         },
-        "profile_ops.get_profile": {
-          "credentials": null,
-          "headers": null,
-          "method": "GET",
-          "route_id": "profile_ops.get_profile",
-          "schema": {},
-          "url": "/api/profile"
-        },
         "search_ops.search": {
           "credentials": null,
           "headers": null,
@@ -2697,14 +2689,6 @@
             "q": "string"
           },
           "url": "/api/search"
-        },
-        "settings_ops.get_settings": {
-          "credentials": null,
-          "headers": null,
-          "method": "GET",
-          "route_id": "settings_ops.get_settings",
-          "schema": {},
-          "url": "/api/settings"
         },
         "settings_ops.update_settings": {
           "credentials": null,
@@ -2722,14 +2706,6 @@
         {
           "from": "health_ops.get_health",
           "to": "health_ops.get_health"
-        },
-        {
-          "from": "settings_ops.get_settings",
-          "to": "settings_ops.get_settings"
-        },
-        {
-          "from": "profile_ops.get_profile",
-          "to": "profile_ops.get_profile"
         },
         {
           "from": "search_ops.search",
@@ -2922,5 +2898,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T16:07:02.202Z"
+  "updated_at": "2026-12-28T16:11:04.067Z"
 }
