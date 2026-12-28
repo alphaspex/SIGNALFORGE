@@ -31,30 +31,52 @@
     }
     return fallback || 'Request failed';
   }
+  function errMsgAny(d, payload, fallback) {
+    if (isError(d)) return errMsg(d, fallback);
+    return errMsg(payload, fallback);
+  }
+  function unwrapPayload(d) {
+    if (!d || typeof d !== 'object') return {};
+    var payload = (d.items === undefined && d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : d;
+    if (payload && typeof payload === 'object') {
+      if (!Array.isArray(payload.items) && payload.result && typeof payload.result === 'object' && !Array.isArray(payload.result)) payload = payload.result;
+      else if (!Array.isArray(payload.items) && payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) payload = payload.data;
+    }
+    return payload || {};
+  }
   function getItems(p) {
     if (Array.isArray(p)) return p;
     if (!p || typeof p !== 'object') return [];
     if (Array.isArray(p.items)) return p.items;
     if (Array.isArray(p.tasks)) return p.tasks;
-    if (Array.isArray(p.results)) return p.results;
     if (Array.isArray(p.run_events)) return p.run_events;
     if (Array.isArray(p.artifacts)) return p.artifacts;
     if (Array.isArray(p.notes)) return p.notes;
+    if (Array.isArray(p.results)) return p.results;
     if (Array.isArray(p.data)) return p.data;
     if (p.data && typeof p.data === 'object') {
       if (Array.isArray(p.data.items)) return p.data.items;
       if (Array.isArray(p.data.tasks)) return p.data.tasks;
       if (Array.isArray(p.data.results)) return p.data.results;
+      if (Array.isArray(p.data.run_events)) return p.data.run_events;
+      if (Array.isArray(p.data.artifacts)) return p.data.artifacts;
+      if (Array.isArray(p.data.notes)) return p.data.notes;
+    }
+    if (p.result && typeof p.result === 'object') {
+      if (Array.isArray(p.result.items)) return p.result.items;
+      if (Array.isArray(p.result.tasks)) return p.result.tasks;
+      if (Array.isArray(p.result.results)) return p.result.results;
     }
     return [];
   }
-  function getOne(p, keys) {
-    if (!p || typeof p !== 'object') return p || {};
-    for (var i = 0; i < keys.length; i++) {
-      if (p[keys[i]] && typeof p[keys[i]] === 'object') return p[keys[i]];
+  function getTaskFromPayload(payload) {
+    if (!payload || typeof payload !== 'object') return payload || {};
+    if (payload.task && typeof payload.task === 'object') return payload.task;
+    if (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+      if (payload.data.task && typeof payload.data.task === 'object') return payload.data.task;
+      return payload.data;
     }
-    if (p.data && typeof p.data === 'object' && !Array.isArray(p.data)) return p.data;
-    return p;
+    return payload;
   }
   function toLocalInput(v) {
     if (!v) return '';
@@ -66,17 +88,21 @@
     var t = null;
     return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); };
   }
+  function clean(v) { return v == null ? '' : String(v).trim(); }
+  function isOmittable(v) { var s = clean(v); return s === '' || s === 'all'; }
+  function positiveInt(v) { var n = parseInt(v, 10); return (!isNaN(n) && n > 0) ? n : null; }
+  var ALLOWED_STATUS = ['backlog', 'queued', 'in_progress', 'blocked', 'done', 'cancelled'];
   var tasksById = {};
   var currentTaskId = null;
   try { var saved = tk.getState('selected_task_id'); if (saved != null && saved !== '') currentTaskId = saved; } catch (e) {}
   var pendingUpdateSource = null;
   function currentFilters() {
     var f = {};
-    var q = val('task-search'); if (q) f.q = q;
-    var status = val('task-status-filter'); if (status) f.status = status;
-    var priority = val('task-priority-filter'); if (priority) f.priority = priority;
-    var tag = val('task-tag-filter'); if (tag) f.tag = tag;
-    var sort = val('task-sort'); if (sort) f.sort = sort;
+    var q = clean(val('task-search')); if (!isOmittable(q)) f.q = q;
+    var status = clean(val('task-status-filter')); if (!isOmittable(status) && ALLOWED_STATUS.indexOf(status) !== -1) f.status = status;
+    var priority = clean(val('task-priority-filter')); if (!isOmittable(priority)) f.priority = priority;
+    var tag = clean(val('task-tag-filter')); if (!isOmittable(tag)) f.tag = tag;
+    var sort = clean(val('task-sort')); if (!isOmittable(sort)) f.sort = sort;
     return f;
   }
   function loadList() {
@@ -87,12 +113,12 @@
     try { document.dispatchEvent(new CustomEvent('task_list_ops.list_tasks', { detail: currentFilters(), bubbles: true, composed: true })); } catch (e) { if (err) err.hidden = false; }
   }
   function loadRunEvents() {
-    if (currentTaskId == null || currentTaskId === '') return;
-    try { document.dispatchEvent(new CustomEvent('run_event_list_ops.list_run_events', { detail: { task_id: currentTaskId }, bubbles: true, composed: true })); } catch (e) {}
+    var tid = positiveInt(currentTaskId); if (!tid) return;
+    try { document.dispatchEvent(new CustomEvent('run_event_list_ops.list_run_events', { detail: { task_id: tid }, bubbles: true, composed: true })); } catch (e) {}
   }
   function loadArtifacts() {
-    if (currentTaskId == null || currentTaskId === '') return;
-    try { document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts', { detail: { task_id: currentTaskId }, bubbles: true, composed: true })); } catch (e) {}
+    var tid = positiveInt(currentTaskId); if (!tid) return;
+    try { document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts', { detail: { task_id: tid }, bubbles: true, composed: true })); } catch (e) {}
   }
   function loadNotes() {
     try { document.dispatchEvent(new CustomEvent('note_list_ops.list_notes', { detail: {}, bubbles: true, composed: true })); } catch (e) {}
@@ -146,9 +172,10 @@
       sel.addEventListener('click', function (ev) { ev.stopPropagation(); });
       sel.addEventListener('change', function (ev) {
         ev.stopPropagation();
-        if (id == null) return;
+        var rid = positiveInt(id); if (!rid) return;
+        if (isOmittable(sel.value)) return;
         pendingUpdateSource = 'row';
-        try { document.dispatchEvent(new CustomEvent('task_detail_ops.update_task', { detail: { id: parseInt(id, 10) || id, status: sel.value }, bubbles: true, composed: true })); } catch (e) {}
+        try { document.dispatchEvent(new CustomEvent('task_detail_ops.update_task', { detail: { id: rid, status: clean(sel.value) }, bubbles: true, composed: true })); } catch (e) {}
       });
       row.appendChild(sel);
       if (item.priority) { var pr = document.createElement('span'); pr.textContent = String(item.priority); row.appendChild(pr); }
@@ -177,13 +204,13 @@
   }
   function openTask(id, cached) {
     if (id == null) return;
-    var intId0 = parseInt(id, 10);
-    var normId = isNaN(intId0) ? id : intId0;
+    var normId = positiveInt(id) || id;
     currentTaskId = normId;
     try { tk.setState('selected_task_id', normId); } catch (e) {}
     if (cached) populateDetail(cached);
     var detail = $('task-detail'); if (detail) detail.hidden = false;
-    try { document.dispatchEvent(new CustomEvent('task_detail_ops.get_task', { detail: { id: normId }, bubbles: true, composed: true })); } catch (e) {}
+    var gid = positiveInt(normId);
+    if (gid) { try { document.dispatchEvent(new CustomEvent('task_detail_ops.get_task', { detail: { id: gid }, bubbles: true, composed: true })); } catch (e) {} }
     loadSubLists();
   }
   function clearDetail() {
@@ -250,164 +277,179 @@
     else if (name === 'artifacts') loadArtifacts();
     else if (name === 'notes') loadNotes();
   }
-  document.addEventListener('sh-global-search', function (event) { var payload = (event && event.detail) || {};
-    var q = '';
-    if (payload && typeof payload === 'object') q = payload.query != null ? String(payload.query) : (payload.q != null ? String(payload.q) : '');
-    else if (typeof payload === 'string') q = payload;
-    setVal('task-search', q);
-    try { tk.setState('global_search_query', q); } catch (e) {}
-    loadList();
-  });
-  document.addEventListener('sh-open-new-task', function (event) { var payload = (event && event.detail) || {}; openDialog('new-task-dialog'); });
-  document.addEventListener('sh-refresh-data', function (event) { var payload = (event && event.detail) || {}; loadList(); });
-  document.addEventListener('task_list_ops.list_tasks', function (event) { var payload = (event && event.detail) || {};
-    var empty = $('task-list-empty'), err = $('task-list-error');
-    if (isError(payload)) {
-      if (err) err.hidden = false;
-      if (empty) empty.hidden = true;
-      var list = $('task-list'); if (list) list.textContent = '';
-      toast(errMsg(payload, 'Failed to load tasks'), 'error');
-      return;
-    }
-    renderTasks(getItems(payload));
-  });
-  document.addEventListener('task_create_ops.create_task', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to create task'), 'error'); return; }
-    closeDialog('new-task-dialog');
-    ['new-task-title','new-task-description','new-task-status','new-task-priority','new-task-tags','new-task-due'].forEach(function (id) { setVal(id, ''); });
-    toast('Task created', 'success');
-    loadList();
-  });
-  document.addEventListener('task_detail_ops.get_task', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to load task'), 'error'); return; }
-    var task = getOne(payload, ['task']);
-    if (task && (task.id != null || task.title != null)) populateDetail(task);
-    loadSubLists();
-  });
-  document.addEventListener('task_detail_ops.update_task', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to update task'), 'error'); pendingUpdateSource = null; return; }
-    var src = pendingUpdateSource; pendingUpdateSource = null;
-    toast('Task saved', 'success');
-    if (src === 'row') loadList();
-    else if (payload && typeof payload === 'object') { var t = getOne(payload, ['task']); if (t && (t.id != null || t.title != null)) populateDetail(t); }
-  });
-  document.addEventListener('task_delete_ops.delete_task', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to delete task'), 'error'); return; }
-    closeDialog('task-delete-confirm');
-    clearDetail();
-    toast('Task deleted', 'success');
-    loadList();
-  });
-  document.addEventListener('run_event_list_ops.list_run_events', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to load run events'), 'error'); renderRunEvents([]); return; }
-    renderRunEvents(getItems(payload));
-  });
-  document.addEventListener('run_event_create_ops.create_run_event', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to add run event'), 'error'); return; }
-    setVal('run-event-content', '');
-    toast('Run event added', 'success');
-    loadRunEvents();
-  });
-  document.addEventListener('artifact_list_ops.list_artifacts', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to load artifacts'), 'error'); renderArtifacts([]); return; }
-    renderArtifacts(getItems(payload));
-  });
-  document.addEventListener('artifact_create_ops.create_artifact', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to create artifact'), 'error'); return; }
-    setVal('artifact-name-input', ''); setVal('artifact-media-type-input', ''); setVal('artifact-text-input', '');
-    var af = $('artifact-file-input'); if (af) af.value = '';
-    toast('Artifact created', 'success');
-    loadArtifacts();
-  });
-  document.addEventListener('note_list_ops.list_notes', function (event) { var payload = (event && event.detail) || {};
-    if (isError(payload)) { toast(errMsg(payload, 'Failed to load notes'), 'error'); renderNotes([]); return; }
-    renderNotes(getItems(payload));
-  });
-  var debouncedLoad = debounce(loadList, 300);
-  var searchEl = $('task-search');
-  if (searchEl) searchEl.addEventListener('input', debouncedLoad);
-  ['task-status-filter','task-priority-filter','task-sort'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('change', loadList); });
-  var tagEl = $('task-tag-filter');
-  if (tagEl) { tagEl.addEventListener('input', debouncedLoad); tagEl.addEventListener('change', loadList); }
-  var retry = $('task-retry'); if (retry) retry.addEventListener('click', loadList);
-  var newBtn = $('new-task-btn'); if (newBtn) newBtn.addEventListener('click', function () { openDialog('new-task-dialog'); });
-  document.addEventListener('click', function (ev) {
-    var t = ev.target;
-    if (!t || typeof t.getAttribute !== 'function') return;
-    var action = t.getAttribute('data-action');
-    if (action === 'new-task-submit') {
-      var title = val('new-task-title');
+  if (!window.__tasksListenersRegistered) {
+    window.__tasksListenersRegistered = true;
+    document.addEventListener('sh-global-search', function (event) { var payload = (event && event.detail) || {};
+      var q = '';
+      if (payload && typeof payload === 'object') q = payload.query != null ? String(payload.query) : (payload.q != null ? String(payload.q) : '');
+      else if (typeof payload === 'string') q = payload;
+      setVal('task-search', q);
+      try { tk.setState('global_search_query', q); } catch (e) {}
+      loadList();
+    });
+    document.addEventListener('sh-open-new-task', function (event) { openDialog('new-task-dialog'); });
+    document.addEventListener('sh-refresh-data', function (event) { loadList(); });
+    document.addEventListener('task_list_ops.list_tasks_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      var empty = $('task-list-empty'), err = $('task-list-error');
+      if (isError(d) || isError(payload)) {
+        if (err) err.hidden = false;
+        if (empty) empty.hidden = true;
+        var list = $('task-list'); if (list) list.textContent = '';
+        toast(errMsgAny(d, payload, 'Failed to load tasks'), 'error');
+        return;
+      }
+      renderTasks(getItems(payload));
+    });
+    document.addEventListener('task_create_ops.create_task_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to create task'), 'error'); return; }
+      closeDialog('new-task-dialog');
+      ['new-task-title','new-task-description','new-task-status','new-task-priority','new-task-tags','new-task-due'].forEach(function (id) { setVal(id, ''); });
+      toast('Task created', 'success');
+      loadList();
+    });
+    document.addEventListener('task_detail_ops.get_task_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to load task'), 'error'); return; }
+      var task = getTaskFromPayload(payload);
+      if (task && (task.id != null || task.title != null)) populateDetail(task);
+      loadSubLists();
+    });
+    document.addEventListener('task_detail_ops.update_task_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to update task'), 'error'); pendingUpdateSource = null; return; }
+      var src = pendingUpdateSource; pendingUpdateSource = null;
+      toast('Task saved', 'success');
+      if (src === 'row') loadList();
+      else { var t = getTaskFromPayload(payload); if (t && (t.id != null || t.title != null)) populateDetail(t); }
+    });
+    document.addEventListener('task_delete_ops.delete_task_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to delete task'), 'error'); return; }
+      closeDialog('task-delete-confirm');
+      clearDetail();
+      toast('Task deleted', 'success');
+      loadList();
+    });
+    document.addEventListener('run_event_list_ops.list_run_events_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to load run events'), 'error'); renderRunEvents([]); return; }
+      renderRunEvents(getItems(payload));
+    });
+    document.addEventListener('run_event_create_ops.create_run_event_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to add run event'), 'error'); return; }
+      setVal('run-event-content', '');
+      toast('Run event added', 'success');
+      loadRunEvents();
+    });
+    document.addEventListener('artifact_list_ops.list_artifacts_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to load artifacts'), 'error'); renderArtifacts([]); return; }
+      renderArtifacts(getItems(payload));
+    });
+    document.addEventListener('artifact_create_ops.create_artifact_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to create artifact'), 'error'); return; }
+      setVal('artifact-name-input', ''); setVal('artifact-media-type-input', ''); setVal('artifact-text-input', '');
+      var af = $('artifact-file-input'); if (af) af.value = '';
+      toast('Artifact created', 'success');
+      loadArtifacts();
+    });
+    document.addEventListener('note_list_ops.list_notes_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      if (isError(d) || isError(payload)) { toast(errMsgAny(d, payload, 'Failed to load notes'), 'error'); renderNotes([]); return; }
+      renderNotes(getItems(payload));
+    });
+    var debouncedLoad = debounce(loadList, 300);
+    var searchEl = $('task-search');
+    if (searchEl) searchEl.addEventListener('input', debouncedLoad);
+    ['task-status-filter','task-priority-filter','task-sort'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('change', loadList); });
+    var tagEl = $('task-tag-filter');
+    if (tagEl) { tagEl.addEventListener('input', debouncedLoad); tagEl.addEventListener('change', loadList); }
+    var retry = $('task-retry'); if (retry) retry.addEventListener('click', loadList);
+    var newBtn = $('new-task-btn'); if (newBtn) newBtn.addEventListener('click', function () { openDialog('new-task-dialog'); });
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || typeof t.getAttribute !== 'function') return;
+      var action = t.getAttribute('data-action');
+      if (action === 'new-task-submit') {
+        var title = clean(val('new-task-title'));
+        if (!title) { toast('Title is required', 'error'); return; }
+        var payload = { title: title };
+        var desc = clean(val('new-task-description')); if (!isOmittable(desc)) payload.description = desc;
+        var st = clean(val('new-task-status')); if (!isOmittable(st)) payload.status = st;
+        var pr = clean(val('new-task-priority')); if (!isOmittable(pr)) payload.priority = pr;
+        var tags = parseTags(val('new-task-tags')); if (tags.length) payload.tags = tags;
+        var due = clean(val('new-task-due')); if (!isOmittable(due)) payload.due_at = due;
+        try { document.dispatchEvent(new CustomEvent('task_create_ops.create_task', { detail: payload, bubbles: true, composed: true })); } catch (e) { toast('Failed to create task', 'error'); }
+      } else if (action === 'new-task-cancel') { closeDialog('new-task-dialog'); }
+      else if (action === 'delete-confirm') {
+        var did = positiveInt(currentTaskId); if (!did) { toast('No task selected', 'error'); return; }
+        try { document.dispatchEvent(new CustomEvent('task_delete_ops.delete_task', { detail: { id: did }, bubbles: true, composed: true })); } catch (e) { toast('Failed to delete task', 'error'); }
+      } else if (action === 'delete-cancel') { closeDialog('task-delete-confirm'); }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { closeDialog('new-task-dialog'); closeDialog('task-delete-confirm'); }
+    });
+    ['new-task-dialog','task-delete-confirm'].forEach(function (id) {
+      var d = $(id); if (d) d.addEventListener('cancel', function (ev) { ev.preventDefault(); closeDialog(id); });
+    });
+    var saveBtn = $('task-save-btn');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var sid = positiveInt(currentTaskId); if (!sid) { toast('No task selected', 'error'); return; }
+      var title = clean(val('task-detail-title'));
       if (!title) { toast('Title is required', 'error'); return; }
-      var payload = { title: title, description: val('new-task-description'), status: val('new-task-status'), priority: val('new-task-priority'), tags: parseTags(val('new-task-tags')), due_at: val('new-task-due') };
-      try { document.dispatchEvent(new CustomEvent('task_create_ops.create_task', { detail: payload, bubbles: true, composed: true })); } catch (e) { toast('Failed to create task', 'error'); }
-    } else if (action === 'new-task-cancel') { closeDialog('new-task-dialog'); }
-    else if (action === 'delete-confirm') {
-      if (currentTaskId == null) { toast('No task selected', 'error'); return; }
-      var intId = parseInt(currentTaskId, 10);
-      try { document.dispatchEvent(new CustomEvent('task_delete_ops.delete_task', { detail: { id: isNaN(intId) ? currentTaskId : intId }, bubbles: true, composed: true })); } catch (e) { toast('Failed to delete task', 'error'); }
-    } else if (action === 'delete-cancel') { closeDialog('task-delete-confirm'); }
-  });
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') { closeDialog('new-task-dialog'); closeDialog('task-delete-confirm'); }
-  });
-  ['new-task-dialog','task-delete-confirm'].forEach(function (id) {
-    var d = $(id); if (d) d.addEventListener('cancel', function (ev) { ev.preventDefault(); closeDialog(id); });
-  });
-  var saveBtn = $('task-save-btn');
-  if (saveBtn) saveBtn.addEventListener('click', function () {
-    if (currentTaskId == null) { toast('No task selected', 'error'); return; }
-    var title = val('task-detail-title');
-    if (!title) { toast('Title is required', 'error'); return; }
-    var intId = parseInt(currentTaskId, 10);
-    pendingUpdateSource = 'save';
-    try { document.dispatchEvent(new CustomEvent('task_detail_ops.update_task', { detail: { id: isNaN(intId) ? currentTaskId : intId, title: title, description: val('task-detail-description'), status: val('task-detail-status'), priority: val('task-detail-priority'), tags: parseTags(val('task-detail-tags')), due_at: val('task-detail-due') }, bubbles: true, composed: true })); } catch (e) { toast('Failed to save task', 'error'); }
-  });
-  var delBtn = $('task-delete-btn');
-  if (delBtn) delBtn.addEventListener('click', function () {
-    if (currentTaskId == null) { toast('No task selected', 'error'); return; }
-    openDialog('task-delete-confirm');
-  });
-  [['tab-overview','overview'],['tab-run-log','run-log'],['tab-artifacts','artifacts'],['tab-notes','notes']].forEach(function (pair) {
-    var el = $(pair[0]); if (el) el.addEventListener('click', function () { switchTab(pair[1]); });
-  });
-  var runAdd = $('run-event-add');
-  if (runAdd) runAdd.addEventListener('click', function () {
-    if (currentTaskId == null) { toast('No task selected', 'error'); return; }
-    var type = val('run-event-type'), content = val('run-event-content');
-    if (!type || !content) { toast('Event type and content are required', 'error'); return; }
-    var intId = parseInt(currentTaskId, 10);
-    try { document.dispatchEvent(new CustomEvent('run_event_create_ops.create_run_event', { detail: { task_id: isNaN(intId) ? currentTaskId : intId, type: type, severity: val('run-event-severity'), content: content }, bubbles: true, composed: true })); } catch (e) { toast('Failed to add run event', 'error'); }
-  });
-  var artBtn = $('artifact-create-btn');
-  if (artBtn) artBtn.addEventListener('click', function () {
-    if (currentTaskId == null) { toast('No task selected', 'error'); return; }
-    var name = val('artifact-name-input');
-    var text = val('artifact-text-input');
-    var fileEl = $('artifact-file-input');
-    var file = fileEl && fileEl.files && fileEl.files.length ? fileEl.files[0] : null;
-    function doEmit(content) {
-      if (!name || !content) { toast('Artifact name and text are required', 'error'); return; }
-      var intId = parseInt(currentTaskId, 10);
-      try { document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact', { detail: { name: name, text_content: content, media_type: val('artifact-media-type-input'), task_id: isNaN(intId) ? currentTaskId : intId }, bubbles: true, composed: true })); } catch (e) { toast('Failed to create artifact', 'error'); }
-    }
-    if (file) {
-      if (!file.size) { toast('Artifact file is empty', 'error'); return; }
-      if (!name) { toast('Artifact name and text are required', 'error'); return; }
-      if (typeof file.text === 'function') {
-        file.text().then(function (c) { doEmit(c); }).catch(function () { toast('Failed to read artifact file', 'error'); });
-      } else if (typeof FileReader !== 'undefined') {
-        var reader = new FileReader();
-        reader.onload = function () { doEmit(String(reader.result || '')); };
-        reader.onerror = function () { toast('Failed to read artifact file', 'error'); };
-        reader.readAsText(file);
-      } else { toast('Failed to read artifact file', 'error'); }
-      return;
-    }
-    doEmit(text);
-  });
-  try {
-    var initialQ = tk.getState('global_search_query');
-    if (initialQ) setVal('task-search', String(initialQ));
-  } catch (e) {}
-  loadList();
+      var payload = { id: sid, title: title };
+      var desc2 = clean(val('task-detail-description')); if (!isOmittable(desc2)) payload.description = desc2;
+      var st2 = clean(val('task-detail-status')); if (!isOmittable(st2)) payload.status = st2;
+      var pr2 = clean(val('task-detail-priority')); if (!isOmittable(pr2)) payload.priority = pr2;
+      var tags2 = parseTags(val('task-detail-tags')); if (tags2.length) payload.tags = tags2;
+      var due2 = clean(val('task-detail-due')); if (!isOmittable(due2)) payload.due_at = due2;
+      pendingUpdateSource = 'save';
+      try { document.dispatchEvent(new CustomEvent('task_detail_ops.update_task', { detail: payload, bubbles: true, composed: true })); } catch (e) { toast('Failed to save task', 'error'); }
+    });
+    var delBtn = $('task-delete-btn');
+    if (delBtn) delBtn.addEventListener('click', function () {
+      if (currentTaskId == null || currentTaskId === '') { toast('No task selected', 'error'); return; }
+      openDialog('task-delete-confirm');
+    });
+    [['tab-overview','overview'],['tab-run-log','run-log'],['tab-artifacts','artifacts'],['tab-notes','notes']].forEach(function (pair) {
+      var el = $(pair[0]); if (el) el.addEventListener('click', function () { switchTab(pair[1]); });
+    });
+    var runAdd = $('run-event-add');
+    if (runAdd) runAdd.addEventListener('click', function () {
+      var rid2 = positiveInt(currentTaskId); if (!rid2) { toast('No task selected', 'error'); return; }
+      var type = clean(val('run-event-type')), content = clean(val('run-event-content'));
+      if (!type || !content) { toast('Event type and content are required', 'error'); return; }
+      var payload = { task_id: rid2, type: type, content: content };
+      var sev = clean(val('run-event-severity')); if (!isOmittable(sev)) payload.severity = sev;
+      try { document.dispatchEvent(new CustomEvent('run_event_create_ops.create_run_event', { detail: payload, bubbles: true, composed: true })); } catch (e) { toast('Failed to add run event', 'error'); }
+    });
+    var artBtn = $('artifact-create-btn');
+    if (artBtn) artBtn.addEventListener('click', function () {
+      var name = clean(val('artifact-name-input'));
+      var text = val('artifact-text-input');
+      var fileEl = $('artifact-file-input');
+      var file = fileEl && fileEl.files && fileEl.files.length ? fileEl.files[0] : null;
+      function doEmit(content) {
+        var c = content == null ? '' : String(content);
+        if (!name || !c.trim()) { toast('Artifact name and text are required', 'error'); return; }
+        var payload = { name: name, text_content: c };
+        var mt = clean(val('artifact-media-type-input')); if (!isOmittable(mt)) payload.media_type = mt;
+        var atid = positiveInt(currentTaskId); if (atid) payload.task_id = atid;
+        try { document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact', { detail: payload, bubbles: true, composed: true })); } catch (e) { toast('Failed to create artifact', 'error'); }
+      }
+      if (file) {
+        if (!file.size) { toast('Artifact file is empty', 'error'); return; }
+        if (!name) { toast('Artifact name and text are required', 'error'); return; }
+        if (typeof file.text === 'function') {
+          file.text().then(function (c) { doEmit(c); }).catch(function () { toast('Failed to read artifact file', 'error'); });
+        } else if (typeof FileReader !== 'undefined') {
+          var reader = new FileReader();
+          reader.onload = function () { doEmit(String(reader.result || '')); };
+          reader.onerror = function () { toast('Failed to read artifact file', 'error'); };
+          reader.readAsText(file);
+        } else { toast('Failed to read artifact file', 'error'); }
+        return;
+      }
+      doEmit(text);
+    });
+    try {
+      var initialQ = tk.getState('global_search_query');
+      if (initialQ) setVal('task-search', String(initialQ));
+    } catch (e) {}
+    loadList();
+  }
 })();

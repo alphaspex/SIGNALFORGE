@@ -191,31 +191,42 @@
   }
 
   function render(payload) {
-    var detail = payload || {};
-    var dash = {};
-    var candidates = [detail.get_dashboard, detail.result, detail.data, detail];
-    for (var ci = 0; ci < candidates.length; ci++) {
-      var cand = candidates[ci];
-      if (cand && typeof cand === 'object' && !Array.isArray(cand)) { dash = cand; break; }
-    }
-    var metrics = (dash && dash.metrics && typeof dash.metrics === 'object' && !Array.isArray(dash.metrics)) ? dash.metrics : {};
-    var hasMetrics = false;
-    if (dash && dash.metrics && typeof dash.metrics === 'object' && !Array.isArray(dash.metrics)) {
-      hasMetrics = Object.keys(dash.metrics).length > 0;
-    } else if (dash && dash.metrics !== undefined && dash.metrics !== null) {
-      hasMetrics = true;
-    }
-    var keys = ['open', 'in_progress', 'blocked', 'completed_today', 'recent', 'storage'];
+    var d = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? payload : {};
+    function isPlain(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+    var dashKeys = ['metrics','open_tasks','open','in_progress','blocked','completed_today','recent','recent_run_events','storage','tasks','task_queue','recent_activity','activity','items'];
+    function hasDash(v) { if (!isPlain(v)) return false; for (var i = 0; i < dashKeys.length; i++) { if (dashKeys[i] in v) return true; } return false; }
+    var candidates = [d.get_dashboard, d.data, d.result, d.detail, d];
+    var dash = null;
+    for (var ci = 0; ci < candidates.length; ci++) { if (hasDash(candidates[ci])) { dash = candidates[ci]; break; } }
+    if (!dash) dash = isPlain(d.get_dashboard) ? d.get_dashboard : d;
+    if (isPlain(dash) && isPlain(dash.get_dashboard)) dash = dash.get_dashboard;
+    if (!isPlain(dash)) dash = {};
+    var metrics = isPlain(dash.metrics) ? dash.metrics : dash;
+    function firstDefined() { for (var i = 0; i < arguments.length; i++) { if (arguments[i] !== undefined && arguments[i] !== null) return arguments[i]; } return undefined; }
+    var metricMap = {
+      open: firstDefined(metrics.open, metrics.open_tasks, dash.open_tasks, dash.open),
+      in_progress: firstDefined(metrics.in_progress, dash.in_progress),
+      blocked: firstDefined(metrics.blocked, dash.blocked),
+      completed_today: firstDefined(metrics.completed_today, dash.completed_today),
+      recent: firstDefined(metrics.recent, metrics.recent_run_events, dash.recent_run_events, dash.recent),
+      storage: firstDefined(metrics.storage, dash.storage)
+    };
     var metricsEl = byId('dashboard-metrics');
     if (metricsEl) {
       var cards = metricsEl.querySelectorAll('sh-metric-card[data-metric]');
       cards.forEach(function (card) {
         var key = card.getAttribute('data-metric');
-        if (key) card.setAttribute('value', metricValue(key, metrics[key] !== undefined ? metrics[key] : 0));
+        if (key) card.setAttribute('value', metricValue(key, metricMap[key]));
       });
     }
-    var taskQueue = dash.task_queue || dash.tasks || dash.taskQueue || [];
-    if (!Array.isArray(taskQueue)) taskQueue = [];
+    function looksLikeTasks(arr) { if (!Array.isArray(arr) || !arr.length) return false; for (var i = 0; i < arr.length; i++) { var it = arr[i]; if (!isPlain(it)) return false; if ('title' in it || 'name' in it || 'status' in it || 'priority' in it) return true; } return false; }
+    function firstArray(list) { for (var i = 0; i < list.length; i++) { if (Array.isArray(list[i])) return list[i]; } return null; }
+    var taskQueue = null;
+    var usedItemsForTasks = false;
+    var taskCandidates = [dash.task_queue, dash.tasks, dash.taskQueue];
+    taskQueue = firstArray(taskCandidates);
+    if (!taskQueue && Array.isArray(dash.items) && (looksLikeTasks(dash.items) || !dash.items.length)) { taskQueue = dash.items; usedItemsForTasks = true; }
+    if (!taskQueue) taskQueue = [];
     var table = byId('dashboard-task-queue');
     var tbody = table ? table.querySelector('tbody') : null;
     if (tbody) {
@@ -223,22 +234,16 @@
       taskQueue.forEach(function (item) {
         var it = item || {};
         var tr = document.createElement('tr');
-        var values = [
-          String(it.title || it.name || ''),
-          String(it.status || ''),
-          String(it.priority || ''),
-          String(it.updated_at || it.updated || it.created_at || '')
-        ];
-        values.forEach(function (v) {
-          var td = document.createElement('td');
-          td.textContent = v;
-          tr.appendChild(td);
-        });
+        var values = [String(it.title || it.name || ''), String(it.status || ''), String(it.priority || ''), String(it.updated_at || it.updated || it.created_at || '')];
+        values.forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
         tbody.appendChild(tr);
       });
     }
-    var activity = dash.recent_activity || dash.recentActivity || dash.activity || [];
-    if (!Array.isArray(activity)) activity = [];
+    var activity = null;
+    var activityCandidates = [dash.recent_activity, dash.recentActivity, dash.activity, dash.recent_run_events];
+    activity = firstArray(activityCandidates);
+    if (!activity && !usedItemsForTasks && Array.isArray(dash.items)) activity = dash.items;
+    if (!activity) activity = [];
     var recentEl = byId('dashboard-recent-activity');
     if (recentEl) {
       recentEl.textContent = '';
@@ -248,43 +253,25 @@
         activity.forEach(function (item) {
           var it = item || {};
           var text = '';
-          if (typeof it === 'string') {
-            text = it;
-          } else {
-            text = String(it.content || it.title || it.message || it.type || it.description || '');
-            if (!text) {
-              try { text = JSON.stringify(it); } catch (e) { text = String(it); }
-            }
-            var when = it.created_at || it.updated_at || it.updated || '';
-            if (when) text = text ? text + ' \u2014 ' + String(when) : String(when);
-          }
-          var li = document.createElement('li');
-          li.textContent = text;
-          ul.appendChild(li);
+          if (typeof it === 'string') { text = it; } else { text = String(it.content || it.title || it.message || it.type || it.description || ''); if (!text) { try { text = JSON.stringify(it); } catch (e) { text = String(it); } } var when = it.created_at || it.updated_at || it.updated || ''; if (when) text = text ? text + ' \u2014 ' + String(when) : String(when); }
+          var li = document.createElement('li'); li.textContent = text; ul.appendChild(li);
         });
         recentEl.appendChild(ul);
       }
     }
     var hasTasks = taskQueue.length > 0;
     var hasActivity = activity.length > 0;
-    var excludedKeys = { metrics: true, task_queue: true, tasks: true, taskQueue: true, recent_activity: true, recentActivity: true, activity: true, status_code: true, status: true, error: true };
-    var hasMeaningfulData = false;
-    if (dash && typeof dash === 'object') {
-      var dashKeys = Object.keys(dash);
-      for (var ki = 0; ki < dashKeys.length; ki++) {
-        if (!excludedKeys[dashKeys[ki]]) { hasMeaningfulData = true; break; }
-      }
-    }
-    var isEmptyData = !hasMetrics && !hasTasks && !hasActivity && !hasMeaningfulData;
+    var metricKeys = ['open_tasks','open','in_progress','blocked','completed_today','recent_run_events','storage','recent'];
+    var hasMetrics = false;
+    if (isPlain(dash.metrics) && Object.keys(dash.metrics).length > 0) hasMetrics = true;
+    if (!hasMetrics) { for (var mi = 0; mi < metricKeys.length; mi++) { if (metricKeys[mi] in dash || (isPlain(metrics) && metricKeys[mi] in metrics)) { hasMetrics = true; break; } } }
+    var excluded = { status_code: true, status: true, error: true, metrics: true, task_queue: true, tasks: true, taskQueue: true, recent_activity: true, recentActivity: true, activity: true, items: true };
+    var hasMeaningful = false;
+    var dashKeyList = Object.keys(dash);
+    for (var ki = 0; ki < dashKeyList.length; ki++) { var k = dashKeyList[ki]; if (!excluded[k] && dash[k] !== undefined && dash[k] !== null) { hasMeaningful = true; break; } }
+    var isEmptyData = !hasMetrics && !hasTasks && !hasActivity && !hasMeaningful;
     var emptyEl = byId('dashboard-empty');
-    if (emptyEl) {
-      if (isEmptyData) {
-        if (String(emptyEl.textContent || '').indexOf('No dashboard data yet') === -1) emptyEl.textContent = 'No dashboard data yet';
-        emptyEl.hidden = false;
-      } else {
-        emptyEl.hidden = true;
-      }
-    }
+    if (emptyEl) { emptyEl.hidden = !isEmptyData; }
     hideError();
     var retry = byId('dashboard-retry');
     if (retry) retry.disabled = false;
@@ -331,7 +318,8 @@
       var description = descEl ? String(descEl.value || '').trim() : '';
       if (description) payload.description = description;
       var status = statusEl ? String(statusEl.value || '').trim() : '';
-      if (status) payload.status = status;
+      var allowedStatus = ['backlog','queued','in_progress','blocked','done','cancelled'];
+      if (status && allowedStatus.indexOf(status) !== -1) payload.status = status;
       var priority = priorityEl ? String(priorityEl.value || '').trim() : '';
       if (priority) payload.priority = priority;
       emit('task_create_ops.create_task', payload);
@@ -372,9 +360,18 @@
     document.addEventListener('dashboard_ops.get_dashboard.result', function (event) {
       var payload = (event && event.detail) || {};
       var d = payload || {};
-      var unwrapped = (d.get_dashboard && typeof d.get_dashboard === 'object' && !Array.isArray(d.get_dashboard)) ? d.get_dashboard : ((d.result && typeof d.result === 'object' && !Array.isArray(d.result)) ? d.result : ((d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : d));
+      function isPlain(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+      var dashKeys = ['metrics','open_tasks','open','in_progress','blocked','completed_today','recent','recent_run_events','storage','tasks','task_queue','recent_activity','activity','items'];
+      function hasDash(v) { if (!isPlain(v)) return false; for (var i = 0; i < dashKeys.length; i++) { if (dashKeys[i] in v) return true; } return false; }
+      var candidates = [d.get_dashboard, d.data, d.result, d.detail, d];
+      var unwrapped = null;
+      for (var ci = 0; ci < candidates.length; ci++) { if (hasDash(candidates[ci])) { unwrapped = candidates[ci]; break; } }
+      if (!unwrapped) unwrapped = isPlain(d.get_dashboard) ? d.get_dashboard : d;
+      if (isPlain(unwrapped) && isPlain(unwrapped.get_dashboard)) unwrapped = unwrapped.get_dashboard;
       var hasError = (d && d.error) || (unwrapped && unwrapped.error);
-      var statusCode = (d && typeof d.status_code === 'number') ? d.status_code : ((unwrapped && typeof unwrapped.status_code === 'number') ? unwrapped.status_code : null);
+      var statusCode = null;
+      if (d && typeof d.status_code === 'number') statusCode = d.status_code;
+      else if (unwrapped && typeof unwrapped.status_code === 'number') statusCode = unwrapped.status_code;
       if (hasError || (statusCode !== null && statusCode >= 400)) {
         setLoading(false);
         showError(errorMessage(payload, 'Failed to load dashboard.'));
@@ -451,7 +448,9 @@
   }
 
   applyState();
-  wireButtons();
-  wireListens();
-  reload();
-})();
+  if (!window.__dashboardListenersRegistered) {
+    window.__dashboardListenersRegistered = true;
+    wireButtons();
+    wireListens();
+    reload();
+  }

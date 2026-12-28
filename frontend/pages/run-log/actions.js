@@ -47,19 +47,25 @@
 
   function buildPayload() {
     var payload = {};
+    function isOmitted(v) {
+      return v == null || v === '' || String(v).trim().toLowerCase() === 'all';
+    }
     var taskRaw = getValue('runlog-task-filter');
-    if (taskRaw !== '' && /^-?\d+$/.test(taskRaw)) {
-      payload.task_id = parseInt(taskRaw, 10);
+    if (!isOmitted(taskRaw) && /^\d+$/.test(taskRaw)) {
+      var taskId = parseInt(taskRaw, 10);
+      if (taskId > 0) payload.task_id = taskId;
     }
     var type = getValue('runlog-type-filter');
-    if (type !== '') payload.type = type;
+    if (!isOmitted(type)) payload.type = type;
     var severity = getValue('runlog-severity-filter');
-    if (severity !== '') payload.severity = severity;
+    if (!isOmitted(severity)) payload.severity = severity;
     var dateFrom = getValue('runlog-date-from');
-    if (dateFrom !== '') payload.date_from = dateFrom;
+    if (!isOmitted(dateFrom)) payload.date_from = dateFrom;
     var dateTo = getValue('runlog-date-to');
-    if (dateTo !== '') payload.date_to = dateTo;
-    payload.page = currentPage;
+    if (!isOmitted(dateTo)) payload.date_to = dateTo;
+    if (typeof currentPage === 'number' && isFinite(currentPage) && Math.floor(currentPage) === currentPage && currentPage > 0) {
+      payload.page = currentPage;
+    }
     return payload;
   }
 
@@ -279,8 +285,16 @@
   }
 
   function bindListens() {
+    if (window.__runlogListenersRegistered) return;
+    window.__runlogListenersRegistered = true;
     document.addEventListener('runlog:list-result', function (event) {
-      var payload = (event && event.detail) || {};
+      var d = (event && event.detail) || {};
+      var payload = (d.items === undefined && d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : ((d.items === undefined && d.result && typeof d.result === 'object' && !Array.isArray(d.result)) ? d.result : d);
+      if (payload && payload.items === undefined && payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+        payload = payload.data;
+      } else if (payload && payload.items === undefined && payload.result && typeof payload.result === 'object' && !Array.isArray(payload.result)) {
+        payload = payload.result;
+      }
       handleListResult(payload);
     });
     document.addEventListener('sh-refresh-data', function (event) {
@@ -295,9 +309,16 @@
       reload();
     });
     document.addEventListener('sh-global-search', function (event) {
-      var payload = (event && event.detail) || {};
-      void payload;
-      try { void tk.getState('global_search_query'); } catch (e) {}
+      var d = (event && event.detail) || {};
+      var query = '';
+      try { query = String(d.query || d.q || d.value || '').trim(); } catch (e) { query = ''; }
+      if (!query) {
+        try {
+          var stateQuery = tk.getState('global_search_query');
+          if (stateQuery != null) query = String(stateQuery).trim();
+        } catch (e) {}
+      }
+      void query;
       currentPage = 1;
       reload();
     });

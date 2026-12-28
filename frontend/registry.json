@@ -524,19 +524,19 @@
       "task-delete-confirm"
     ],
     "listens": [
-      "artifact_create_ops.create_artifact",
-      "artifact_list_ops.list_artifacts",
-      "note_list_ops.list_notes",
-      "run_event_create_ops.create_run_event",
-      "run_event_list_ops.list_run_events",
+      "artifact_create_ops.create_artifact_result",
+      "artifact_list_ops.list_artifacts_result",
+      "note_list_ops.list_notes_result",
+      "run_event_create_ops.create_run_event_result",
+      "run_event_list_ops.list_run_events_result",
       "sh-global-search",
       "sh-open-new-task",
       "sh-refresh-data",
-      "task_create_ops.create_task",
-      "task_delete_ops.delete_task",
-      "task_detail_ops.get_task",
-      "task_detail_ops.update_task",
-      "task_list_ops.list_tasks"
+      "task_create_ops.create_task_result",
+      "task_delete_ops.delete_task_result",
+      "task_detail_ops.get_task_result",
+      "task_detail_ops.update_task_result",
+      "task_list_ops.list_tasks_result"
     ],
     "page": "tasks",
     "shared_tags": [

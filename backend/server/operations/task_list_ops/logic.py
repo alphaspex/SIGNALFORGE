@@ -3,8 +3,8 @@ ALLOWED_CALLERS = ['frontend']
 OUTBOUND_BRIDGES = [{'target': 'db/tasks', 'actions': ['list_tasks']}]
 
 RULES = {
-    'status': ['todo', 'in_progress', 'blocked', 'done'],
-    'priority': ['low', 'medium', 'high', 'urgent', 'normal'],
+    'status': ['backlog', 'queued', 'in_progress', 'blocked', 'done', 'cancelled'],
+    'priority': ['low', 'medium', 'high', 'urgent'],
     'due_state': ['overdue', 'today', 'upcoming', 'none'],
     'sort': ['updated_desc', 'created_desc', 'due_at_asc', 'priority'],
     'default_sort': 'updated_desc',
@@ -12,8 +12,8 @@ RULES = {
     'page_size': 50,
 }
 
-_VALID_STATUS = {'todo', 'in_progress', 'blocked', 'done'}
-_VALID_PRIORITY = {'low', 'medium', 'high', 'urgent', 'normal'}
+_VALID_STATUS = {'backlog', 'queued', 'in_progress', 'blocked', 'done', 'cancelled'}
+_VALID_PRIORITY = {'low', 'medium', 'high', 'urgent'}
 _VALID_DUE_STATE = {'overdue', 'today', 'upcoming', 'none'}
 _VALID_SORT = {'updated_desc', 'created_desc', 'due_at_asc', 'priority'}
 

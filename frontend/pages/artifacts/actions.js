@@ -4,6 +4,9 @@
   var els = {};
   var debounceTimer = null;
   var previewInvoker = null;
+  var _win = (typeof window !== 'undefined' ? window : null);
+  var alreadyRegistered = !!(_win && _win.__artifactsListenersRegistered);
+  if (_win && !alreadyRegistered) _win.__artifactsListenersRegistered = true;
 
   function byId(id) { return document.getElementById(id); }
   function emitSignal(name, payload) {
@@ -18,7 +21,7 @@
     var s = String(raw).trim();
     if (!s) return undefined;
     var n = parseInt(s, 10);
-    if (!Number.isFinite(n)) return undefined;
+    if (!Number.isFinite(n) || n <= 0) return undefined;
     return n;
   }
   function currentFilters() {
@@ -27,7 +30,7 @@
     var taskRaw = els['artifact-task-filter'] ? els['artifact-task-filter'].value : '';
     var payload = {};
     if (q) payload.q = q;
-    if (media) payload.media_type = media;
+    if (media && media.toLowerCase() !== 'all') payload.media_type = media;
     var tid = parseTaskId(taskRaw);
     if (tid !== undefined) payload.task_id = tid;
     return payload;
@@ -53,8 +56,10 @@
     if (filters.q !== undefined) payload.q = filters.q;
     if (filters.media_type !== undefined) payload.media_type = filters.media_type;
     if (filters.task_id !== undefined) payload.task_id = filters.task_id;
-    payload.page = page;
-    try { tk.setState('artifacts_page', page); } catch (e) {}
+    var p = parseInt(page, 10);
+    var hasPage = Number.isFinite(p) && p > 0;
+    if (hasPage) payload.page = p;
+    if (hasPage) { try { tk.setState('artifacts_page', p); } catch (e) {} }
     setLoading(true);
     updatePagination();
     emitSignal('artifact_list_ops.list_artifacts', payload);
@@ -91,6 +96,19 @@
     if (p && p.error) return String(p.error);
     if (p && typeof p.status_code === 'number' && p.status_code >= 400) return 'Request failed (' + p.status_code + ')';
     return fallback;
+  }
+  function unwrapPayload(d) {
+    var payload = d || {};
+    if (payload && payload.items === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
+    if (payload && payload.items === undefined && payload.result && typeof payload.result === 'object') payload = payload.result;
+    return payload;
+  }
+  function combinedError(d, payload) {
+    return isErrorPayload(d) || isErrorPayload(payload);
+  }
+  function combinedErrorMessage(d, payload, fallback) {
+    if (d && (d.error || (typeof d.status_code === 'number' && d.status_code >= 400))) return errorMessage(d, fallback);
+    return errorMessage(payload, fallback);
   }
   function renderRows(items) {
     var table = els['artifact-list'];
@@ -224,70 +242,78 @@
     });
     updatePagination();
   }
-  document.addEventListener('artifact_list_ops.list_artifacts_result', function (event) { var payload = (event && event.detail) || {};
-    cacheEls();
-    setLoading(false);
-    if (isErrorPayload(payload)) {
-      var msg = errorMessage(payload, 'Failed to load artifacts.');
-      showListError(msg);
-      if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = true;
-      toast(msg, 'error');
+  if (!alreadyRegistered) {
+    document.addEventListener('artifact_list_ops.list_artifacts_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      cacheEls();
+      if (combinedError(d, payload)) {
+        setLoading(false);
+        var msg = combinedErrorMessage(d, payload, 'Failed to load artifacts.');
+        showListError(msg);
+        if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = true;
+        toast(msg, 'error');
+        updatePagination();
+        return;
+      }
+      hideListError();
+      setLoading(false);
+      var items = Array.isArray(payload.items) ? payload.items : [];
+      var page = typeof payload.page === 'number' ? payload.page : (tk.getState('artifacts_page') || 1);
+      var pages = typeof payload.pages === 'number' ? payload.pages : (tk.getState('artifacts_pages') || 1);
+      var total = typeof payload.total === 'number' ? payload.total : (tk.getState('artifacts_total') !== undefined && tk.getState('artifacts_total') !== null ? tk.getState('artifacts_total') : items.length);
+      try { tk.setState('artifacts_items', items); tk.setState('artifacts_page', page); tk.setState('artifacts_pages', pages); tk.setState('artifacts_total', total); tk.setState('artifacts_loading', false); tk.setState('artifacts_error', null); } catch (e) {}
+      renderRows(items);
+      if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = items.length !== 0;
       updatePagination();
-      return;
-    }
-    hideListError();
-    var items = Array.isArray(payload.items) ? payload.items : [];
-    var page = typeof payload.page === 'number' ? payload.page : (tk.getState('artifacts_page') || 1);
-    var pages = typeof payload.pages === 'number' ? payload.pages : 1;
-    var total = typeof payload.total === 'number' ? payload.total : items.length;
-    try { tk.setState('artifacts_items', items); tk.setState('artifacts_page', page); tk.setState('artifacts_pages', pages); tk.setState('artifacts_total', total); tk.setState('artifacts_loading', false); tk.setState('artifacts_error', null); } catch (e) {}
-    renderRows(items);
-    if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = items.length !== 0;
-    updatePagination();
-  });
-  document.addEventListener('artifact_create_ops.create_artifact_result', function (event) { var payload = (event && event.detail) || {};
-    cacheEls();
-    if (els['artifact-create-btn']) els['artifact-create-btn'].disabled = false;
-    if (isErrorPayload(payload)) {
-      var msg = errorMessage(payload, 'Failed to create artifact.');
-      showCreateError(msg); toast(msg, 'error'); return;
-    }
-    hideCreateError();
-    toast('Artifact created', 'success');
-    if (els['artifact-create-form'] && typeof els['artifact-create-form'].reset === 'function') els['artifact-create-form'].reset();
-    else { ['artifact-name-input','artifact-media-type-input','artifact-task-id-input','artifact-text-input','artifact-file-input'].forEach(function (id) { if (els[id]) els[id].value = ''; }); }
+    });
+    document.addEventListener('artifact_create_ops.create_artifact_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      cacheEls();
+      if (els['artifact-create-btn']) els['artifact-create-btn'].disabled = false;
+      if (combinedError(d, payload)) {
+        var msg = combinedErrorMessage(d, payload, 'Failed to create artifact.');
+        showCreateError(msg); toast(msg, 'error'); return;
+      }
+      var artifact = payload.artifact || payload.data || payload;
+      void artifact;
+      hideCreateError();
+      toast('Artifact created', 'success');
+      if (els['artifact-create-form'] && typeof els['artifact-create-form'].reset === 'function') els['artifact-create-form'].reset();
+      else { ['artifact-name-input','artifact-media-type-input','artifact-task-id-input','artifact-text-input','artifact-file-input'].forEach(function (id) { if (els[id]) els[id].value = ''; }); }
+      emitList(1);
+    });
+    document.addEventListener('artifact_detail_ops.get_artifact_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      cacheEls();
+      if (combinedError(d, payload)) {
+        var msg = combinedErrorMessage(d, payload, 'Failed to load artifact.');
+        showListError(msg); toast(msg, 'error'); return;
+      }
+      var artifact = payload.artifact || payload.data || payload;
+      if (artifact && artifact.artifact) artifact = artifact.artifact;
+      else if (artifact && artifact.data && typeof artifact.data === 'object') artifact = artifact.data;
+      var selected = { id: artifact.id, name: artifact.name, media_type: artifact.media_type, size_bytes: artifact.size_bytes, task_id: artifact.task_id, text_content: artifact.text_content, created_at: artifact.created_at };
+      try { tk.setState('artifact_selected', selected); } catch (e) {}
+      if (els['artifact-preview-content']) els['artifact-preview-content'].textContent = artifact.text_content || '';
+      openPreview();
+    });
+    document.addEventListener('artifact_detail_ops.delete_artifact_result', function (event) { var d = (event && event.detail) || {}; var payload = unwrapPayload(d);
+      cacheEls();
+      if (combinedError(d, payload)) {
+        var msg = combinedErrorMessage(d, payload, 'Failed to delete artifact.');
+        showListError(msg); toast(msg, 'error'); return;
+      }
+      toast('Artifact deleted', 'success');
+      emitList(tk.getState('artifacts_page') || 1);
+    });
+    bindDom();
+    try {
+      if (tk.getState('artifacts_page') === undefined || tk.getState('artifacts_page') === null) tk.setState('artifacts_page', 1);
+      if (tk.getState('artifacts_items') === undefined) tk.setState('artifacts_items', []);
+      if (tk.getState('artifacts_pages') === undefined) tk.setState('artifacts_pages', 1);
+      if (tk.getState('artifacts_total') === undefined) tk.setState('artifacts_total', 0);
+      if (tk.getState('artifacts_loading') === undefined) tk.setState('artifacts_loading', false);
+      if (tk.getState('artifacts_error') === undefined) tk.setState('artifacts_error', null);
+      if (tk.getState('artifact_selected') === undefined) tk.setState('artifact_selected', null);
+      if (tk.getState('artifact_pending_delete_id') === undefined) tk.setState('artifact_pending_delete_id', null);
+    } catch (e) {}
     emitList(1);
-  });
-  document.addEventListener('artifact_detail_ops.get_artifact_result', function (event) { var payload = (event && event.detail) || {};
-    cacheEls();
-    if (isErrorPayload(payload)) {
-      var msg = errorMessage(payload, 'Failed to load artifact.');
-      showListError(msg); toast(msg, 'error'); return;
-    }
-    var selected = { id: payload.id, name: payload.name, media_type: payload.media_type, size_bytes: payload.size_bytes, task_id: payload.task_id, text_content: payload.text_content, created_at: payload.created_at };
-    try { tk.setState('artifact_selected', selected); } catch (e) {}
-    if (els['artifact-preview-content']) els['artifact-preview-content'].textContent = payload.text_content || '';
-    openPreview();
-  });
-  document.addEventListener('artifact_detail_ops.delete_artifact_result', function (event) { var payload = (event && event.detail) || {};
-    cacheEls();
-    if (isErrorPayload(payload)) {
-      var msg = errorMessage(payload, 'Failed to delete artifact.');
-      showListError(msg); toast(msg, 'error'); return;
-    }
-    toast('Artifact deleted', 'success');
-    emitList(tk.getState('artifacts_page') || 1);
-  });
-  bindDom();
-  try {
-    if (tk.getState('artifacts_page') === undefined || tk.getState('artifacts_page') === null) tk.setState('artifacts_page', 1);
-    if (tk.getState('artifacts_items') === undefined) tk.setState('artifacts_items', []);
-    if (tk.getState('artifacts_pages') === undefined) tk.setState('artifacts_pages', 1);
-    if (tk.getState('artifacts_total') === undefined) tk.setState('artifacts_total', 0);
-    if (tk.getState('artifacts_loading') === undefined) tk.setState('artifacts_loading', false);
-    if (tk.getState('artifacts_error') === undefined) tk.setState('artifacts_error', null);
-    if (tk.getState('artifact_selected') === undefined) tk.setState('artifact_selected', null);
-    if (tk.getState('artifact_pending_delete_id') === undefined) tk.setState('artifact_pending_delete_id', null);
-  } catch (e) {}
-  emitList(1);
+  }
 })();

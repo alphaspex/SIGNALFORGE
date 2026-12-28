@@ -42,6 +42,14 @@
     return fallback || 'Request failed';
   }
 
+  function unwrapPayload(d) {
+    var payload = d || {};
+    if (payload.items === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
+    if (payload.items === undefined && payload.result && typeof payload.result === 'object') payload = payload.result;
+    if (payload.items === undefined && payload.data && typeof payload.data === 'object') payload = payload.data;
+    return payload;
+  }
+
   function updatePageInfo() {
     var el = byId('note-page-info');
     if (el) el.textContent = 'Page ' + currentPage + ' of ' + totalPages;
@@ -117,10 +125,10 @@
     var q = searchEl ? String(searchEl.value || '').trim() : '';
     var tag = tagEl ? String(tagEl.value || '').trim() : '';
     if (q) payload.q = q;
-    if (tag) payload.tag = tag;
-    if (pinnedEl && pinnedEl.value !== '') {
-      if (pinnedEl.value === 'true') payload.pinned = true;
-      else if (pinnedEl.value === 'false') payload.pinned = false;
+    if (tag && tag !== 'all') payload.tag = tag;
+    if (pinnedEl && pinnedEl.value !== '' && pinnedEl.value !== 'all' && pinnedEl.value !== undefined) {
+      if (pinnedEl.value === 'true' || pinnedEl.value === true) payload.pinned = true;
+      else if (pinnedEl.value === 'false' || pinnedEl.value === false) payload.pinned = false;
     }
     payload.page = currentPage;
     setLoading(true);
@@ -203,6 +211,7 @@
   }
 
   function handleSaveResult(payload) {
+    payload = unwrapPayload(payload);
     setLoading(false);
     if (isErrorPayload(payload)) {
       var msg = errorMessage(payload, 'Save failed');
@@ -211,8 +220,9 @@
       return;
     }
     toast('Note saved successfully', 'success');
-    if (payload && payload.note && payload.note.id !== undefined && payload.note.id !== null) {
-      selectedId = payload.note.id;
+    var savedNote = payload && (payload.note || payload.data || payload);
+    if (savedNote && savedNote.id !== undefined && savedNote.id !== null) {
+      selectedId = savedNote.id;
     }
     loadList();
   }
@@ -234,54 +244,60 @@
     loadList();
   }
 
-  listen('notes:list-result', function (payload) {
-    setLoading(false);
-    if (isErrorPayload(payload)) {
-      showError(errorMessage(payload, 'Failed to load notes'));
+  var alreadyRegistered = false;
+  try { alreadyRegistered = !!window.__notesListenersRegistered; } catch (e) {}
+  if (!alreadyRegistered) {
+    try { window.__notesListenersRegistered = true; } catch (e) {}
+    listen('notes:list-result', function (payload) {
+      payload = unwrapPayload(payload);
+      setLoading(false);
+      if (isErrorPayload(payload)) {
+        showError(errorMessage(payload, 'Failed to load notes'));
+        updatePageInfo();
+        return;
+      }
+      hideError();
+      if (payload && typeof payload.pages === 'number' && payload.pages >= 1) totalPages = payload.pages;
+      else if (payload && typeof payload.pages === 'string' && parseInt(payload.pages, 10) >= 1) totalPages = parseInt(payload.pages, 10);
+      else totalPages = 1;
+      if (payload && typeof payload.page === 'number') currentPage = payload.page;
+      else if (payload && typeof payload.page === 'string' && parseInt(payload.page, 10) >= 1) currentPage = parseInt(payload.page, 10);
+      if (currentPage < 1) currentPage = 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      var items = payload && Array.isArray(payload.items) ? payload.items : [];
+      renderList(items);
       updatePageInfo();
-      return;
-    }
-    hideError();
-    if (payload && typeof payload.pages === 'number' && payload.pages >= 1) totalPages = payload.pages;
-    else if (payload && typeof payload.pages === 'string' && parseInt(payload.pages, 10) >= 1) totalPages = parseInt(payload.pages, 10);
-    else totalPages = 1;
-    if (payload && typeof payload.page === 'number') currentPage = payload.page;
-    else if (payload && typeof payload.page === 'string' && parseInt(payload.page, 10) >= 1) currentPage = parseInt(payload.page, 10);
-    if (currentPage < 1) currentPage = 1;
-    if (currentPage > totalPages) currentPage = totalPages;
-    var items = payload && Array.isArray(payload.items) ? payload.items : [];
-    renderList(items);
-    updatePageInfo();
-  });
-
-  listen('notes:detail-result', function (payload) {
-    if (isErrorPayload(payload)) {
-      toast(errorMessage(payload, 'Failed to load note'), 'error');
-      return;
-    }
-    if (payload && payload.note) fillEditor(payload.note);
-  });
-
-  listen('notes:create-result', function (payload) { handleSaveResult(payload); });
-  listen('notes:update-result', function (payload) { handleSaveResult(payload); });
-
-  listen('notes:delete-result', function (payload) {
-    setLoading(false);
-    var confirm = byId('note-delete-confirm');
-    if (isErrorPayload(payload)) {
-      toast(errorMessage(payload, 'Delete failed'), 'error');
+    });
+    listen('notes:detail-result', function (payload) {
+      payload = unwrapPayload(payload);
+      if (isErrorPayload(payload)) {
+        toast(errorMessage(payload, 'Failed to load note'), 'error');
+        return;
+      }
+      var detailNote = payload && (payload.note || payload.data || payload);
+      if (detailNote && (detailNote.id !== undefined || detailNote.title !== undefined || detailNote.body !== undefined)) fillEditor(detailNote);
+    });
+    listen('notes:create-result', function (payload) { handleSaveResult(payload); });
+    listen('notes:update-result', function (payload) { handleSaveResult(payload); });
+    listen('notes:delete-result', function (payload) {
+      payload = unwrapPayload(payload);
+      setLoading(false);
+      var confirm = byId('note-delete-confirm');
+      if (isErrorPayload(payload)) {
+        toast(errorMessage(payload, 'Delete failed'), 'error');
+        if (confirm) confirm.hidden = true;
+        return;
+      }
+      toast('Note deleted successfully', 'success');
       if (confirm) confirm.hidden = true;
-      return;
-    }
-    toast('Note deleted successfully', 'success');
-    if (confirm) confirm.hidden = true;
-    clearEditor();
-    loadList();
-  });
-
-  listen('sh-global-search', function (payload) { handleGlobalSearch(payload); });
+      clearEditor();
+      loadList();
+    });
+    listen('sh-global-search', function (payload) { handleGlobalSearch(payload); });
+  }
 
   function init() {
+    if (alreadyRegistered) return;
     var searchEl = byId('note-search');
     var tagEl = byId('note-tag-filter');
     var pinnedEl = byId('note-pinned-filter');
@@ -384,9 +400,6 @@
       }
     });
 
-    document.addEventListener('sh-global-search', function (event) {
-      handleGlobalSearch((event && event.detail) || {});
-    });
 
     updatePageInfo();
     loadList();

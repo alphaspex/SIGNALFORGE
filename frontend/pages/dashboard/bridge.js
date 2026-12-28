@@ -45,28 +45,60 @@
     return body;
   }
 
-  if (typeof tk.registerEndpoint === 'function') {
-    tk.registerEndpoint('dashboard_ops.get_dashboard.result', '/api/dashboard', {}, 'dashboard_ops.get_dashboard', { method: 'GET', schema: {}, inputs: {} });
-    tk.registerEndpoint('task_create_ops.create_task.result', '/api/tasks', { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, 'task_create_ops.create_task', { method: 'POST', schema: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, inputs: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' } });
-    tk.registerEndpoint('note_write_ops.create_note.result', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST', schema: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, inputs: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
-    tk.registerEndpoint('export_ops.export_all.result', '/api/export', {}, 'export_ops.export_all', { method: 'GET', schema: {}, inputs: {} });
+  if (!window.__dashboardBridgeRegistered) window.__dashboardBridgeRegistered = {};
+  var __dashboardRegistered = window.__dashboardBridgeRegistered;
+
+  if (!__dashboardRegistered['dashboard_ops.get_dashboard']) {
+    __dashboardRegistered['dashboard_ops.get_dashboard'] = true;
+    if (typeof tk !== 'undefined' && typeof tk.registerEndpoint === 'function') {
+      tk.registerEndpoint('dashboard_ops.get_dashboard.result', '/api/dashboard', {}, 'dashboard_ops.get_dashboard', { method: 'GET', schema: {}, inputs: {} });
+    }
+    if (typeof tk !== 'undefined' && typeof tk.registerRoute === 'function') {
+      tk.registerRoute('dashboard_ops.get_dashboard', 'dashboard_ops.get_dashboard.result');
+    }
   }
 
-  if (typeof tk.registerRoute === 'function') {
-    tk.registerRoute('dashboard_ops.get_dashboard', 'dashboard_ops.get_dashboard.result');
-    tk.registerRoute('task_create_ops.create_task', 'task_create_ops.create_task.result');
-    tk.registerRoute('note_write_ops.create_note', 'note_write_ops.create_note.result');
-    tk.registerRoute('export_ops.export_all', 'export_ops.export_all.result');
+  if (!__dashboardRegistered['task_create_ops.create_task']) {
+    __dashboardRegistered['task_create_ops.create_task'] = true;
+    if (typeof tk !== 'undefined' && typeof tk.registerEndpoint === 'function') {
+      tk.registerEndpoint('task_create_ops.create_task.result', '/api/tasks', { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, 'task_create_ops.create_task', { method: 'POST', schema: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, inputs: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' } });
+    }
+    if (typeof tk !== 'undefined' && typeof tk.registerRoute === 'function') {
+      tk.registerRoute('task_create_ops.create_task', 'task_create_ops.create_task.result');
+    }
   }
 
-  if (typeof tk.registerValidator === 'function') {
-    tk.registerValidator(function (payload, signal) {
-      if (payload === undefined || payload === null) return { ok: true };
-      if (typeof payload !== 'object' || Array.isArray(payload)) {
-        return { ok: false, error: 'Payload must be an object', status_code: 400 };
-      }
-      return { ok: true };
-    });
+  if (!__dashboardRegistered['note_write_ops.create_note']) {
+    __dashboardRegistered['note_write_ops.create_note'] = true;
+    if (typeof tk !== 'undefined' && typeof tk.registerEndpoint === 'function') {
+      tk.registerEndpoint('note_write_ops.create_note.result', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST', schema: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, inputs: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
+    }
+    if (typeof tk !== 'undefined' && typeof tk.registerRoute === 'function') {
+      tk.registerRoute('note_write_ops.create_note', 'note_write_ops.create_note.result');
+    }
+  }
+
+  if (!__dashboardRegistered['export_ops.export_all']) {
+    __dashboardRegistered['export_ops.export_all'] = true;
+    if (typeof tk !== 'undefined' && typeof tk.registerEndpoint === 'function') {
+      tk.registerEndpoint('export_ops.export_all.result', '/api/export', {}, 'export_ops.export_all', { method: 'GET', schema: {}, inputs: {} });
+    }
+    if (typeof tk !== 'undefined' && typeof tk.registerRoute === 'function') {
+      tk.registerRoute('export_ops.export_all', 'export_ops.export_all.result');
+    }
+  }
+
+  if (!window.__dashboardBridgeValidatorRegistered) {
+    window.__dashboardBridgeValidatorRegistered = true;
+    if (typeof tk !== 'undefined' && typeof tk.registerValidator === 'function') {
+      tk.registerValidator(function (payload, signal) {
+        if (payload === undefined || payload === null) return { ok: true };
+        if (typeof payload !== 'object' || Array.isArray(payload)) {
+          return { ok: false, error: 'Payload must be an object', status_code: 400 };
+        }
+        return { ok: true };
+      });
+    }
   }
 
   document.addEventListener('dashboard_ops.get_dashboard', async function (event) {

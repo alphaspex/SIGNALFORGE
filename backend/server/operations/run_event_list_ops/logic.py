@@ -59,20 +59,24 @@ def handle(inputs, transport):
         action = inputs.get('action')
     if action != 'list_run_events':
         return {'status_code': 400, 'error': 'unknown action'}
-    task_id = inputs.get('task_id')
+    def _norm(value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+    task_id = _norm(inputs.get('task_id'))
     if task_id is not None and (not _is_int(task_id) or task_id <= 0):
         return _error('task_id must be a positive integer')
-    type_value = inputs.get('type')
+    type_value = _norm(inputs.get('type'))
     if type_value is not None and type_value not in _VALID_TYPES:
         return _error('type must be one of: message, decision, tool_result, error, status_change')
-    severity = inputs.get('severity')
+    severity = _norm(inputs.get('severity'))
     if severity is not None and severity not in _VALID_SEVERITIES:
         return _error('severity must be one of: info, warning, error')
-    date_from = inputs.get('date_from')
+    date_from = _norm(inputs.get('date_from'))
     parsed_from = _parse_iso(date_from) if date_from is not None else None
     if date_from is not None and parsed_from is None:
         return _error('date_from must be a valid ISO-8601 date/datetime string')
-    date_to = inputs.get('date_to')
+    date_to = _norm(inputs.get('date_to'))
     parsed_to = _parse_iso(date_to) if date_to is not None else None
     if date_to is not None and parsed_to is None:
         return _error('date_to must be a valid ISO-8601 date/datetime string')
@@ -80,7 +84,7 @@ def handle(inputs, transport):
         return _error('date_from must be less than or equal to date_to')
     page, page_size = 1, 50
     for _name in ('page', 'page_size'):
-        _raw = inputs.get(_name)
+        _raw = _norm(inputs.get(_name))
         if _raw is None:
             continue
         if _is_int(_raw):

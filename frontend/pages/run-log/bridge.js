@@ -1,5 +1,7 @@
 (function () {
   if (typeof tk === 'undefined') return;
+  if (window.__runlogBridgeRegistered) return;
+  window.__runlogBridgeRegistered = true;
 
   if (typeof tk.registerEndpoint === 'function') {
     tk.registerEndpoint(
@@ -63,9 +65,12 @@
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
         var value = p[key];
-        if (value !== undefined && value !== null && value !== '') {
-          params.set(key, String(value));
+        if (value === undefined || value === null || value === '') continue;
+        if (typeof value === 'string') {
+          var trimmed = value.trim();
+          if (trimmed === '' || trimmed === 'all') continue;
         }
+        params.set(key, String(value));
       }
       var qs = params.toString();
       var url = '/api/run-events' + (qs ? '?' + qs : '');
@@ -76,7 +81,7 @@
       });
       statusCode = response.status || 500;
       var data = await response.json();
-      if (!response.ok) {
+      if (!response.ok || (data && typeof data.status_code === 'number' && data.status_code >= 400)) {
         var httpError = (data && data.error) ? String(data.error) : ('HTTP ' + statusCode);
         document.dispatchEvent(new CustomEvent('runlog:list-result', { detail: {
           items: [],

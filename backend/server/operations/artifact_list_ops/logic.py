@@ -59,13 +59,13 @@ def handle(inputs, transport):
         return {'status_code': 400, 'error': 'page must be >= 1'}
     arguments = {'page': page, 'page_size': 50}
     q = inputs.get('q')
-    if q is not None:
+    if q is not None and q != '':
         arguments['q'] = q
     task_id = inputs.get('task_id')
-    if task_id is not None:
+    if task_id is not None and task_id != '':
         arguments['task_id'] = task_id
     media_type = inputs.get('media_type')
-    if media_type is not None:
+    if media_type is not None and media_type != '':
         arguments['media_type'] = media_type
     call_db = transport.get('call_db') if isinstance(transport, dict) else None
     result = call_db('db/artifacts', 'list_artifacts', arguments)

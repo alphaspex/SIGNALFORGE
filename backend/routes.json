@@ -2459,9 +2459,7 @@
           "headers": null,
           "method": "DELETE",
           "route_id": "note_detail_ops.delete_note",
-          "schema": {
-            "id": "int"
-          },
+          "schema": {},
           "url": "/api/notes/{id}"
         },
         "note_detail_ops.get_note": {
@@ -2469,9 +2467,7 @@
           "headers": null,
           "method": "GET",
           "route_id": "note_detail_ops.get_note",
-          "schema": {
-            "id": "int"
-          },
+          "schema": {},
           "url": "/api/notes/{id}"
         },
         "note_list_ops.list_notes": {
@@ -2487,12 +2483,7 @@
           "headers": null,
           "method": "POST",
           "route_id": "note_write_ops.create_note",
-          "schema": {
-            "body": "string?",
-            "pinned": "boolean?",
-            "tags": "list?",
-            "title": "string"
-          },
+          "schema": {},
           "url": "/api/notes"
         },
         "note_write_ops.update_note": {
@@ -2500,13 +2491,7 @@
           "headers": null,
           "method": "PUT",
           "route_id": "note_write_ops.update_note",
-          "schema": {
-            "body": "string?",
-            "id": "int",
-            "pinned": "boolean?",
-            "tags": "list?",
-            "title": "string?"
-          },
+          "schema": {},
           "url": "/api/notes/{id}"
         }
       },
@@ -2876,46 +2861,46 @@
       "routes": [
         {
           "from": "task_list_ops.list_tasks",
-          "to": "task_list_ops.list_tasks"
+          "to": "task_list_ops.list_tasks_result"
         },
         {
           "from": "task_create_ops.create_task",
-          "to": "task_create_ops.create_task"
+          "to": "task_create_ops.create_task_result"
         },
         {
           "from": "task_detail_ops.get_task",
-          "to": "task_detail_ops.get_task"
+          "to": "task_detail_ops.get_task_result"
         },
         {
           "from": "task_detail_ops.update_task",
-          "to": "task_detail_ops.update_task"
+          "to": "task_detail_ops.update_task_result"
         },
         {
           "from": "task_delete_ops.delete_task",
-          "to": "task_delete_ops.delete_task"
+          "to": "task_delete_ops.delete_task_result"
         },
         {
           "from": "run_event_list_ops.list_run_events",
-          "to": "run_event_list_ops.list_run_events"
+          "to": "run_event_list_ops.list_run_events_result"
         },
         {
           "from": "run_event_create_ops.create_run_event",
-          "to": "run_event_create_ops.create_run_event"
+          "to": "run_event_create_ops.create_run_event_result"
         },
         {
           "from": "artifact_list_ops.list_artifacts",
-          "to": "artifact_list_ops.list_artifacts"
+          "to": "artifact_list_ops.list_artifacts_result"
         },
         {
           "from": "artifact_create_ops.create_artifact",
-          "to": "artifact_create_ops.create_artifact"
+          "to": "artifact_create_ops.create_artifact_result"
         },
         {
           "from": "note_list_ops.list_notes",
-          "to": "note_list_ops.list_notes"
+          "to": "note_list_ops.list_notes_result"
         }
       ]
     }
   },
-  "updated_at": "2026-12-28T11:31:49.518Z"
+  "updated_at": "2026-12-28T11:44:59.366Z"
 }

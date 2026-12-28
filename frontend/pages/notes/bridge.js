@@ -47,23 +47,24 @@
     return { ok: true };
   }
 
-  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_list_ops.list_notes', '/api/notes', { q: 'string?', tag: 'string?', pinned: 'any?', page: 'any?' }, 'notes:list-result', { method: 'GET' }); } catch (e) {} }
-  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_detail_ops.get_note', '/api/notes/{id}', { id: 'int' }, 'notes:detail-result', { method: 'GET' }); } catch (e) {} }
-  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'notes:create-result', { method: 'POST' }); } catch (e) {} }
-  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_write_ops.update_note', '/api/notes/{id}', { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'notes:update-result', { method: 'PUT' }); } catch (e) {} }
-  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_detail_ops.delete_note', '/api/notes/{id}', { id: 'int' }, 'notes:delete-result', { method: 'DELETE' }); } catch (e) {} }
+  window.__notesBridgeRegistered = window.__notesBridgeRegistered || {};
+  if (!window.__notesBridgeRegistered['endpoint:note_list_ops.list_notes']) { window.__notesBridgeRegistered['endpoint:note_list_ops.list_notes'] = true; if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_list_ops.list_notes', '/api/notes', { q: 'string?', tag: 'string?', pinned: 'any?', page: 'any?' }, 'notes:list-result', { method: 'GET' }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['endpoint:note_detail_ops.get_note']) { window.__notesBridgeRegistered['endpoint:note_detail_ops.get_note'] = true; if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_detail_ops.get_note', '/api/notes/{id}', { id: 'int' }, 'notes:detail-result', { method: 'GET' }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['endpoint:note_write_ops.create_note']) { window.__notesBridgeRegistered['endpoint:note_write_ops.create_note'] = true; if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'notes:create-result', { method: 'POST' }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['endpoint:note_write_ops.update_note']) { window.__notesBridgeRegistered['endpoint:note_write_ops.update_note'] = true; if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_write_ops.update_note', '/api/notes/{id}', { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'notes:update-result', { method: 'PUT' }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['endpoint:note_detail_ops.delete_note']) { window.__notesBridgeRegistered['endpoint:note_detail_ops.delete_note'] = true; if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_detail_ops.delete_note', '/api/notes/{id}', { id: 'int' }, 'notes:delete-result', { method: 'DELETE' }); } catch (e) {} } }
 
-  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_list_ops.list_notes', 'notes:list-result'); } catch (e) {} }
-  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_detail_ops.get_note', 'notes:detail-result'); } catch (e) {} }
-  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_write_ops.create_note', 'notes:create-result'); } catch (e) {} }
-  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_write_ops.update_note', 'notes:update-result'); } catch (e) {} }
-  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_detail_ops.delete_note', 'notes:delete-result'); } catch (e) {} }
+  if (!window.__notesBridgeRegistered['route:note_list_ops.list_notes']) { window.__notesBridgeRegistered['route:note_list_ops.list_notes'] = true; if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_list_ops.list_notes', 'notes:list-result'); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['route:note_detail_ops.get_note']) { window.__notesBridgeRegistered['route:note_detail_ops.get_note'] = true; if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_detail_ops.get_note', 'notes:detail-result'); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['route:note_write_ops.create_note']) { window.__notesBridgeRegistered['route:note_write_ops.create_note'] = true; if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_write_ops.create_note', 'notes:create-result'); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['route:note_write_ops.update_note']) { window.__notesBridgeRegistered['route:note_write_ops.update_note'] = true; if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_write_ops.update_note', 'notes:update-result'); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['route:note_detail_ops.delete_note']) { window.__notesBridgeRegistered['route:note_detail_ops.delete_note'] = true; if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_detail_ops.delete_note', 'notes:delete-result'); } catch (e) {} } }
 
-  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_list_ops.list_notes' ? validateList(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
-  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.get_note' ? validateId(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
-  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.create_note' ? validateCreate(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
-  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.update_note' ? validateUpdate(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
-  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.delete_note' ? validateId(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
+  if (!window.__notesBridgeRegistered['validator:note_list_ops.list_notes']) { window.__notesBridgeRegistered['validator:note_list_ops.list_notes'] = true; if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_list_ops.list_notes' ? validateList(unwrap(payload)) : { ok: true }; }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['validator:note_detail_ops.get_note']) { window.__notesBridgeRegistered['validator:note_detail_ops.get_note'] = true; if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.get_note' ? validateId(unwrap(payload)) : { ok: true }; }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['validator:note_write_ops.create_note']) { window.__notesBridgeRegistered['validator:note_write_ops.create_note'] = true; if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.create_note' ? validateCreate(unwrap(payload)) : { ok: true }; }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['validator:note_write_ops.update_note']) { window.__notesBridgeRegistered['validator:note_write_ops.update_note'] = true; if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.update_note' ? validateUpdate(unwrap(payload)) : { ok: true }; }); } catch (e) {} } }
+  if (!window.__notesBridgeRegistered['validator:note_detail_ops.delete_note']) { window.__notesBridgeRegistered['validator:note_detail_ops.delete_note'] = true; if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.delete_note' ? validateId(unwrap(payload)) : { ok: true }; }); } catch (e) {} } }
 
   async function request(url, options) {
     var res = await fetch(url, options);
@@ -81,6 +82,10 @@
     document.dispatchEvent(new CustomEvent(name, { detail: detail, bubbles: true, composed: true }));
   }
   function on(signal, handler) {
+    window.__notesBridgeRegistered = window.__notesBridgeRegistered || {};
+    var key = 'listener:' + signal;
+    if (window.__notesBridgeRegistered[key]) return;
+    window.__notesBridgeRegistered[key] = true;
     document.addEventListener(signal, function (event) { handler((event && event.detail) || {}); });
   }
 

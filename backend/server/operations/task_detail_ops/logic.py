@@ -16,8 +16,8 @@ RULES = {
         'id': 'must be a positive integer',
         'title': 'if present must be a non-empty string (stripped)',
         'description': 'if present must be a string (empty allowed)',
-        'status': "if present must be one of {'todo','in_progress','blocked','done'}",
-        'priority': "if present must be one of {'low','medium','high'}",
+        'status': "if present and non-empty must be one of {'backlog','queued','in_progress','blocked','done','cancelled'}; '', None, or omitted = no-change",
+        'priority': "if present and non-empty must be one of {'low','medium','high','urgent'}; '', None, or omitted = no-change",
         'tags': 'if present must be a list of non-empty strings, deduped preserving order',
         'tags_json': 'if present and tags absent must be JSON list of non-empty strings',
         'due_at': 'if present may be None or a non-empty string',
@@ -26,8 +26,8 @@ RULES = {
     'unknown_action': "{'status_code': 400, 'error': 'unknown action'}",
 }
 
-_VALID_STATUS = {'todo', 'in_progress', 'blocked', 'done'}
-_VALID_PRIORITY = {'low', 'medium', 'high'}
+_VALID_STATUS = {'backlog', 'queued', 'in_progress', 'blocked', 'done', 'cancelled'}
+_VALID_PRIORITY = {'low', 'medium', 'high', 'urgent'}
 
 
 def _now_iso():
@@ -159,14 +159,20 @@ def _handle_update_task(inputs, transport):
         updates['description'] = value
     if 'status' in inputs:
         value = inputs.get('status')
-        if not isinstance(value, str) or value not in _VALID_STATUS:
+        if value is None or value == '':
+            pass
+        elif not isinstance(value, str) or value not in _VALID_STATUS:
             return {'status_code': 400, 'error': 'invalid status'}
-        updates['status'] = value
+        else:
+            updates['status'] = value
     if 'priority' in inputs:
         value = inputs.get('priority')
-        if not isinstance(value, str) or value not in _VALID_PRIORITY:
+        if value is None or value == '':
+            pass
+        elif not isinstance(value, str) or value not in _VALID_PRIORITY:
             return {'status_code': 400, 'error': 'invalid priority'}
-        updates['priority'] = value
+        else:
+            updates['priority'] = value
     if 'tags' in inputs:
         value = inputs.get('tags')
         if not isinstance(value, list):
