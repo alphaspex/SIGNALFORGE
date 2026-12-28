@@ -36,8 +36,8 @@
       "--sh-accent": "#2f6fed",
       "--sh-brand": "Test",
       "--sh-gap": "2%",
-      "--sh-nav-height": "8%",
       "--sh-radius": "2%",
+      "--sh-nav-height": "8%",
       "--sh-z-nav": "100",
       "--sh-z-modal": "200"
     },
@@ -51,5 +51,5 @@
       "page-content"
     ]
   },
-  "updated_at": "2026-12-28T22:11:57.782Z"
+  "updated_at": "2026-12-28T22:15:08.038Z"
 }
