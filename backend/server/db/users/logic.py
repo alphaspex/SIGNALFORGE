@@ -5,7 +5,7 @@ OUTBOUND_BRIDGES = []
 ALLOWED_CALLERS = ['operations/auth', 'operations/profile']
 RULES = [
     'Read Postgres connection only via DATABASE_URL lazily inside handle.',
-    'Parameterized queries only with $1, $2 placeholders, never string-format SQL.',
+    'Parameterized queries only with %s placeholders, never string-format SQL.',
     'Never store plaintext password, only store provided password_hash.',
     'Never return password_hash except in users.get_by_email.',
     'users.get_by_email is only callable by operations/auth when caller is provided in transport.',
@@ -61,41 +61,38 @@ def handle(inputs, transport):
             return {"ok": False, "error": "invalid_input"}
     elif action == 'users.get_by_id':
         user_id = inputs.get('id')
-        if not isinstance(user_id, int) or isinstance(user_id, bool):
+        if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
             return {"ok": False, "error": "invalid_input"}
     try:
         database_url = os.environ['DATABASE_URL']
     except KeyError:
         return {"ok": False, "error": "db_error"}
     try:
-        import psycopg2
+        import psycopg
     except ImportError:
-        try:
-            import psycopg as psycopg2
-        except ImportError:
-            return {"ok": False, "error": "db_error"}
+        return {"ok": False, "error": "db_error"}
     conn = None
     cur = None
     try:
-        conn = psycopg2.connect(database_url)
+        conn = psycopg.connect(database_url)
         cur = conn.cursor()
         _init_schema(cur, conn)
         if action == 'users.create':
-            cur.execute("INSERT INTO users(email,password_hash) VALUES ($1,$2) RETURNING id,email,created_at", (inputs.get('email'), inputs.get('password_hash')))
+            cur.execute("INSERT INTO users(email,password_hash) VALUES (%s,%s) RETURNING id,email,created_at", (inputs.get('email'), inputs.get('password_hash')))
             row = cur.fetchone()
             conn.commit()
             if row is None:
                 return {"ok": False, "error": "db_error"}
             return {"ok": True, "data": {"id": row[0], "email": row[1], "created_at": _iso(row[2])}}
         elif action == 'users.get_by_email':
-            cur.execute("SELECT id,email,password_hash,created_at FROM users WHERE email=$1 LIMIT 1", (inputs.get('email'),))
+            cur.execute("SELECT id,email,password_hash,created_at FROM users WHERE email=%s LIMIT 1", (inputs.get('email'),))
             row = cur.fetchone()
             conn.commit()
             if row is None:
                 return {"ok": True, "data": None}
             return {"ok": True, "data": {"id": row[0], "email": row[1], "password_hash": row[2], "created_at": _iso(row[3])}}
         else:
-            cur.execute("SELECT id,email,created_at FROM users WHERE id=$1 LIMIT 1", (inputs.get('id'),))
+            cur.execute("SELECT id,email,created_at FROM users WHERE id=%s LIMIT 1", (inputs.get('id'),))
             row = cur.fetchone()
             conn.commit()
             if row is None:

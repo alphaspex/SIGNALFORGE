@@ -2,7 +2,7 @@
 // Endpoints copied verbatim from routes.json backend_http_routes.
 
 tk.registerEndpoint('profile-me', '/api/profile/me', {}, 'profile-me', { method: 'GET' });
-tk.registerEndpoint('profile-save', '/api/profile/save', { age: 'any', first_name: 'string', last_name: 'string', nickname: 'string' }, 'profile-save', { method: 'POST' });
+tk.registerEndpoint('profile-save', '/api/profile/save', { first_name: 'string', last_name: 'string', age: 'any', nickname: 'string' }, 'profile-save', { method: 'POST' });
 
 tk.registerRoute('request-profile-me', 'profile-me');
 tk.registerRoute('request-profile-save', 'profile-save');
@@ -73,7 +73,7 @@ tk.listen('request-profile-me', async function (payload) {
     return;
   }
   try {
-    var res = await bridgeInvoke('profile-me', { token: token }, token);
+    var res = await bridgeInvoke('profile-me', {}, token);
     var status = bridgeStatusOf(res, 200);
     var ok = bridgeOkOf(res, status);
     var body = bridgeBodyOf(res) || {};
@@ -122,8 +122,7 @@ tk.listen('request-profile-save', async function (payload) {
     first_name: payload.first_name,
     last_name: payload.last_name,
     age: parseInt(ageNum, 10),
-    nickname: payload.nickname,
-    token: token
+    nickname: payload.nickname
   };
   try {
     var res = await bridgeInvoke('profile-save', bodyPayload, token);
@@ -135,7 +134,6 @@ tk.listen('request-profile-save', async function (payload) {
     else if (res && res.error) error = res.error;
     else if (!ok) error = 'Request failed';
     tk.emit('profile-save-response', { ok: ok, status: status, body: body, error: error });
-    // profile-saved is primarily emitted by actions.js on save success; bridge only forwards the result above to avoid duplicate emission.
   } catch (err) {
     tk.emit('profile-save-response', { ok: false, status: 0, body: null, error: err && err.message ? err.message : String(err) });
   }

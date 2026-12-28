@@ -80,31 +80,31 @@
             "user_id": "int"
           },
           "outputs": {
-            "age": "int",
+            "age": "int?",
             "created_at": "string",
-            "first_name": "string",
+            "first_name": "string?",
             "id": "int",
-            "last_name": "string",
-            "nickname": "string",
+            "last_name": "string?",
+            "nickname": "string?",
             "updated_at": "string",
             "user_id": "int"
           }
         },
         "profiles.upsert_by_user_id": {
           "inputs": {
-            "age": "int",
-            "first_name": "string",
-            "last_name": "string",
-            "nickname": "string",
+            "age": "any?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
             "user_id": "int"
           },
           "outputs": {
-            "age": "int",
+            "age": "int?",
             "created_at": "string",
-            "first_name": "string",
+            "first_name": "string?",
             "id": "int",
-            "last_name": "string",
-            "nickname": "string",
+            "last_name": "string?",
+            "nickname": "string?",
             "updated_at": "string",
             "user_id": "int"
           }
@@ -121,22 +121,22 @@
       "feeds": "db/profiles",
       "http_route_ids": [],
       "inputs": {
-        "age": "int",
-        "first_name": "string",
-        "last_name": "string",
-        "nickname": "string",
+        "age": "any?",
+        "first_name": "string?",
+        "last_name": "string?",
+        "nickname": "string?",
         "user_id": "int"
       },
       "kind": "db",
       "name": "profiles",
       "outbound_bridges": [],
       "outputs": {
-        "age": "int",
+        "age": "int?",
         "created_at": "string",
-        "first_name": "string",
+        "first_name": "string?",
         "id": "int",
-        "last_name": "string",
-        "nickname": "string",
+        "last_name": "string?",
+        "nickname": "string?",
         "updated_at": "string",
         "user_id": "int"
       }
@@ -343,7 +343,10 @@
           "headers": null,
           "method": "POST",
           "route_id": "auth-login",
-          "schema": {},
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
           "url": "/api/auth/login"
         },
         "auth-register": {
@@ -351,7 +354,10 @@
           "headers": null,
           "method": "POST",
           "route_id": "auth-register",
-          "schema": {},
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
           "url": "/api/auth/register"
         }
       },
@@ -381,7 +387,12 @@
           "headers": null,
           "method": "POST",
           "route_id": "profile-save",
-          "schema": {},
+          "schema": {
+            "age": "any",
+            "first_name": "string",
+            "last_name": "string",
+            "nickname": "string"
+          },
           "url": "/api/profile/save"
         }
       },
@@ -401,5 +412,5 @@
       "routes": []
     }
   },
-  "updated_at": "2026-12-28T19:32:32.835Z"
+  "updated_at": "2026-12-28T19:38:17.302Z"
 }

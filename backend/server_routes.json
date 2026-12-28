@@ -58,31 +58,31 @@
             "user_id": "int"
           },
           "outputs": {
-            "age": "int",
+            "age": "int?",
             "created_at": "string",
-            "first_name": "string",
+            "first_name": "string?",
             "id": "int",
-            "last_name": "string",
-            "nickname": "string",
+            "last_name": "string?",
+            "nickname": "string?",
             "updated_at": "string",
             "user_id": "int"
           }
         },
         "profiles.upsert_by_user_id": {
           "inputs": {
-            "age": "int",
-            "first_name": "string",
-            "last_name": "string",
-            "nickname": "string",
+            "age": "any?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
             "user_id": "int"
           },
           "outputs": {
-            "age": "int",
+            "age": "int?",
             "created_at": "string",
-            "first_name": "string",
+            "first_name": "string?",
             "id": "int",
-            "last_name": "string",
-            "nickname": "string",
+            "last_name": "string?",
+            "nickname": "string?",
             "updated_at": "string",
             "user_id": "int"
           }
@@ -91,19 +91,19 @@
       "data": [],
       "db_calls": [],
       "inputs": {
-        "age": "int",
-        "first_name": "string",
-        "last_name": "string",
-        "nickname": "string",
+        "age": "any?",
+        "first_name": "string?",
+        "last_name": "string?",
+        "nickname": "string?",
         "user_id": "int"
       },
       "outputs": {
-        "age": "int",
+        "age": "int?",
         "created_at": "string",
-        "first_name": "string",
+        "first_name": "string?",
         "id": "int",
-        "last_name": "string",
-        "nickname": "string",
+        "last_name": "string?",
+        "nickname": "string?",
         "updated_at": "string",
         "user_id": "int"
       }
