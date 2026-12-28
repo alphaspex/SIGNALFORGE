@@ -5,7 +5,9 @@
   function showToast(message, type) {
     if (typeof document === 'undefined' || typeof CustomEvent === 'undefined') return;
     document.dispatchEvent(new CustomEvent('sh-toast', {
-      detail: { message: String(message || 'Request failed'), type: String(type || 'error') }
+      detail: { message: String(message || 'Request failed'), type: String(type || 'error') },
+      bubbles: true,
+      composed: true
     }));
   }
 
@@ -39,14 +41,14 @@
     return { ok: true };
   }
 
-  tk.registerEndpoint('profile_ops.get_profile', '/api/profile', { schema: {}, inputs: {}, outputs: { id: 'int?', name: 'string?', description: 'string?', created_at: 'string?' } }, 'profile_ops.get_profile', { method: 'GET' });
   tk.registerEndpoint('health_ops.get_health', '/health', { schema: {}, inputs: {}, outputs: { status: 'string' } }, 'health_ops.get_health', { method: 'GET' });
-  tk.registerEndpoint('search_ops.search', '/api/search', { schema: { q: 'string' }, inputs: { q: 'string' }, outputs: { tasks: 'list?', notes: 'list?', artifacts: 'list?', status_code: 'int', error: 'string?' } }, 'search_ops.search', { method: 'GET' });
+  tk.registerEndpoint('profile_ops.get_profile', '/api/profile', { schema: {}, inputs: {}, outputs: { id: 'int?', name: 'string?', description: 'string?', created_at: 'string?' } }, 'profile_ops.get_profile', { method: 'GET' });
   tk.registerEndpoint('settings_ops.get_settings', '/api/settings', { schema: {}, inputs: {}, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.get_settings', { method: 'GET' });
   tk.registerEndpoint('settings_ops.update_settings', '/api/settings', { schema: { theme: 'string?', density: 'string?' }, inputs: { theme: 'string?', density: 'string?' }, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.update_settings', { method: 'PUT' });
+  tk.registerEndpoint('search_ops.search', '/api/search', { schema: { q: 'string' }, inputs: { q: 'string' }, outputs: { tasks: 'list?', notes: 'list?', artifacts: 'list?', status_code: 'int', error: 'string?' } }, 'search_ops.search', { method: 'GET' });
 
-  tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
   tk.registerRoute('health_ops.get_health', 'health_ops.get_health');
+  tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
   tk.registerRoute('search_ops.search', 'search_ops.search');
   tk.registerRoute('settings_ops.get_settings', 'settings_ops.get_settings');
   tk.registerRoute('settings_ops.update_settings', 'settings_ops.update_settings');
@@ -68,11 +70,19 @@
         showToast('At least one of theme or density is required', 'error');
         return { ok: false, error: 'require_at_least_one_of_theme_density', retryable: true };
       }
-      if (hasTheme && (typeof p.theme !== 'string' || ['light', 'dark', 'system'].indexOf(p.theme) === -1)) {
+      if (hasTheme && typeof p.theme !== 'string') {
+        showToast('Theme must be a string', 'error');
+        return { ok: false, error: 'reject_non_string_values', retryable: true };
+      }
+      if (hasDensity && typeof p.density !== 'string') {
+        showToast('Density must be a string', 'error');
+        return { ok: false, error: 'reject_non_string_values', retryable: true };
+      }
+      if (hasTheme && ['light', 'dark', 'system'].indexOf(p.theme) === -1) {
         showToast('Theme must be light, dark, or system', 'error');
         return { ok: false, error: 'theme_in_light_dark_system', retryable: true };
       }
-      if (hasDensity && (typeof p.density !== 'string' || ['comfortable', 'compact'].indexOf(p.density) === -1)) {
+      if (hasDensity && ['comfortable', 'compact'].indexOf(p.density) === -1) {
         showToast('Density must be comfortable or compact', 'error');
         return { ok: false, error: 'density_in_comfortable_compact', retryable: true };
       }

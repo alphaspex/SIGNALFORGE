@@ -26,7 +26,7 @@
       status_code: typeof statusCode === "number" ? statusCode : 0
     };
     if (isList) payload.items = [];
-    tk.emit(signal, payload);
+    document.dispatchEvent(new CustomEvent(signal, { detail: payload }));
   }
 
   async function request(signal, url, options, isList) {
@@ -39,12 +39,12 @@
         if (!payload.error) payload.error = "Request failed with status " + res.status;
         if (payload.status_code === undefined) payload.status_code = res.status;
         if (isList && !Array.isArray(payload.items)) payload.items = [];
-        tk.emit(signal, payload);
+        document.dispatchEvent(new CustomEvent(signal, { detail: payload }));
         return;
       }
       var out = Object.assign({}, data);
       if (out.status_code === undefined) out.status_code = res.status;
-      tk.emit(signal, out);
+      document.dispatchEvent(new CustomEvent(signal, { detail: out }));
     } catch (err) {
       emitError(signal, err, 0, isList);
     }
@@ -81,59 +81,69 @@
   tk.registerRoute("artifact_create_ops.create_artifact", "artifact_create_ops.create_artifact");
   tk.registerRoute("note_list_ops.list_notes", "note_list_ops.list_notes");
 
-  tk.listen("task_list_ops.list_tasks", function (payload) {
+  document.addEventListener("task_list_ops.list_tasks", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/tasks" + qs(p, ["q", "status", "priority", "tag", "due_state", "sort", "page"]);
     request("task_list_ops.list_tasks", url, { method: "GET" }, true);
   });
 
-  tk.listen("task_create_ops.create_task", function (payload) {
+  document.addEventListener("task_create_ops.create_task", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var body = pick(payload || {}, ["title", "description", "status", "priority", "tags", "due_at"]);
     request("task_create_ops.create_task", "/api/tasks", jsonOptions("POST", body), false);
   });
 
-  tk.listen("task_detail_ops.get_task", function (payload) {
+  document.addEventListener("task_detail_ops.get_task", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/tasks/" + encodeURIComponent(p.id);
     request("task_detail_ops.get_task", url, { method: "GET" }, false);
   });
 
-  tk.listen("task_detail_ops.update_task", function (payload) {
+  document.addEventListener("task_detail_ops.update_task", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/tasks/" + encodeURIComponent(p.id);
     var body = pick(p, ["title", "description", "status", "priority", "tags", "due_at"]);
     request("task_detail_ops.update_task", url, jsonOptions("PUT", body), false);
   });
 
-  tk.listen("task_delete_ops.delete_task", function (payload) {
+  document.addEventListener("task_delete_ops.delete_task", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/tasks/" + encodeURIComponent(p.id);
     request("task_delete_ops.delete_task", url, { method: "DELETE" }, false);
   });
 
-  tk.listen("run_event_list_ops.list_run_events", function (payload) {
+  document.addEventListener("run_event_list_ops.list_run_events", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/run-events" + qs(p, ["task_id", "type", "severity", "date_from", "date_to", "page"]);
     request("run_event_list_ops.list_run_events", url, { method: "GET" }, true);
   });
 
-  tk.listen("run_event_create_ops.create_run_event", function (payload) {
+  document.addEventListener("run_event_create_ops.create_run_event", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var body = pick(payload || {}, ["task_id", "type", "content", "severity"]);
     request("run_event_create_ops.create_run_event", "/api/run-events", jsonOptions("POST", body), false);
   });
 
-  tk.listen("artifact_list_ops.list_artifacts", function (payload) {
+  document.addEventListener("artifact_list_ops.list_artifacts", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/artifacts" + qs(p, ["q", "media_type", "task_id", "page"]);
     request("artifact_list_ops.list_artifacts", url, { method: "GET" }, true);
   });
 
-  tk.listen("artifact_create_ops.create_artifact", function (payload) {
+  document.addEventListener("artifact_create_ops.create_artifact", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var body = pick(payload || {}, ["name", "text_content", "media_type", "task_id"]);
     request("artifact_create_ops.create_artifact", "/api/artifacts", jsonOptions("POST", body), false);
   });
 
-  tk.listen("note_list_ops.list_notes", function (payload) {
+  document.addEventListener("note_list_ops.list_notes", function (event) {
+    var payload = event && event.detail ? event.detail : {};
     var p = payload || {};
     var url = "/api/notes" + qs(p, ["q", "tag", "pinned", "page"]);
     request("note_list_ops.list_notes", url, { method: "GET" }, true);

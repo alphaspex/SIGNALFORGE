@@ -46,9 +46,8 @@
     return value !== undefined && value !== null && value !== '';
   }
 
-  if (!hasTk() || typeof tk.listen !== 'function') return;
-
-  tk.listen('artifact_list_ops.list_artifacts', async function (payload) {
+  document.addEventListener('artifact_list_ops.list_artifacts', async function (event) {
+    var payload = (event && event.detail) || {};
     var p = payload || {};
     try {
       var params = new URLSearchParams();
@@ -62,7 +61,7 @@
       var body = await parseJsonSafe(response);
       var statusCode = deriveStatus(body, response);
       if (!response.ok && !Array.isArray(body.items)) {
-        tk.emit('artifact_list_ops.list_artifacts_result', {
+        document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts_result', { detail: {
           items: [],
           page: p.page || 1,
           page_size: 0,
@@ -70,13 +69,13 @@
           total: 0,
           status_code: statusCode || 500,
           error: errorMessage(null, body, response)
-        });
+        } }));
         return;
       }
       var result = Object.assign({}, body, { status_code: statusCode });
-      tk.emit('artifact_list_ops.list_artifacts_result', result);
+      document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts_result', { detail: result }));
     } catch (err) {
-      tk.emit('artifact_list_ops.list_artifacts_result', {
+      document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts_result', { detail: {
         items: [],
         page: p.page || 1,
         page_size: 0,
@@ -84,11 +83,12 @@
         total: 0,
         status_code: 500,
         error: errorMessage(err, null, null)
-      });
+      } }));
     }
   });
 
-  tk.listen('artifact_create_ops.create_artifact', async function (payload) {
+  document.addEventListener('artifact_create_ops.create_artifact', async function (event) {
+    var payload = (event && event.detail) || {};
     var p = payload || {};
     try {
       var requestBody = { name: p.name, text_content: p.text_content };
@@ -104,16 +104,17 @@
       var statusCode = deriveStatus(body, response);
       var result = Object.assign({}, body, { status_code: statusCode });
       if (!response.ok && !result.error) result.error = errorMessage(null, body, response);
-      tk.emit('artifact_create_ops.create_artifact_result', result);
+      document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact_result', { detail: result }));
     } catch (err) {
-      tk.emit('artifact_create_ops.create_artifact_result', {
+      document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact_result', { detail: {
         status_code: 500,
         error: errorMessage(err, null, null)
-      });
+      } }));
     }
   });
 
-  tk.listen('artifact_detail_ops.get_artifact', async function (payload) {
+  document.addEventListener('artifact_detail_ops.get_artifact', async function (event) {
+    var payload = (event && event.detail) || {};
     var p = payload || {};
     try {
       var url = '/api/artifacts/' + encodeURIComponent(p.id);
@@ -122,16 +123,17 @@
       var statusCode = deriveStatus(body, response);
       var result = Object.assign({}, body, { status_code: statusCode });
       if (!response.ok && !result.error) result.error = errorMessage(null, body, response);
-      tk.emit('artifact_detail_ops.get_artifact_result', result);
+      document.dispatchEvent(new CustomEvent('artifact_detail_ops.get_artifact_result', { detail: result }));
     } catch (err) {
-      tk.emit('artifact_detail_ops.get_artifact_result', {
+      document.dispatchEvent(new CustomEvent('artifact_detail_ops.get_artifact_result', { detail: {
         status_code: 500,
         error: errorMessage(err, null, null)
-      });
+      } }));
     }
   });
 
-  tk.listen('artifact_detail_ops.delete_artifact', async function (payload) {
+  document.addEventListener('artifact_detail_ops.delete_artifact', async function (event) {
+    var payload = (event && event.detail) || {};
     var p = payload || {};
     try {
       var url = '/api/artifacts/' + encodeURIComponent(p.id);
@@ -140,12 +142,12 @@
       var statusCode = deriveStatus(body, response);
       var result = Object.assign({}, body, { status_code: statusCode });
       if (!response.ok && !result.error) result.error = errorMessage(null, body, response);
-      tk.emit('artifact_detail_ops.delete_artifact_result', result);
+      document.dispatchEvent(new CustomEvent('artifact_detail_ops.delete_artifact_result', { detail: result }));
     } catch (err) {
-      tk.emit('artifact_detail_ops.delete_artifact_result', {
+      document.dispatchEvent(new CustomEvent('artifact_detail_ops.delete_artifact_result', { detail: {
         status_code: 500,
         error: errorMessage(err, null, null)
-      });
+      } }));
     }
   });
 })();

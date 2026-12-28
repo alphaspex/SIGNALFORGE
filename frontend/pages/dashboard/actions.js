@@ -16,11 +16,10 @@
   }
 
   function listen(name, handler) {
-    if (tk && typeof tk.listen === 'function') {
-      tk.listen(name, handler);
-    } else if (tk && typeof tk.on === 'function') {
-      tk.on(name, handler);
-    }
+    document.addEventListener(name, function (event) {
+      var payload = (event && event.detail) || {};
+      handler(payload);
+    });
   }
 
   function getState(key) {
@@ -38,12 +37,8 @@
 
   function emit(signal, payload) {
     try {
-      var r = tk.emit(signal, payload || {});
-      if (r && typeof r.catch === 'function') r.catch(function () {});
-      return r;
-    } catch (e) {
-      return undefined;
-    }
+      document.dispatchEvent(new CustomEvent(signal, { detail: payload || {}, bubbles: true, composed: true }));
+    } catch (e) {}
   }
 
   function toast(message, type) {
@@ -317,12 +312,17 @@
   }
 
   function wireListens() {
-    listen('sh-refresh-data', function () {
+    document.addEventListener('sh-refresh-data', function (event) {
+      var payload = (event && event.detail) || {};
       applyState();
       reload();
     });
-    listen('sh-open-new-task', function () { openDialog(); });
-    listen('sh-theme-change', function (payload) {
+    document.addEventListener('sh-open-new-task', function (event) {
+      var payload = (event && event.detail) || {};
+      openDialog();
+    });
+    document.addEventListener('sh-theme-change', function (event) {
+      var payload = (event && event.detail) || {};
       var d = dataOf(payload);
       var theme = d && d.theme ? String(d.theme) : '';
       if (theme) setState('theme', theme);
@@ -332,7 +332,8 @@
       var topbar = document.querySelector('sh-topbar');
       if (topbar && theme) topbar.setAttribute('theme', theme);
     });
-    listen('sh-global-search', function (payload) {
+    document.addEventListener('sh-global-search', function (event) {
+      var payload = (event && event.detail) || {};
       var d = dataOf(payload);
       var query = d && d.query !== undefined ? String(d.query) : '';
       setState('global_search_query', query);
@@ -341,12 +342,17 @@
       if (topbar) topbar.setAttribute('query', query);
       applySearchFilter(query);
     });
-    listen('dashboard_ops.get_dashboard.result', function (payload) { render(payload); });
-    listen('dashboard_ops.get_dashboard.error', function (payload) {
+    document.addEventListener('dashboard_ops.get_dashboard.result', function (event) {
+      var payload = (event && event.detail) || {};
+      render(payload);
+    });
+    document.addEventListener('dashboard_ops.get_dashboard.error', function (event) {
+      var payload = (event && event.detail) || {};
       setLoading(false);
       showError(errorMessage(payload, 'Failed to load dashboard.'));
     });
-    listen('task_create_ops.create_task.result', function (payload) {
+    document.addEventListener('task_create_ops.create_task.result', function (event) {
+      var payload = (event && event.detail) || {};
       var d = dataOf(payload);
       if ((d && d.error) || (d && typeof d.status_code === 'number' && d.status_code >= 400)) {
         toast(errorMessage(d, 'Failed to create task.'), 'error');
@@ -358,10 +364,12 @@
       toast('Task created', 'success');
       reload();
     });
-    listen('task_create_ops.create_task.error', function (payload) {
+    document.addEventListener('task_create_ops.create_task.error', function (event) {
+      var payload = (event && event.detail) || {};
       toast(errorMessage(payload, 'Failed to create task.'), 'error');
     });
-    listen('note_write_ops.create_note.result', function (payload) {
+    document.addEventListener('note_write_ops.create_note.result', function (event) {
+      var payload = (event && event.detail) || {};
       var d = dataOf(payload);
       if ((d && d.error) || (d && typeof d.status_code === 'number' && d.status_code >= 400)) {
         toast(errorMessage(d, 'Failed to create note.'), 'error');
@@ -370,10 +378,12 @@
       toast('Note created', 'success');
       emit('sh-navigate', { page: 'notes' });
     });
-    listen('note_write_ops.create_note.error', function (payload) {
+    document.addEventListener('note_write_ops.create_note.error', function (event) {
+      var payload = (event && event.detail) || {};
       toast(errorMessage(payload, 'Failed to create note.'), 'error');
     });
-    listen('export_ops.export_all.result', function (payload) {
+    document.addEventListener('export_ops.export_all.result', function (event) {
+      var payload = (event && event.detail) || {};
       var btn = byId('quick-export');
       if (btn) btn.disabled = false;
       var d = dataOf(payload);
@@ -394,7 +404,8 @@
       } catch (e) {}
       toast('Export downloaded', 'success');
     });
-    listen('export_ops.export_all.error', function (payload) {
+    document.addEventListener('export_ops.export_all.error', function (event) {
+      var payload = (event && event.detail) || {};
       var btn = byId('quick-export');
       if (btn) btn.disabled = false;
       toast(errorMessage(payload, 'Export failed.'), 'error');
@@ -404,12 +415,5 @@
   applyState();
   wireButtons();
   wireListens();
-  try {
-    if (tk && typeof tk.onState === 'function') {
-      ['theme', 'density', 'global_search_query', 'agent_profile', 'health_status'].forEach(function (key) {
-        tk.onState(key, function () { applyState(); });
-      });
-    }
-  } catch (e) {}
   reload();
 })();

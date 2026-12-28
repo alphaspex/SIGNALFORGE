@@ -50,8 +50,8 @@
     return { ok: true };
   });
 
-  tk.listen('run_event_list_ops.list_run_events', async function (payload) {
-    var p = payload || {};
+  document.addEventListener('run_event_list_ops.list_run_events', async function (event) {
+    var p = (event && event.detail) || {};
     var statusCode = 500;
     try {
       var params = new URLSearchParams();
@@ -74,7 +74,7 @@
       var data = await response.json();
       if (!response.ok) {
         var httpError = (data && data.error) ? String(data.error) : ('HTTP ' + statusCode);
-        tk.emit('runlog:list-result', {
+        document.dispatchEvent(new CustomEvent('runlog:list-result', { detail: {
           items: [],
           page: p.page || 1,
           page_size: 0,
@@ -82,11 +82,11 @@
           total: 0,
           status_code: statusCode,
           error: httpError
-        });
+        } }));
         return;
       }
       var items = Array.isArray(data.items) ? data.items : [];
-      tk.emit('runlog:list-result', {
+      document.dispatchEvent(new CustomEvent('runlog:list-result', { detail: {
         items: items,
         page: data.page !== undefined ? data.page : (p.page || 1),
         page_size: data.page_size !== undefined ? data.page_size : 0,
@@ -94,10 +94,10 @@
         total: data.total !== undefined ? data.total : 0,
         status_code: data.status_code !== undefined ? data.status_code : statusCode,
         error: data.error !== undefined ? data.error : undefined
-      });
+      } }));
     } catch (err) {
       var message = err && err.message ? String(err.message) : String(err || 'Request failed');
-      tk.emit('runlog:list-result', {
+      document.dispatchEvent(new CustomEvent('runlog:list-result', { detail: {
         items: [],
         page: p.page || 1,
         page_size: 0,
@@ -105,7 +105,7 @@
         total: 0,
         status_code: statusCode || 500,
         error: message
-      });
+      } }));
     }
   });
 })();

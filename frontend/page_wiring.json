@@ -371,20 +371,20 @@
     },
     "routes": [
       {
-        "from": "profile_ops.get_profile",
-        "to": "profile_ops.get_profile:result"
-      },
-      {
-        "from": "profile_ops.update_profile",
-        "to": "profile_ops.update_profile:result"
-      },
-      {
         "from": "settings_ops.get_settings",
         "to": "settings_ops.get_settings:result"
       },
       {
         "from": "settings_ops.update_settings",
         "to": "settings_ops.update_settings:result"
+      },
+      {
+        "from": "profile_ops.get_profile",
+        "to": "profile_ops.get_profile:result"
+      },
+      {
+        "from": "profile_ops.update_profile",
+        "to": "profile_ops.update_profile:result"
       },
       {
         "from": "export_ops.export_all",
@@ -405,16 +405,6 @@
     ],
     "rules": [
       {
-        "route_id": "profile_ops.get_profile",
-        "rule": "no body",
-        "signal": "profile_ops.get_profile"
-      },
-      {
-        "route_id": "profile_ops.update_profile",
-        "rule": "name and description optional strings",
-        "signal": "profile_ops.update_profile"
-      },
-      {
         "route_id": "settings_ops.get_settings",
         "rule": "no body",
         "signal": "settings_ops.get_settings"
@@ -423,6 +413,16 @@
         "route_id": "settings_ops.update_settings",
         "rule": "theme and density optional strings",
         "signal": "settings_ops.update_settings"
+      },
+      {
+        "route_id": "profile_ops.get_profile",
+        "rule": "no body",
+        "signal": "profile_ops.get_profile"
+      },
+      {
+        "route_id": "profile_ops.update_profile",
+        "rule": "name and description optional strings",
+        "signal": "profile_ops.update_profile"
       },
       {
         "route_id": "export_ops.export_all",
@@ -496,12 +496,12 @@
     },
     "routes": [
       {
-        "from": "profile_ops.get_profile",
-        "to": "profile_ops.get_profile"
-      },
-      {
         "from": "health_ops.get_health",
         "to": "health_ops.get_health"
+      },
+      {
+        "from": "profile_ops.get_profile",
+        "to": "profile_ops.get_profile"
       },
       {
         "from": "search_ops.search",

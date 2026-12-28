@@ -2632,20 +2632,20 @@
       },
       "routes": [
         {
-          "from": "profile_ops.get_profile",
-          "to": "profile_ops.get_profile:result"
-        },
-        {
-          "from": "profile_ops.update_profile",
-          "to": "profile_ops.update_profile:result"
-        },
-        {
           "from": "settings_ops.get_settings",
           "to": "settings_ops.get_settings:result"
         },
         {
           "from": "settings_ops.update_settings",
           "to": "settings_ops.update_settings:result"
+        },
+        {
+          "from": "profile_ops.get_profile",
+          "to": "profile_ops.get_profile:result"
+        },
+        {
+          "from": "profile_ops.update_profile",
+          "to": "profile_ops.update_profile:result"
         },
         {
           "from": "export_ops.export_all",
@@ -2715,12 +2715,12 @@
       },
       "routes": [
         {
-          "from": "profile_ops.get_profile",
-          "to": "profile_ops.get_profile"
-        },
-        {
           "from": "health_ops.get_health",
           "to": "health_ops.get_health"
+        },
+        {
+          "from": "profile_ops.get_profile",
+          "to": "profile_ops.get_profile"
         },
         {
           "from": "search_ops.search",
@@ -2917,5 +2917,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T11:10:50.794Z"
+  "updated_at": "2026-12-28T11:19:31.285Z"
 }

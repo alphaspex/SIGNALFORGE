@@ -27,7 +27,7 @@
   var previewValid = false;
 
   function toast(message, type) {
-    try { tk.emit('sh-toast', { message: String(message || ''), type: String(type || 'info') }); } catch (e) {}
+    document.dispatchEvent(new CustomEvent('sh-toast', { detail: { message: String(message || ''), type: String(type || 'info') }, bubbles: true, composed: true }));
   }
 
   function showError(msg) {
@@ -99,8 +99,8 @@
 
   function loadInitial() {
     hideError();
-    try { tk.emit('profile_ops.get_profile', {}); } catch (e) {}
-    try { tk.emit('settings_ops.get_settings', {}); } catch (e) {}
+    document.dispatchEvent(new CustomEvent('profile_ops.get_profile', { detail: {}, bubbles: true, composed: true }));
+    document.dispatchEvent(new CustomEvent('settings_ops.get_settings', { detail: {}, bubbles: true, composed: true }));
   }
 
   function emitUpdateSettings() {
@@ -108,7 +108,7 @@
     var density = densitySelect ? densitySelect.value : '';
     applyThemeDensity(theme, density);
     setDisabled(settingsSaveBtn, true);
-    try { tk.emit('settings_ops.update_settings', { theme: theme, density: density }); } catch (e) { setDisabled(settingsSaveBtn, false); }
+    document.dispatchEvent(new CustomEvent('settings_ops.update_settings', { detail: { theme: theme, density: density }, bubbles: true, composed: true }));
   }
 
   function formatCountsErrors(obj) {
@@ -128,7 +128,6 @@
     return lines.join('\n');
   }
 
-  // Initial state from shared state
   try {
     var initTheme = tk.getState('theme');
     var initDensity = tk.getState('density');
@@ -144,8 +143,8 @@
 
   if (importConfirmBtn) importConfirmBtn.disabled = true;
 
-  // Listens
-  tk.listen('profile_ops.get_profile:result', function (payload) {
+  document.addEventListener('profile_ops.get_profile:result', function (event) {
+    var payload = event.detail || {};
     if (isErrorResult(payload)) { handleErrorResult(payload); return; }
     hideError();
     var profile = unwrap(payload, ['profile', 'agent_profile']);
@@ -156,7 +155,8 @@
     }
   });
 
-  tk.listen('profile_ops.update_profile:result', function (payload) {
+  document.addEventListener('profile_ops.update_profile:result', function (event) {
+    var payload = event.detail || {};
     setDisabled(profileSaveBtn, false);
     if (isErrorResult(payload)) { handleErrorResult(payload); return; }
     hideError();
@@ -171,14 +171,16 @@
     toast('Profile saved.', 'success');
   });
 
-  tk.listen('settings_ops.get_settings:result', function (payload) {
+  document.addEventListener('settings_ops.get_settings:result', function (event) {
+    var payload = event.detail || {};
     if (isErrorResult(payload)) { handleErrorResult(payload); return; }
     hideError();
     var settings = unwrap(payload, ['settings']);
     if (settings && typeof settings === 'object') applySettings(settings.theme, settings.density);
   });
 
-  tk.listen('settings_ops.update_settings:result', function (payload) {
+  document.addEventListener('settings_ops.update_settings:result', function (event) {
+    var payload = event.detail || {};
     setDisabled(settingsSaveBtn, false);
     if (isErrorResult(payload)) { handleErrorResult(payload); return; }
     hideError();
@@ -191,7 +193,8 @@
     toast('Settings saved.', 'success');
   });
 
-  tk.listen('export_ops.export_all:result', function (payload) {
+  document.addEventListener('export_ops.export_all:result', function (event) {
+    var payload = event.detail || {};
     setDisabled(exportBtn, false);
     if (isErrorResult(payload)) { handleErrorResult(payload); return; }
     hideError();
@@ -222,7 +225,8 @@
     }
   });
 
-  tk.listen('import_ops.preview_import:result', function (payload) {
+  document.addEventListener('import_ops.preview_import:result', function (event) {
+    var payload = event.detail || {};
     setDisabled(importPreviewBtn, false);
     if (isErrorResult(payload)) {
       handleErrorResult(payload);
@@ -233,7 +237,6 @@
     }
     hideError();
     var result = unwrap(payload, ['preview', 'result']);
-    // valid may be on payload directly
     var valid = false;
     if (payload && typeof payload.valid !== 'undefined') valid = payload.valid === true;
     else if (result && typeof result.valid !== 'undefined') valid = result.valid === true;
@@ -245,7 +248,8 @@
     if (importConfirmBtn) importConfirmBtn.disabled = !(valid === true && pendingImportDocument);
   });
 
-  tk.listen('import_ops.import_document:result', function (payload) {
+  document.addEventListener('import_ops.import_document:result', function (event) {
+    var payload = event.detail || {};
     setDisabled(importCancelBtn, false);
     if (isErrorResult(payload)) {
       handleErrorResult(payload);
@@ -265,7 +269,8 @@
     toast('Import complete.', 'success');
   });
 
-  tk.listen('reset_ops.reset_all:result', function (payload) {
+  document.addEventListener('reset_ops.reset_all:result', function (event) {
+    var payload = event.detail || {};
     setDisabled(resetBtn, false);
     setDisabled(resetDialogConfirmBtn, false);
     if (isErrorResult(payload)) { handleErrorResult(payload); return; }
@@ -274,9 +279,10 @@
     toast('Reset complete.', 'success');
   });
 
-  tk.listen('sh-refresh-data', function () { loadInitial(); });
+  document.addEventListener('sh-refresh-data', function (event) { loadInitial(); });
 
-  tk.listen('sh-theme-change', function (payload) {
+  document.addEventListener('sh-theme-change', function (event) {
+    var payload = event.detail || {};
     var theme = '';
     if (payload && typeof payload === 'object') {
       theme = payload.theme || payload.value || (payload.detail && payload.detail.theme) || '';
@@ -286,14 +292,13 @@
     applyThemeDensity(theme, densitySelect ? densitySelect.value : '');
   });
 
-  // DOM bindings
   if (settingsRetry) settingsRetry.addEventListener('click', function () { hideError(); loadInitial(); });
 
   if (profileSaveBtn) profileSaveBtn.addEventListener('click', function () {
     var name = profileNameInput ? profileNameInput.value.trim() : '';
     var description = profileDescriptionInput ? profileDescriptionInput.value.trim() : '';
     setDisabled(profileSaveBtn, true);
-    try { tk.emit('profile_ops.update_profile', { name: name, description: description }); } catch (e) { setDisabled(profileSaveBtn, false); }
+    document.dispatchEvent(new CustomEvent('profile_ops.update_profile', { detail: { name: name, description: description }, bubbles: true, composed: true }));
   });
 
   if (themeSelect) themeSelect.addEventListener('change', function () { emitUpdateSettings(); });
@@ -302,7 +307,7 @@
 
   if (exportBtn) exportBtn.addEventListener('click', function () {
     setDisabled(exportBtn, true);
-    try { tk.emit('export_ops.export_all', {}); } catch (e) { setDisabled(exportBtn, false); }
+    document.dispatchEvent(new CustomEvent('export_ops.export_all', { detail: {}, bubbles: true, composed: true }));
   });
 
   if (importPreviewBtn) importPreviewBtn.addEventListener('click', function () {
@@ -332,7 +337,7 @@
       pendingImportDocument = parsed;
       previewValid = false;
       if (importConfirmBtn) importConfirmBtn.disabled = true;
-      try { tk.emit('import_ops.preview_import', { document: parsed }); } catch (e) { setDisabled(importPreviewBtn, false); }
+      document.dispatchEvent(new CustomEvent('import_ops.preview_import', { detail: { document: parsed }, bubbles: true, composed: true }));
     };
     reader.onerror = function () {
       setDisabled(importPreviewBtn, false);
@@ -340,7 +345,6 @@
       if (importPreviewResult) importPreviewResult.textContent = msg;
       toast(msg, 'error');
     };
-    // Prefer text() when available, fall back to FileReader
     if (typeof file.text === 'function') {
       file.text().then(function (text) {
         var parsed;
@@ -357,7 +361,7 @@
         pendingImportDocument = parsed;
         previewValid = false;
         if (importConfirmBtn) importConfirmBtn.disabled = true;
-        try { tk.emit('import_ops.preview_import', { document: parsed }); } catch (e) { setDisabled(importPreviewBtn, false); }
+        document.dispatchEvent(new CustomEvent('import_ops.preview_import', { detail: { document: parsed }, bubbles: true, composed: true }));
       }).catch(function () { reader.readAsText(file); });
     } else {
       reader.readAsText(file);
@@ -370,7 +374,7 @@
       return;
     }
     setDisabled(importConfirmBtn, true);
-    try { tk.emit('import_ops.import_document', { document: pendingImportDocument }); } catch (e) { setDisabled(importConfirmBtn, false); }
+    document.dispatchEvent(new CustomEvent('import_ops.import_document', { detail: { document: pendingImportDocument }, bubbles: true, composed: true }));
   });
 
   if (importCancelBtn) importCancelBtn.addEventListener('click', function () {
@@ -395,7 +399,7 @@
     }
     if (!resetConfirmDialog) {
       setDisabled(resetBtn, true);
-      try { tk.emit('reset_ops.reset_all', { confirmation: val }); } catch (e) { setDisabled(resetBtn, false); }
+      document.dispatchEvent(new CustomEvent('reset_ops.reset_all', { detail: { confirmation: val }, bubbles: true, composed: true }));
       return;
     }
     try {
@@ -415,7 +419,7 @@
     setDisabled(resetDialogConfirmBtn, true);
     setDisabled(resetBtn, true);
     closeDialog();
-    try { tk.emit('reset_ops.reset_all', { confirmation: val }); } catch (e) { setDisabled(resetDialogConfirmBtn, false); setDisabled(resetBtn, false); }
+    document.dispatchEvent(new CustomEvent('reset_ops.reset_all', { detail: { confirmation: val }, bubbles: true, composed: true }));
   });
 
   if (resetDialogCancelBtn) resetDialogCancelBtn.addEventListener('click', function () { closeDialog(); });

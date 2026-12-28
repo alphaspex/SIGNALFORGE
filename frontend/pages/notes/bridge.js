@@ -1,4 +1,4 @@
-// pages/notes/bridge.js - notes page bridge (tk.listen -> fetch -> tk.emit)
+// pages/notes/bridge.js - notes page bridge (document events -> fetch -> document events)
 (function () {
   'use strict';
   var tk = (typeof window !== 'undefined' ? window.tk : undefined) || (typeof tk !== 'undefined' ? tk : undefined);
@@ -77,10 +77,17 @@
     return { data: data, status_code: statusCode, error: error };
   }
 
-  tk.listen('note_list_ops.list_notes', async function (raw) {
+  function emit(name, detail) {
+    document.dispatchEvent(new CustomEvent(name, { detail: detail }));
+  }
+  function on(signal, handler) {
+    document.addEventListener(signal, function (event) { handler(event.detail); });
+  }
+
+  on('note_list_ops.list_notes', async function (raw) {
     var payload = unwrap(raw);
     var v = validateList(payload);
-    if (!v.ok) { tk.emit('notes:list-result', { items: [], page: 1, page_size: 50, pages: 1, total: 0, status_code: 400, error: v.error }); return; }
+    if (!v.ok) { emit('notes:list-result', { items: [], page: 1, page_size: 50, pages: 1, total: 0, status_code: 400, error: v.error }); return; }
     try {
       var params = new URLSearchParams();
       ['q', 'tag', 'pinned', 'page'].forEach(function (k) {
@@ -89,7 +96,7 @@
       });
       var qs = params.toString();
       var r = await request('/api/notes' + (qs ? '?' + qs : ''), { method: 'GET' });
-      tk.emit('notes:list-result', {
+      emit('notes:list-result', {
         items: Array.isArray(r.data.items) ? r.data.items : [],
         page: (typeof r.data.page === 'number' ? r.data.page : 1),
         page_size: (typeof r.data.page_size === 'number' ? r.data.page_size : 50),
@@ -99,64 +106,64 @@
         error: r.error
       });
     } catch (e) {
-      tk.emit('notes:list-result', { items: [], page: 1, page_size: 50, pages: 1, total: 0, status_code: 0, error: errMsg(e) });
+      emit('notes:list-result', { items: [], page: 1, page_size: 50, pages: 1, total: 0, status_code: 0, error: errMsg(e) });
     }
   });
 
-  tk.listen('note_detail_ops.get_note', async function (raw) {
+  on('note_detail_ops.get_note', async function (raw) {
     var payload = unwrap(raw);
     var v = validateId(payload);
-    if (!v.ok) { tk.emit('notes:detail-result', { note: undefined, status_code: 400, error: v.error }); return; }
+    if (!v.ok) { emit('notes:detail-result', { note: undefined, status_code: 400, error: v.error }); return; }
     try {
       var r = await request('/api/notes/' + encodeURIComponent(payload.id), { method: 'GET' });
-      tk.emit('notes:detail-result', { note: r.data.note, status_code: r.status_code, error: r.error });
+      emit('notes:detail-result', { note: r.data.note, status_code: r.status_code, error: r.error });
     } catch (e) {
-      tk.emit('notes:detail-result', { note: undefined, status_code: 0, error: errMsg(e) });
+      emit('notes:detail-result', { note: undefined, status_code: 0, error: errMsg(e) });
     }
   });
 
-  tk.listen('note_write_ops.create_note', async function (raw) {
+  on('note_write_ops.create_note', async function (raw) {
     var payload = unwrap(raw);
     var v = validateCreate(payload);
-    if (!v.ok) { tk.emit('notes:create-result', { note: undefined, status_code: 400, error: v.error }); return; }
+    if (!v.ok) { emit('notes:create-result', { note: undefined, status_code: 400, error: v.error }); return; }
     try {
       var body = {};
       ['title', 'body', 'tags', 'pinned'].forEach(function (k) { if (payload[k] !== undefined) body[k] = payload[k]; });
       var r = await request('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      tk.emit('notes:create-result', { note: r.data.note, status_code: r.status_code, error: r.error });
+      emit('notes:create-result', { note: r.data.note, status_code: r.status_code, error: r.error });
     } catch (e) {
-      tk.emit('notes:create-result', { note: undefined, status_code: 0, error: errMsg(e) });
+      emit('notes:create-result', { note: undefined, status_code: 0, error: errMsg(e) });
     }
   });
 
-  tk.listen('note_write_ops.update_note', async function (raw) {
+  on('note_write_ops.update_note', async function (raw) {
     var payload = unwrap(raw);
     var v = validateUpdate(payload);
-    if (!v.ok) { tk.emit('notes:update-result', { note: undefined, status_code: 400, error: v.error }); return; }
+    if (!v.ok) { emit('notes:update-result', { note: undefined, status_code: 400, error: v.error }); return; }
     try {
       var body = {};
       ['title', 'body', 'tags', 'pinned'].forEach(function (k) { if (payload[k] !== undefined) body[k] = payload[k]; });
       var r = await request('/api/notes/' + encodeURIComponent(payload.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      tk.emit('notes:update-result', { note: r.data.note, status_code: r.status_code, error: r.error });
+      emit('notes:update-result', { note: r.data.note, status_code: r.status_code, error: r.error });
     } catch (e) {
-      tk.emit('notes:update-result', { note: undefined, status_code: 0, error: errMsg(e) });
+      emit('notes:update-result', { note: undefined, status_code: 0, error: errMsg(e) });
     }
   });
 
-  tk.listen('note_detail_ops.delete_note', async function (raw) {
+  on('note_detail_ops.delete_note', async function (raw) {
     var payload = unwrap(raw);
     var v = validateId(payload);
-    if (!v.ok) { tk.emit('notes:delete-result', { deleted: false, id: payload.id, status_code: 400, error: v.error }); return; }
+    if (!v.ok) { emit('notes:delete-result', { deleted: false, id: payload.id, status_code: 400, error: v.error }); return; }
     try {
       var r = await request('/api/notes/' + encodeURIComponent(payload.id), { method: 'DELETE' });
-      tk.emit('notes:delete-result', {
+      emit('notes:delete-result', {
         deleted: (r.data.deleted !== undefined ? r.data.deleted : false),
         id: (r.data.id !== undefined ? r.data.id : payload.id),
         status_code: r.status_code,
         error: r.error
       });
     } catch (e) {
-      tk.emit('notes:delete-result', { deleted: false, id: payload.id, status_code: 0, error: errMsg(e) });
+      emit('notes:delete-result', { deleted: false, id: payload.id, status_code: 0, error: errMsg(e) });
     }
   });
 })();
