@@ -2502,7 +2502,7 @@
             "due_at": "string?",
             "priority": "string?",
             "status": "string?",
-            "tags_json": "string?",
+            "tags": "list?",
             "title": "string"
           },
           "outputs": {
@@ -2521,7 +2521,7 @@
         "due_at": "string?",
         "priority": "string?",
         "status": "string?",
-        "tags_json": "string?",
+        "tags": "list?",
         "title": "string"
       },
       "outputs": {

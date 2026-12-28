@@ -11,9 +11,9 @@ ROUTES = [
 
 RULES = {
     'create_task': {
-        'validation': 'inputs must be dict; title must be string, trimmed non-empty and <=500 chars after trim, store trimmed; description if present/not-None must be string <=100000 chars, store as-is; status if present/not-None and non-empty-after-strip must be string normalized strip+lowercase in {backlog,queued,in_progress,blocked,done,cancelled} else invalid status; priority if present/not-None and non-empty-after-strip must be string normalized strip+lowercase in {low,medium,high,urgent} else invalid priority; due_at if present/not-None and non-empty-after-strip must be string, strip, parseable ISO8601 via datetime.fromisoformat after replacing trailing Z with +00:00, store trimmed original; tags_json if present/not-None must be string (empty-after-strip treated as absent/omitted), store trimmed string as-is; legacy tags only if tags_json absent: list max20, each string trimmed length1..50, serialize json.dumps(trimmed list); ignore client created_at/updated_at; all validation failures return {status_code:400,error:<non-empty string>} and must not call db',
-        'defaults': 'no defaults injected into db payload for absent optionals; return fallbacks: description empty string if src None/missing, due_at validated or None, priority validated or medium, status validated or backlog, created_at/updated_at now',
-        'serialization': 'single now=datetime.now(timezone.utc).isoformat() after validation; call db/tasks create_task with exactly title,created_at=now,updated_at=now (same value) plus optional fields only if present (key present, not None, and for strings non-empty-after-strip): description as-is, status normalized, priority normalized, due_at trimmed, tags_json trimmed string or json.dumps(legacy tags); no client created_at; success return 201 with task built from db result, tags parsed from tags/tags_json JSON string via json.loads fallback [] or list as-is',
+        'validation': 'inputs must be dict; title missing/None/not-string/empty-after-strip returns 422 title is required, trimmed length >500 returns 422 title must be non-empty and <=500 chars after trim, store trimmed; description if present/not-None must be string <=100000 chars, store as-is; status if present/not-None and non-empty-after-strip must be string normalized strip+lowercase in {backlog,queued,in_progress,blocked,done,cancelled} else invalid status; priority if present/not-None and non-empty-after-strip must be string normalized strip+lowercase in {low,medium,high,urgent} else invalid priority; due_at if present/not-None and non-empty-after-strip must be string, strip, parseable ISO8601 via datetime.fromisoformat after replacing trailing Z with +00:00, store trimmed original; tags is canonical public list input: if present/not-None must be list max20, each string trimmed length1..50, serialize json.dumps(trimmed list) to tags_json, if missing/None tags_json is []; ignore client created_at/updated_at; all validation failures return {status_code:422,error:<non-empty string>} and must not call db',
+        'defaults': 'no defaults injected into db payload for absent optionals except tags_json always included as json.dumps(tags) or [] when absent; return fallbacks: description empty string if src None/missing, due_at validated or None, priority validated or medium, status validated or backlog, created_at/updated_at now',
+        'serialization': 'single now=datetime.now(timezone.utc).isoformat() after validation; call db/tasks create_task with exactly title,created_at=now,updated_at=now (same value) plus optional fields only if present (description as-is if non-empty-after-strip, status normalized, priority normalized, due_at trimmed) and always tags_json; no client created_at; success return 201 with task built from db result, tags parsed from tags/tags_json JSON string via json.loads fallback [] or list as-is; DB exception/error-result branches return 400',
     }
 }
 
@@ -22,7 +22,7 @@ _VALID_PRIORITIES = {'low', 'medium', 'high', 'urgent'}
 
 
 def _error(message):
-    return {'status_code': 400, 'error': str(message) if str(message) else 'invalid request'}
+    return {'status_code': 422, 'error': str(message) if str(message) else 'invalid request'}
 
 
 def handle(inputs, transport):
@@ -40,9 +40,11 @@ def handle(inputs, transport):
         return {'status_code': 400, 'error': 'unknown action'}
     title_raw = inputs.get('title')
     if not isinstance(title_raw, str):
-        return _error('title must be a string')
+        return _error('title is required')
     title = title_raw.strip()
-    if not title or len(title) > 500:
+    if not title:
+        return _error('title is required')
+    if len(title) > 500:
         return _error('title must be non-empty and <=500 chars after trim')
     description = None
     if 'description' in inputs and inputs.get('description') is not None:
@@ -72,29 +74,22 @@ def handle(inputs, transport):
             if normalized not in _VALID_PRIORITIES:
                 return _error('invalid priority')
             priority = normalized
-    tags_json = None
-    tags_json_raw = inputs.get('tags_json') if 'tags_json' in inputs else None
-    if tags_json_raw is not None:
-        if not isinstance(tags_json_raw, str):
-            return _error('tags_json must be a string')
-        trimmed_tags_json = tags_json_raw.strip()
-        if trimmed_tags_json:
-            tags_json = trimmed_tags_json
-    if tags_json is None and 'tags' in inputs and inputs.get('tags') is not None:
+    tags_json = json.dumps([])
+    if 'tags' in inputs and inputs.get('tags') is not None:
         tags_raw = inputs.get('tags')
         if not isinstance(tags_raw, list):
             return _error('tags must be a list')
         if len(tags_raw) > 20:
             return _error('tags must have at most 20 items')
-        legacy_tags = []
+        trimmed_tags = []
         for item in tags_raw:
             if not isinstance(item, str):
                 return _error('each tag must be a string')
             trimmed = item.strip()
             if len(trimmed) < 1 or len(trimmed) > 50:
                 return _error('each tag trimmed length must be 1..50')
-            legacy_tags.append(trimmed)
-        tags_json = json.dumps(legacy_tags)
+            trimmed_tags.append(trimmed)
+        tags_json = json.dumps(trimmed_tags, ensure_ascii=False)
     due_at = None
     if 'due_at' in inputs and inputs.get('due_at') is not None:
         due_raw = inputs.get('due_at')
@@ -120,12 +115,11 @@ def handle(inputs, transport):
         payload['priority'] = priority
     if due_at is not None:
         payload['due_at'] = due_at
-    if tags_json is not None:
-        payload['tags_json'] = tags_json
+    payload['tags_json'] = tags_json
     try:
         result = transport['call_db']('db/tasks', 'create_task', payload)
     except Exception as exc:
-        return _error(str(exc) or 'create_task failed')
+        return {'status_code': 400, 'error': str(exc) or 'create_task failed'}
     if isinstance(result, dict) and 'error' in result:
         return {'status_code': 400, 'error': str(result['error'])}
     if isinstance(result, dict) and isinstance(result.get('task'), dict):

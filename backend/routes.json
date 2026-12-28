@@ -478,7 +478,7 @@
         "due_at": "string?",
         "priority": "string?",
         "status": "string?",
-        "tags_json": "string?",
+        "tags": "list?",
         "title": "string"
       },
       "kind": "operations",
@@ -2116,7 +2116,7 @@
             "due_at": "string?",
             "priority": "string?",
             "status": "string?",
-            "tags_json": "string?",
+            "tags": "list?",
             "title": "string"
           },
           "outputs": {
@@ -2141,7 +2141,7 @@
         "due_at": "string?",
         "priority": "string?",
         "status": "string?",
-        "tags_json": "string?",
+        "tags": "list?",
         "title": "string"
       },
       "kind": "operations",
@@ -2888,5 +2888,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T10:05:00.703Z"
+  "updated_at": "2026-12-28T10:06:30.518Z"
 }
