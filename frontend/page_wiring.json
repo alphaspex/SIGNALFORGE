@@ -396,12 +396,12 @@
         "to": "export_ops.export_all:result"
       },
       {
-        "from": "import_ops.preview_import",
-        "to": "import_ops.preview_import:result"
-      },
-      {
         "from": "import_ops.import_document",
         "to": "import_ops.import_document:result"
+      },
+      {
+        "from": "import_ops.preview_import",
+        "to": "import_ops.preview_import:result"
       },
       {
         "from": "reset_ops.reset_all",
@@ -470,17 +470,6 @@
           "q": "string"
         },
         "url": "/api/search"
-      },
-      "settings_ops.update_settings": {
-        "credentials": null,
-        "headers": null,
-        "method": "PUT",
-        "route_id": "settings_ops.update_settings",
-        "schema": {
-          "density": "string?",
-          "theme": "string?"
-        },
-        "url": "/api/settings"
       }
     },
     "routes": [
@@ -491,10 +480,6 @@
       {
         "from": "search_ops.search",
         "to": "search_ops.search"
-      },
-      {
-        "from": "settings_ops.update_settings",
-        "to": "settings_ops.update_settings"
       }
     ],
     "rules": [
@@ -502,11 +487,6 @@
         "route_id": "search_ops.search",
         "rule": "q string required non-empty",
         "signal": "search_ops.search"
-      },
-      {
-        "route_id": "settings_ops.update_settings",
-        "rule": "require_at_least_one_of_theme_density; theme_in_light_dark_system; density_in_comfortable_compact; reject_non_string_values",
-        "signal": "settings_ops.update_settings"
       },
       {
         "route_id": "health_ops.get_health",
@@ -524,11 +504,6 @@
         "signal": "search_ops.search"
       },
       {
-        "route_id": "settings_ops.update_settings",
-        "rule": "on error dispatch sh-toast {message,type} and set retryable error state via tk.setState theme; success sets theme and density",
-        "signal": "settings_ops.update_settings"
-      },
-      {
         "route_id": "health_ops.get_health",
         "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
         "signal": "health_ops.get_health"
@@ -537,11 +512,6 @@
         "route_id": "search_ops.search",
         "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
         "signal": "search_ops.search"
-      },
-      {
-        "route_id": "settings_ops.update_settings",
-        "rule": "on HTTP/network/parse error emit same signal with {error:message,status_code:status||500}",
-        "signal": "settings_ops.update_settings"
       }
     ]
   },

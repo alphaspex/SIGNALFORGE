@@ -2657,12 +2657,12 @@
           "to": "export_ops.export_all:result"
         },
         {
-          "from": "import_ops.preview_import",
-          "to": "import_ops.preview_import:result"
-        },
-        {
           "from": "import_ops.import_document",
           "to": "import_ops.import_document:result"
+        },
+        {
+          "from": "import_ops.preview_import",
+          "to": "import_ops.preview_import:result"
         },
         {
           "from": "reset_ops.reset_all",
@@ -2689,17 +2689,6 @@
             "q": "string"
           },
           "url": "/api/search"
-        },
-        "settings_ops.update_settings": {
-          "credentials": null,
-          "headers": null,
-          "method": "PUT",
-          "route_id": "settings_ops.update_settings",
-          "schema": {
-            "density": "string?",
-            "theme": "string?"
-          },
-          "url": "/api/settings"
         }
       },
       "routes": [
@@ -2710,10 +2699,6 @@
         {
           "from": "search_ops.search",
           "to": "search_ops.search"
-        },
-        {
-          "from": "settings_ops.update_settings",
-          "to": "settings_ops.update_settings"
         }
       ]
     },
@@ -2898,5 +2883,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T16:17:48.954Z"
+  "updated_at": "2026-12-28T16:24:06.939Z"
 }

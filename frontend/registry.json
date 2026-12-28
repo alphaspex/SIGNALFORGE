@@ -459,13 +459,6 @@
         "payload": {
           "q": "string"
         }
-      },
-      "settings_ops.update_settings": {
-        "comment": "",
-        "payload": {
-          "density": "string",
-          "theme": "string"
-        }
       }
     }
   },

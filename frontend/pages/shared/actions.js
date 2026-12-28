@@ -90,11 +90,11 @@
     if (detail.message) return String(detail.message);
     return fallback;
   }
-  function emitUpdateSettings(theme) { var detail = {theme: String(theme)}; var t = safeTk(); var d = null; try { if (t && typeof t.getState === 'function') d = t.getState('density'); } catch (e) {} if (typeof d === 'string' && d.trim()) detail.density = d; else if (d && typeof d !== 'string') detail.density = String(d); document.dispatchEvent(new CustomEvent('settings_ops.update_settings',{detail:detail,bubbles:true,composed:true})); }
+  // removed
   function emitHealth() { document.dispatchEvent(new CustomEvent('health_ops.get_health',{detail:{},bubbles:true,composed:true})); }
   function emitSearch(q) { document.dispatchEvent(new CustomEvent('search_ops.search',{detail:{q:String(q)},bubbles:true,composed:true})); }
   function loadHealth() { emitHealth(); }
-  function persistTheme(theme) { if (!theme) return; emitUpdateSettings(theme); }
+  // removed
   function renderSearchResults(query, res) {
     var area = document.getElementById('global-search-results');
     if (!area) { area = el('div'); area.id = 'global-search-results'; area.setAttribute('role', 'status'); area.style.pointerEvents = 'none'; document.body.appendChild(area); }
@@ -185,7 +185,7 @@
     var theme = String(detail.theme);
     var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('theme', theme);
     applyTheme(theme);
-    persistTheme(theme);
+    // removed
     emitHealth();
   }
   function onHealthResult(detail) {
@@ -195,21 +195,10 @@
     if (status) { var t = safeTk(); if (t && typeof t.setState === 'function') t.setState('health_status', String(status)); applyHealth(status); }
   }
   function onHealthError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('health_status', 'error'); } catch (e) {} } showErrorWithRetry(errorMessage(detail, 'Failed to load health status.'), function () { loadHealth(); }); }
-  function applySettingsResult(detail, isUpdate) {
-    var res = resultOf(detail);
-    if (res && res.error) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('theme', 'error'); } catch (e) {} } showToast(errorMessage(res, isUpdate ? 'Failed to save settings.' : 'Failed to load settings.'), 'error'); return; }
-    if (res && typeof res === 'object') {
-      var settings = res.settings && typeof res.settings === 'object' ? res.settings : res;
-      var t = safeTk();
-      if (settings.theme) { if (t && typeof t.setState === 'function') t.setState('theme', String(settings.theme)); applyTheme(settings.theme); }
-      if (settings.density) { if (t && typeof t.setState === 'function') t.setState('density', String(settings.density)); applyDensity(settings.density); }
-    }
-  }
-  function onUpdateSettingsResult(detail) { applySettingsResult(detail, true); }
-  function onUpdateSettingsError(detail) { var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('theme', 'error'); } catch (e) {} } showToast(errorMessage(detail, 'Failed to save settings.'), 'error'); }
+  // removed
   function onSearchResult(detail) { var res = resultOf(detail); renderSearchResults(lastSearchQuery, res || {}); }
   function onSearchError(detail) { var msg = errorMessage(detail, 'Search failed.'); var t = safeTk(); if (t && typeof t.setState === 'function') { try { t.setState('global_search_query', lastSearchQuery); } catch (e) {} } renderSearchResults(lastSearchQuery, {error: msg}); showErrorWithRetry(msg, function () { runSearch(lastSearchQuery); }); }
-  // duplicate onUpdateSettingsError/onSearchResult/onSearchError definitions removed
+  // duplicate definitions removed
   function onShGlobalSearch(detail) { runSearch(detail && typeof detail.query === 'string' ? detail.query : ''); }
   function onShRefreshData() { handleRefresh(); }
   function onShOpenNewTask() { handleOpenNewTask(); }
@@ -224,8 +213,7 @@
   function bindBridgeResults() {
     document.addEventListener('health_ops.get_health.result', (e) => onHealthResult((e && e.detail) || {}));
     document.addEventListener('health_ops.get_health.error', (e) => onHealthError((e && e.detail) || {}));
-    document.addEventListener('settings_ops.update_settings.result', (e) => onUpdateSettingsResult((e && e.detail) || {}));
-    document.addEventListener('settings_ops.update_settings.error', (e) => onUpdateSettingsError((e && e.detail) || {}));
+  // removed
     document.addEventListener('search_ops.search.result', (e) => onSearchResult((e && e.detail) || {}));
     document.addEventListener('search_ops.search.error', (e) => onSearchError((e && e.detail) || {}));
   }

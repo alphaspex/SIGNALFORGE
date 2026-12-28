@@ -429,7 +429,6 @@
   });
 
   if (resetDialogCancelBtn) resetDialogCancelBtn.addEventListener('click', function () {
-  setTimeout(function () { loadInitial(); }, 0);
     if (resetConfirmationInput) resetConfirmationInput.value = '';
   });
 
