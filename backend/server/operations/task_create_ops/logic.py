@@ -22,16 +22,16 @@ _VALID_PRIORITIES = {'low', 'medium', 'high', 'urgent'}
 
 
 def _error(message):
-    return {'status_code': 422, 'error': str(message) if str(message) else 'invalid request'}
+    return (422, {'status_code': 422, 'error': str(message) if str(message) else 'invalid request'})
 
 
 def _title_required_error():
-    return {'task': None, 'error': 'title is required', 'status_code': 422}
+    return (422, {'task': None, 'error': 'title is required', 'status_code': 422})
 
 
 def handle(inputs, transport):
     if not isinstance(inputs, dict):
-        return {'task': None, 'error': 'title is required', 'status_code': 422}
+        return (422, {'task': None, 'error': 'title is required', 'status_code': 422})
     action = None
     try:
         if isinstance(transport, dict):
@@ -41,10 +41,10 @@ def handle(inputs, transport):
     if not action:
         action = inputs.get('action')
     if action != 'create_task':
-        return {'status_code': 400, 'error': 'unknown action'}
+        return (400, {'status_code': 400, 'error': 'unknown action'})
     raw_title = inputs.get('title') if isinstance(inputs, dict) else None
     if raw_title is None or not isinstance(raw_title, str) or raw_title.strip() == '':
-        return {'task': None, 'error': 'title is required', 'status_code': 422}
+        return (422, {'task': None, 'error': 'title is required', 'status_code': 422})
     title = raw_title.strip()
     if len(title) > 500:
         return _error('title must be non-empty and <=500 chars after trim')
@@ -121,9 +121,9 @@ def handle(inputs, transport):
     try:
         result = transport['call_db']('db/tasks', 'create_task', payload)
     except Exception as exc:
-        return {'status_code': 400, 'error': str(exc) or 'create_task failed'}
+        return (400, {'status_code': 400, 'error': str(exc) or 'create_task failed'})
     if isinstance(result, dict) and 'error' in result:
-        return {'status_code': 400, 'error': str(result['error'])}
+        return (400, {'status_code': 400, 'error': str(result['error'])})
     if isinstance(result, dict) and isinstance(result.get('task'), dict):
         src = result['task']
     elif isinstance(result, dict):
@@ -157,4 +157,4 @@ def handle(inputs, transport):
         'created_at': src.get('created_at') or now,
         'updated_at': src.get('updated_at') if src.get('updated_at') is not None else now,
     }
-    return {'status_code': 201, 'task': task}
+    return (201, {'status_code': 201, 'task': task})

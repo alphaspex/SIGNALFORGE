@@ -102,7 +102,16 @@ def create_task_http(inputs, transport):
         _spec.loader.exec_module(_mod)
         _logic_handle = _mod.handle
     result = _logic_handle(inputs, transport)
-    status = result.get('status_code') if isinstance(result, dict) else None
+    if isinstance(result, (tuple, list)) and len(result) == 2:
+        status, body = result
+        if not isinstance(status, int) or isinstance(status, bool):
+            fallback = body.get('status_code') if isinstance(body, dict) else None
+            status = fallback if isinstance(fallback, int) and not isinstance(fallback, bool) else 200
+        if not isinstance(body, dict):
+            body = {'value': body}
+        return (status, body)
+    body = result if isinstance(result, dict) else {'value': result}
+    status = body.get('status_code') if isinstance(body, dict) else None
     if not isinstance(status, int) or isinstance(status, bool):
         status = 200
-    return (status, result)
+    return (status, body)
