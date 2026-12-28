@@ -89,26 +89,40 @@ def _list_tasks(inputs, transport):
         args['priority'] = priority
     if _is_present(due_state):
         args['due_state'] = due_state
-    tag = inputs.get('tag')
-    if _is_present(tag):
-        args['tag_json_substr'] = tag
+    tag_json_substr = inputs.get('tag_json_substr')
+    if not _is_present(tag_json_substr):
+        tag_json_substr = inputs.get('tag')
+    if _is_present(tag_json_substr):
+        args['tag_json_substr'] = tag_json_substr
     # Downstream call
     try:
         result = transport['call_db']('db/tasks', 'list_tasks', args)
     except Exception as e:
         return {'error': str(e)}
-    if not isinstance(result, dict):
+    if isinstance(result, list):
+        source = {'items': result}
+    elif isinstance(result, dict):
+        if result.get('error') not in (None, ''):
+            return {'error': str(result.get('error'))}
+        source = result
+        if 'items' not in result:
+            for _k in ('data', 'result', 'payload', 'paginated'):
+                _nested = result.get(_k)
+                if isinstance(_nested, dict) and any(_kk in _nested for _kk in ('items', 'page', 'page_size', 'pages', 'total')):
+                    source = _nested
+                    break
+        if source.get('error') not in (None, ''):
+            return {'error': str(source.get('error'))}
+    else:
         return {'error': str(result) if result else 'db/tasks list_tasks failed'}
-    if result.get('error') not in (None, ''):
-        return {'error': str(result.get('error'))}
-    items = result.get('items') if isinstance(result.get('items'), list) else []
-    _pg = result.get('page')
+    items = source.get('items') if isinstance(source.get('items'), list) else []
+    _pg = source.get('page')
     page_out = _pg if isinstance(_pg, int) and not isinstance(_pg, bool) and _pg >= 1 else page
-    _ps = result.get('page_size')
+    _ps = source.get('page_size')
     page_size_out = _ps if isinstance(_ps, int) and not isinstance(_ps, bool) and _ps >= 1 else effective_page_size
-    _total = result.get('total')
+    _total = source.get('total')
     total_out = _total if isinstance(_total, int) and not isinstance(_total, bool) and _total >= 0 else len(items)
-    _pages = result.get('pages')
+    _pages = source.get('pages')
     if isinstance(_pages, int) and not isinstance(_pages, bool) and _pages >= 1:
         pages_out = _pages
     elif page_size_out >= 1 and total_out > 0:

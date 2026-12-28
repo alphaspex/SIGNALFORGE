@@ -289,7 +289,6 @@
         },
         "list_artifacts": {
           "inputs": {
-            "media_type": "string?",
             "page": "int?",
             "page_size": "int?",
             "q": "string?",
@@ -315,6 +314,7 @@
         "storage_bytes": {
           "inputs": {},
           "outputs": {
+            "bytes": "int",
             "storage_bytes": "int"
           }
         }
@@ -338,6 +338,7 @@
       },
       "outputs": {
         "artifact": "dict?",
+        "bytes": "int",
         "cleared": "int",
         "count": "int",
         "deleted": "boolean",
@@ -379,8 +380,9 @@
           "body": "string?",
           "created_at": "string",
           "pinned_int": "int?",
-          "tags_json": "string?",
-          "title": "string"
+          "tags": "string?",
+          "title": "string?",
+          "updated_at": "string?"
         },
         "delete_note": {
           "id": "int"
@@ -393,12 +395,13 @@
           "created_at": "string",
           "id": "int",
           "pinned_int": "int?",
-          "tags_json": "string?",
-          "title": "string"
+          "tags": "string?",
+          "title": "string?",
+          "updated_at": "string?"
         },
         "list_all": {},
         "list_notes": {
-          "page": "int",
+          "page": "int?",
           "page_size": "int?",
           "pinned_int": "int?",
           "q": "string?",
@@ -412,8 +415,9 @@
           "body": "string?",
           "id": "int",
           "pinned_int": "int?",
-          "tags_json": "string?",
-          "title": "string?"
+          "tags": "string?",
+          "title": "string?",
+          "updated_at": "string?"
         }
       },
       "data": [],
@@ -428,8 +432,9 @@
         "pinned_int": "int?",
         "q": "string?",
         "tag": "string?",
-        "tags_json": "string?",
-        "title": "string?"
+        "tags": "string?",
+        "title": "string?",
+        "updated_at": "string?"
       },
       "outputs": {
         "cleared": "int?",
@@ -461,7 +466,16 @@
       "outbound_bridges": [],
       "response_format": "json",
       "routes": [],
-      "rules": []
+      "rules": [
+        {
+          "fn": "fk_cascade_from_tasks",
+          "name": "fk_cascade_from_tasks"
+        },
+        {
+          "fn": "ops_enforces_limits",
+          "name": "ops_enforces_limits"
+        }
+      ]
     },
     "dir": "server/db/run_events",
     "kind": "db",
@@ -476,8 +490,8 @@
           "content": "string",
           "created_at": "string",
           "severity": "string?",
-          "task_id": "int",
-          "type": "string"
+          "task_id": "int?",
+          "type": "string?"
         },
         "get_run_event": {
           "id": "int"
@@ -487,8 +501,8 @@
           "created_at": "string",
           "id": "int",
           "severity": "string?",
-          "task_id": "int",
-          "type": "string"
+          "task_id": "int?",
+          "type": "string?"
         },
         "list_all": {},
         "list_recent": {
@@ -760,18 +774,10 @@
             "status": "string?",
             "tags_json": "string?",
             "title": "string",
-            "updated_at": "string"
+            "updated_at": "string?"
           },
           "outputs": {
-            "created_at": "string",
-            "description": "string",
-            "due_at": "string?",
-            "id": "int",
-            "priority": "string",
-            "status": "string",
-            "tags": "string",
-            "title": "string",
-            "updated_at": "string"
+            "task": "dict"
           }
         },
         "delete_task": {
@@ -787,15 +793,7 @@
             "id": "int"
           },
           "outputs": {
-            "created_at": "string",
-            "description": "string",
-            "due_at": "string?",
-            "id": "int",
-            "priority": "string",
-            "status": "string",
-            "tags": "string",
-            "title": "string",
-            "updated_at": "string"
+            "task": "dict"
           }
         },
         "insert_with_id": {
@@ -808,18 +806,10 @@
             "status": "string?",
             "tags_json": "string?",
             "title": "string",
-            "updated_at": "string"
+            "updated_at": "string?"
           },
           "outputs": {
-            "created_at": "string",
-            "description": "string",
-            "due_at": "string?",
-            "id": "int",
-            "priority": "string",
-            "status": "string",
-            "tags": "string",
-            "title": "string",
-            "updated_at": "string"
+            "task": "dict"
           }
         },
         "list_all": {
@@ -849,8 +839,8 @@
         },
         "metrics_for_dashboard": {
           "inputs": {
-            "now_iso": "string",
-            "start_of_day_iso": "string"
+            "now_iso": "string?",
+            "start_of_day_iso": "string?"
           },
           "outputs": {
             "blocked": "int",
@@ -878,18 +868,10 @@
             "status": "string?",
             "tags_json": "string?",
             "title": "string?",
-            "updated_at": "string"
+            "updated_at": "string?"
           },
           "outputs": {
-            "created_at": "string",
-            "description": "string",
-            "due_at": "string?",
-            "id": "int",
-            "priority": "string",
-            "status": "string",
-            "tags": "string",
-            "title": "string",
-            "updated_at": "string"
+            "task": "dict"
           }
         }
       },
@@ -902,18 +884,18 @@
         "due_state": "string?",
         "id": "int",
         "limit": "int?",
-        "now_iso": "string",
+        "now_iso": "string?",
         "page": "int?",
         "page_size": "int?",
         "priority": "string?",
         "q": "string?",
         "sort": "string?",
-        "start_of_day_iso": "string",
+        "start_of_day_iso": "string?",
         "status": "string?",
         "tag_json_substr": "string?",
         "tags_json": "string?",
         "title": "string",
-        "updated_at": "string"
+        "updated_at": "string?"
       },
       "outputs": {
         "blocked": "int",
@@ -921,23 +903,15 @@
         "completed_today": "int",
         "count": "int",
         "counts": "dict",
-        "created_at": "string",
         "deleted": "boolean",
-        "description": "string",
-        "due_at": "string?",
-        "id": "int",
         "in_progress": "int",
         "items": "list",
         "open_tasks": "int",
         "page": "int",
         "page_size": "int",
         "pages": "int",
-        "priority": "string",
-        "status": "string",
-        "tags": "string",
-        "title": "string",
-        "total": "int",
-        "updated_at": "string"
+        "task": "dict",
+        "total": "int"
       }
     },
     "name": "tasks"
@@ -1275,10 +1249,9 @@
         "db/notes.count_notes",
         "db/run_events.count_since",
         "db/run_events.list_recent",
+        "db/tasks.count_by_status",
         "db/tasks.count_tasks",
-        "db/tasks.get_task",
-        "db/tasks.list_tasks",
-        "db/tasks.metrics_for_dashboard"
+        "db/tasks.list_tasks"
       ],
       "inputs": {},
       "outputs": {
@@ -1707,12 +1680,13 @@
           "outbound_bridges": [
             {
               "actions": [
-                "list_notes"
+                "list_notes",
+                "count_notes"
               ],
               "target": "db/notes"
             }
           ],
-          "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all"
+          "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all; db/notes.list_notes args only {page,page_size,pinned_int?,q?,tag?}; db/notes.count_notes only with {} if needed"
         }
       ]
     },
@@ -1741,6 +1715,7 @@
       },
       "data": [],
       "db_calls": [
+        "db/notes:count_notes",
         "db/notes:list_notes"
       ],
       "inputs": {
@@ -2523,12 +2498,11 @@
       "actions": {
         "create_task": {
           "inputs": {
-            "created_at": "string?",
             "description": "string?",
             "due_at": "string?",
             "priority": "string?",
             "status": "string?",
-            "tags": "list?",
+            "tags_json": "string?",
             "title": "string"
           },
           "outputs": {
@@ -2543,12 +2517,11 @@
         "db/tasks.create_task"
       ],
       "inputs": {
-        "created_at": "string?",
         "description": "string?",
         "due_at": "string?",
         "priority": "string?",
         "status": "string?",
-        "tags": "list?",
+        "tags_json": "string?",
         "title": "string"
       },
       "outputs": {
@@ -2800,7 +2773,8 @@
             "q": "string?",
             "sort": "string?",
             "status": "string?",
-            "tag": "string?"
+            "tag": "string?",
+            "tag_json_substr": "string?"
           },
           "outputs": {
             "error": "string?",
@@ -2824,7 +2798,8 @@
         "q": "string?",
         "sort": "string?",
         "status": "string?",
-        "tag": "string?"
+        "tag": "string?",
+        "tag_json_substr": "string?"
       },
       "outputs": {
         "error": "string?",

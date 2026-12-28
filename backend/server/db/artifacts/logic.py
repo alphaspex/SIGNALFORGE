@@ -5,41 +5,20 @@ import math
 
 TABLE = 'artifacts'
 OUTBOUND_BRIDGES = []
-ALLOWED_CALLERS = ['task_detail_ops', 'artifact_list_ops', 'artifact_create_ops', 'artifact_detail_ops', 'search_ops', 'export_ops', 'import_ops', 'reset_ops', 'dashboard_ops']
+ALLOWED_CALLERS = ['operations/artifact_create_ops','operations/artifact_detail_ops','operations/artifact_list_ops','operations/dashboard_ops','operations/export_ops','operations/import_ops','operations/reset_ops','operations/search_ops','operations/task_detail_ops']
 RULES = ['never_execute_content', 'ops_enforces_1mb_limit']
+DB_FILE = os.environ.get('DB_FILE','/tmp/agent-ops/agent_ops.db')
 
 _BS = chr(92)
 _LOCK = threading.Lock()
 _OWNED_CONN = None
 _INITIALIZED = set()
 
-_FULL_COLUMNS = ['id', 'task_id', 'name', 'media_type', 'size_bytes', 'text_content', 'created_at']
-_LIGHT_COLUMNS = ['id', 'task_id', 'name', 'media_type', 'size_bytes', 'created_at']
-
-def _env_db_path():
-    for key in ('ARTIFACTS_DB_PATH', 'DATABASE_PATH', 'DB_PATH', 'SQLITE_PATH', 'TITANKRON_DB_PATH', 'ARTIFACTS_DB'):
-        v = os.environ.get(key)
-        if v:
-            return v
-    url = os.environ.get('DATABASE_URL') or os.environ.get('DB_URL') or ''
-    if url:
-        if url.startswith('sqlite:///'):
-            return url[len('sqlite:///'):]
-        if url.startswith('sqlite://'):
-            return url[len('sqlite://'):]
-        if url.startswith('sqlite:'):
-            return url[len('sqlite:'):]
-        return url
-    return 'artifacts.db'
-
 def _init_schema(conn):
-    try:
-        conn.execute('PRAGMA foreign_keys=ON')
-    except Exception:
-        pass
-    conn.execute("CREATE TABLE IF NOT EXISTS artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NULL REFERENCES tasks(id) ON DELETE SET NULL, name TEXT NOT NULL, media_type TEXT NOT NULL DEFAULT 'text/plain', size_bytes INTEGER NOT NULL DEFAULT 0, text_content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)")
+    conn.execute("CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'backlog',priority TEXT NOT NULL DEFAULT 'medium',tags TEXT NOT NULL DEFAULT '[]',due_at TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT '')")
+    conn.execute("CREATE TABLE IF NOT EXISTS artifacts(id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER, name TEXT NOT NULL DEFAULT '', media_type TEXT NOT NULL DEFAULT 'text/plain', size_bytes INTEGER NOT NULL DEFAULT 0, text_content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)")
     conn.execute('CREATE INDEX IF NOT EXISTS idx_artifacts_task_id ON artifacts(task_id)')
-    conn.execute('CREATE INDEX IF NOT EXISTS idx_artifacts_created_at ON artifacts(created_at DESC)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_artifacts_created_at ON artifacts(created_at)')
     try:
         conn.commit()
     except Exception:
@@ -72,8 +51,8 @@ def _get_connection(transport):
                     return conn
     with _LOCK:
         if _OWNED_CONN is None:
-            path = _env_db_path()
-            _OWNED_CONN = sqlite3.connect(path, check_same_thread=False)
+            os.makedirs(os.path.dirname(DB_FILE) or '.', exist_ok=True)
+            _OWNED_CONN = sqlite3.connect(DB_FILE, check_same_thread=False)
             _init_schema(_OWNED_CONN)
             _INITIALIZED.add(id(_OWNED_CONN))
         else:
@@ -81,6 +60,8 @@ def _get_connection(transport):
                 _init_schema(_OWNED_CONN)
                 _INITIALIZED.add(id(_OWNED_CONN))
         return _OWNED_CONN
+
+_get_conn = _get_connection
 
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
@@ -196,12 +177,6 @@ def _build_filters(inputs):
             raise ValueError('task_id must be int')
         clauses.append('task_id = ?')
         params.append(tid)
-    if 'media_type' in inputs and inputs.get('media_type') is not None:
-        mt = inputs.get('media_type')
-        if not isinstance(mt, str):
-            raise ValueError('media_type must be string')
-        clauses.append('media_type = ?')
-        params.append(mt)
     where = ''
     if clauses:
         where = ' WHERE ' + ' AND '.join(clauses)
@@ -262,7 +237,8 @@ def _storage_bytes(inputs, conn):
     val = 0
     if row is not None:
         val = row.get('storage_bytes', 0)
-    return {'storage_bytes': int(val)}
+    val = int(val)
+    return {'bytes': val, 'storage_bytes': val}
 
 def _list_artifacts(inputs, conn):
     page = _optional_int(inputs, 'page', 1)

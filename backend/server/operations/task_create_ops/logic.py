@@ -11,9 +11,9 @@ ROUTES = [
 
 RULES = {
     'create_task': {
-        'validation': 'inputs must be dict; title must be string, trimmed non-empty and <=500 chars after trim, store trimmed; description missing/None -> empty string else must be string <=100000 chars, store as-is; status missing/None or empty-after-strip -> backlog else must be string normalized strip+lowercase in {backlog,queued,in_progress,blocked,done,cancelled} else invalid status; priority missing/None or empty-after-strip -> medium else must be string normalized strip+lowercase in {low,medium,high,urgent} else invalid priority; tags missing/None -> [] else must be list max 20 items, every item string trimmed length 1..50, store trimmed preserving order; due_at missing/None or empty-after-strip -> None else must be string, strip, parseable ISO8601 via datetime.fromisoformat after replacing trailing Z with +00:00, store trimmed original; created_at if non-empty string after strip use trimmed else server-generated datetime.now(timezone.utc).isoformat(); all validation failures return {status_code:400,error:<non-empty string>} and must not call db',
-        'defaults': "description missing/None -> ''; status missing/None or empty-after-strip -> 'backlog'; priority missing/None or empty-after-strip -> 'medium'; tags missing/None -> []; due_at missing/None or empty-after-strip -> None; created_at missing/None/empty/non-string -> datetime.now(timezone.utc).isoformat()",
-        'serialization': 'tags serialized with json.dumps(tags) -> tags_json ([] when omitted/None/empty); call db/tasks create_task with exactly title,created_at,status,priority,description,due_at,tags_json (no updated_at); success return 201 with task built from db result, tags parsed from tags/tags_json JSON string via json.loads fallback [] or list as-is, description defaults to empty string if None/missing, updated_at falls back to local created_at',
+        'validation': 'inputs must be dict; title must be string, trimmed non-empty and <=500 chars after trim, store trimmed; description if present/not-None must be string <=100000 chars, store as-is; status if present/not-None and non-empty-after-strip must be string normalized strip+lowercase in {backlog,queued,in_progress,blocked,done,cancelled} else invalid status; priority if present/not-None and non-empty-after-strip must be string normalized strip+lowercase in {low,medium,high,urgent} else invalid priority; due_at if present/not-None and non-empty-after-strip must be string, strip, parseable ISO8601 via datetime.fromisoformat after replacing trailing Z with +00:00, store trimmed original; tags_json if present/not-None must be string (empty-after-strip treated as absent/omitted), store trimmed string as-is; legacy tags only if tags_json absent: list max20, each string trimmed length1..50, serialize json.dumps(trimmed list); ignore client created_at/updated_at; all validation failures return {status_code:400,error:<non-empty string>} and must not call db',
+        'defaults': 'no defaults injected into db payload for absent optionals; return fallbacks: description empty string if src None/missing, due_at validated or None, priority validated or medium, status validated or backlog, created_at/updated_at now',
+        'serialization': 'single now=datetime.now(timezone.utc).isoformat() after validation; call db/tasks create_task with exactly title,created_at=now,updated_at=now (same value) plus optional fields only if present (key present, not None, and for strings non-empty-after-strip): description as-is, status normalized, priority normalized, due_at trimmed, tags_json trimmed string or json.dumps(legacy tags); no client created_at; success return 201 with task built from db result, tags parsed from tags/tags_json JSON string via json.loads fallback [] or list as-is',
     }
 }
 
@@ -38,104 +38,102 @@ def handle(inputs, transport):
         action = inputs.get('action')
     if action != 'create_task':
         return {'status_code': 400, 'error': 'unknown action'}
-
     title_raw = inputs.get('title')
     if not isinstance(title_raw, str):
         return _error('title must be a string')
     title = title_raw.strip()
     if not title or len(title) > 500:
         return _error('title must be non-empty and <=500 chars after trim')
-
-    description_raw = inputs.get('description')
-    if description_raw is None:
-        description = ''
-    else:
+    description = None
+    if 'description' in inputs and inputs.get('description') is not None:
+        description_raw = inputs.get('description')
         if not isinstance(description_raw, str):
             return _error('description must be a string')
         if len(description_raw) > 100000:
             return _error('description must be <=100000 chars')
         description = description_raw
-
-    status_raw = inputs.get('status')
-    if status_raw is None:
-        status = 'backlog'
-    else:
+    status = None
+    if 'status' in inputs and inputs.get('status') is not None:
+        status_raw = inputs.get('status')
         if not isinstance(status_raw, str):
             return _error('status must be a string')
-        status = status_raw.strip().lower()
-        if not status:
-            status = 'backlog'
-        elif status not in _VALID_STATUSES:
-            return _error('invalid status')
-
-    priority_raw = inputs.get('priority')
-    if priority_raw is None:
-        priority = 'medium'
-    else:
+        normalized = status_raw.strip().lower()
+        if normalized:
+            if normalized not in _VALID_STATUSES:
+                return _error('invalid status')
+            status = normalized
+    priority = None
+    if 'priority' in inputs and inputs.get('priority') is not None:
+        priority_raw = inputs.get('priority')
         if not isinstance(priority_raw, str):
             return _error('priority must be a string')
-        priority = priority_raw.strip().lower()
-        if not priority:
-            priority = 'medium'
-        elif priority not in _VALID_PRIORITIES:
-            return _error('invalid priority')
-
-    tags_raw = inputs.get('tags')
-    if tags_raw is None:
-        tags = []
-    else:
+        normalized = priority_raw.strip().lower()
+        if normalized:
+            if normalized not in _VALID_PRIORITIES:
+                return _error('invalid priority')
+            priority = normalized
+    tags_json = None
+    tags_json_raw = inputs.get('tags_json') if 'tags_json' in inputs else None
+    if tags_json_raw is not None:
+        if not isinstance(tags_json_raw, str):
+            return _error('tags_json must be a string')
+        trimmed_tags_json = tags_json_raw.strip()
+        if trimmed_tags_json:
+            tags_json = trimmed_tags_json
+    if tags_json is None and 'tags' in inputs and inputs.get('tags') is not None:
+        tags_raw = inputs.get('tags')
         if not isinstance(tags_raw, list):
             return _error('tags must be a list')
         if len(tags_raw) > 20:
             return _error('tags must have at most 20 items')
-        tags = []
+        legacy_tags = []
         for item in tags_raw:
             if not isinstance(item, str):
                 return _error('each tag must be a string')
             trimmed = item.strip()
             if len(trimmed) < 1 or len(trimmed) > 50:
                 return _error('each tag trimmed length must be 1..50')
-            tags.append(trimmed)
-
-    due_raw = inputs.get('due_at')
-    if due_raw is None:
-        due_at = None
-    else:
+            legacy_tags.append(trimmed)
+        tags_json = json.dumps(legacy_tags)
+    due_at = None
+    if 'due_at' in inputs and inputs.get('due_at') is not None:
+        due_raw = inputs.get('due_at')
         if not isinstance(due_raw, str):
             return _error('due_at must be a string')
-        due_at = due_raw.strip()
-        if not due_at:
-            due_at = None
-        else:
-            parse_str = due_at
+        trimmed_due = due_raw.strip()
+        if trimmed_due:
+            parse_str = trimmed_due
             if parse_str.endswith('Z'):
                 parse_str = parse_str[:-1] + '+00:00'
             try:
                 datetime.fromisoformat(parse_str)
             except Exception:
                 return _error('due_at must be ISO8601')
-
-    created_raw = inputs.get('created_at')
-    if isinstance(created_raw, str) and created_raw.strip():
-        created_at = created_raw.strip()
-    else:
-        created_at = datetime.now(timezone.utc).isoformat()
-
+            due_at = trimmed_due
+    now = datetime.now(timezone.utc).isoformat()
+    payload = {'title': title, 'created_at': now, 'updated_at': now}
+    if description is not None and description.strip():
+        payload['description'] = description
+    if status is not None:
+        payload['status'] = status
+    if priority is not None:
+        payload['priority'] = priority
+    if due_at is not None:
+        payload['due_at'] = due_at
+    if tags_json is not None:
+        payload['tags_json'] = tags_json
     try:
-        result = transport['call_db']('db/tasks', 'create_task', {'title': title, 'created_at': created_at, 'status': status, 'priority': priority, 'description': description, 'due_at': due_at, 'tags_json': json.dumps(tags)})
+        result = transport['call_db']('db/tasks', 'create_task', payload)
     except Exception as exc:
         return _error(str(exc) or 'create_task failed')
-
     if isinstance(result, dict) and 'error' in result:
         return {'status_code': 400, 'error': str(result['error'])}
-
     if isinstance(result, dict) and isinstance(result.get('task'), dict):
         src = result['task']
     elif isinstance(result, dict):
         src = result
     else:
         src = {}
-
     if 'tags' in src and src.get('tags') is not None:
         candidate = src.get('tags')
     elif 'tags_json' in src:
@@ -152,17 +150,15 @@ def handle(inputs, transport):
         parsed_tags = candidate
     else:
         parsed_tags = []
-
-    task_description = '' if src.get('description') is None else src.get('description')
     task = {
         'id': src.get('id'),
         'title': src.get('title') or title,
-        'description': task_description,
+        'description': '' if src.get('description') is None else src.get('description'),
         'due_at': src.get('due_at') if 'due_at' in src else due_at,
-        'priority': src.get('priority') or priority,
-        'status': src.get('status') or status,
+        'priority': src.get('priority') or priority or 'medium',
+        'status': src.get('status') or status or 'backlog',
         'tags': parsed_tags,
-        'created_at': src.get('created_at') or created_at,
-        'updated_at': src.get('updated_at') if src.get('updated_at') is not None else created_at,
+        'created_at': src.get('created_at') or now,
+        'updated_at': src.get('updated_at') if src.get('updated_at') is not None else now,
     }
     return {'status_code': 201, 'task': task}

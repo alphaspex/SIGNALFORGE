@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, timedelta
 
 ROUTES = {'get_dashboard': {'auth': 'passcode', 'inputs': {}, 'outputs': 'dict'}}
-OUTBOUND_BRIDGES = {'db/tasks': ['metrics_for_dashboard', 'count_tasks', 'list_tasks', 'get_task'], 'db/run_events': ['list_recent', 'count_since'], 'db/notes': ['count_notes'], 'db/artifacts': ['count_artifacts', 'storage_bytes']}
+OUTBOUND_BRIDGES = {'db/tasks': ['count_tasks', 'count_by_status', 'list_tasks'], 'db/run_events': ['count_since', 'list_recent'], 'db/notes': ['count_notes'], 'db/artifacts': ['count_artifacts', 'storage_bytes']}
 ALLOWED_CALLERS = ['frontend']
 RULES = {'get_dashboard': {'auth': 'passcode', 'inputs': {}, 'outputs': 'dict'}}
 OUTPUTS = {'get_dashboard': 'dict'}
@@ -87,40 +87,22 @@ def handle(inputs, transport):
         if action != 'get_dashboard':
             return {'error': 'unknown_action'}
         now = datetime.now(timezone.utc)
-        now_iso = now.isoformat().replace('+00:00', 'Z')
-        start_of_day_iso = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat().replace('+00:00', 'Z')
+        today_str = now.strftime('%Y-%m-%d')
         since_24h_iso = (now - timedelta(hours=24)).isoformat().replace('+00:00', 'Z')
         epoch_iso = '1970-01-01T00:00:00Z'
-        open_tasks = 0
-        in_progress = 0
-        blocked = 0
-        completed_today = 0
-        metrics_counts = {}
-        metrics = _call_db(transport, 'db/tasks', 'metrics_for_dashboard', {'now_iso': now_iso, 'start_of_day_iso': start_of_day_iso})
-        metrics_ok = isinstance(metrics, dict) and any(k in metrics for k in ('open_tasks', 'in_progress', 'blocked', 'completed_today', 'counts'))
-        if metrics_ok:
-            open_tasks = _to_int(metrics.get('open_tasks'), 0)
-            in_progress = _to_int(metrics.get('in_progress'), 0)
-            blocked = _to_int(metrics.get('blocked'), 0)
-            completed_today = _to_int(metrics.get('completed_today'), 0)
-            if isinstance(metrics.get('counts'), dict):
-                metrics_counts = metrics.get('counts')
+        status_counts = _status_counts(_call_db(transport, 'db/tasks', 'count_by_status', {}))
+        in_progress = status_counts.get('in_progress', 0)
+        blocked = status_counts.get('blocked', 0)
+        if 'open_tasks' in status_counts:
+            open_tasks = status_counts.get('open_tasks', 0)
+        elif 'open' in status_counts:
+            open_tasks = status_counts.get('open', 0)
+        elif status_counts:
+            open_tasks = sum(v for k, v in status_counts.items() if k not in {'done', 'completed', 'cancelled', 'canceled', 'archived'})
         else:
             open_tasks = 0
-            in_progress = 0
-            blocked = 0
-            completed_today = 0
-            metrics_counts = {}
-        count_tasks_res = _call_db(transport, 'db/tasks', 'count_tasks', {})
-        tasks_count = _extract_count(count_tasks_res, 'count', 'total', 'tasks')
-        if tasks_count is None:
-            if isinstance(metrics_counts, dict) and metrics_counts.get('tasks') is not None:
-                tasks_count = _to_int(metrics_counts.get('tasks'), 0)
-            else:
-                tasks_count = 0
-        task_queue = []
-        task_map = {}
-        list_res = _call_db(transport, 'db/tasks', 'list_tasks', {'page': 1, 'page_size': 50, 'sort': 'updated_desc'})
+        tasks_count = _extract_count(_call_db(transport, 'db/tasks', 'count_tasks', {}), 'count', 'total', 'tasks') or 0
+        list_res = _call_db(transport, 'db/tasks', 'list_tasks', {'page': 1, 'page_size': 50})
         items = []
         if isinstance(list_res, dict):
             if isinstance(list_res.get('items'), list):
@@ -129,11 +111,19 @@ def handle(inputs, transport):
                 items = list_res.get('tasks')
         elif isinstance(list_res, list):
             items = list_res
+        if 'completed_today' in status_counts:
+            completed_today = status_counts.get('completed_today', 0)
+        else:
+            completed_today = 0
+            for t in items:
+                if isinstance(t, dict) and isinstance(t.get('status'), str) and t.get('status').lower() in {'done', 'completed'} and isinstance(t.get('updated_at'), str) and t.get('updated_at').startswith(today_str):
+                    completed_today += 1
+        task_queue = []
+        task_map = {}
         for t in items:
             if not isinstance(t, dict):
                 continue
-            status_val = t.get('status')
-            if isinstance(status_val, str) and status_val.lower() in ('done', 'cancelled'):
+            if isinstance(t.get('status'), str) and t.get('status').lower() in ('done', 'cancelled'):
                 continue
             projected = {'id': t.get('id'), 'title': t.get('title'), 'status': t.get('status'), 'priority': t.get('priority'), 'updated_at': t.get('updated_at')}
             task_queue.append(projected)
@@ -141,18 +131,8 @@ def handle(inputs, transport):
                 task_map[projected.get('id')] = projected.get('title')
             if len(task_queue) >= 50:
                 break
-        recent_24h_res = _call_db(transport, 'db/run_events', 'count_since', {'since_iso': since_24h_iso})
-        recent_run_events_24h = _extract_count(recent_24h_res, 'count', 'recent_run_events_24h', 'total')
-        if recent_run_events_24h is None:
-            recent_run_events_24h = 0
-        epoch_res = _call_db(transport, 'db/run_events', 'count_since', {'since_iso': epoch_iso})
-        run_events_count = _extract_count(epoch_res, 'count', 'run_events', 'total', 'recent_run_events_24h')
-        if run_events_count is None:
-            if isinstance(metrics_counts, dict) and metrics_counts.get('run_events') is not None:
-                run_events_count = _to_int(metrics_counts.get('run_events'), 0)
-            else:
-                run_events_count = 0
-        recent_activity = []
+        recent_run_events_24h = _extract_count(_call_db(transport, 'db/run_events', 'count_since', {'since_iso': since_24h_iso}), 'count', 'recent_run_events_24h', 'total') or 0
+        run_events_count = _extract_count(_call_db(transport, 'db/run_events', 'count_since', {'since_iso': epoch_iso}), 'count', 'run_events', 'total', 'recent_run_events_24h') or 0
         recent_res = _call_db(transport, 'db/run_events', 'list_recent', {'limit': 20})
         recent_items = []
         if isinstance(recent_res, dict):
@@ -162,48 +142,19 @@ def handle(inputs, transport):
                 recent_items = recent_res.get('run_events')
         elif isinstance(recent_res, list):
             recent_items = recent_res
-        recent_items = recent_items[:20]
-        title_cache = {}
-        for it in recent_items:
+        recent_activity = []
+        for it in recent_items[:20]:
             if not isinstance(it, dict):
                 continue
             item = dict(it)
             if item.get('task_title') is None:
-                task_id = item.get('task_id')
-                title = None
-                if task_id is not None and task_id in task_map:
-                    title = task_map.get(task_id)
-                elif task_id is not None:
-                    if task_id in title_cache:
-                        title = title_cache.get(task_id)
-                    else:
-                        try:
-                            gt = _call_db(transport, 'db/tasks', 'get_task', {'id': task_id})
-                        except Exception:
-                            gt = None
-                        fetched_title = None
-                        if isinstance(gt, dict):
-                            task_obj = gt.get('task') if isinstance(gt.get('task'), dict) else gt
-                            if isinstance(task_obj, dict):
-                                fetched_title = task_obj.get('title')
-                        title_cache[task_id] = fetched_title
-                        title = fetched_title
-                item['task_title'] = title
+                item['task_title'] = task_map.get(item.get('task_id'))
             recent_activity.append(item)
             if len(recent_activity) >= 20:
                 break
-        notes_res = _call_db(transport, 'db/notes', 'count_notes', {})
-        notes_count = _extract_count(notes_res, 'count', 'total', 'notes')
-        if notes_count is None:
-            notes_count = 0
-        artifacts_res = _call_db(transport, 'db/artifacts', 'count_artifacts', {})
-        artifacts_count = _extract_count(artifacts_res, 'count', 'total', 'artifacts')
-        if artifacts_count is None:
-            artifacts_count = 0
-        storage_res = _call_db(transport, 'db/artifacts', 'storage_bytes', {})
-        storage_bytes = _extract_count(storage_res, 'storage_bytes', 'bytes', 'total_bytes', 'count', 'total')
-        if storage_bytes is None:
-            storage_bytes = 0
+        notes_count = _extract_count(_call_db(transport, 'db/notes', 'count_notes', {}), 'count', 'total', 'notes') or 0
+        artifacts_count = _extract_count(_call_db(transport, 'db/artifacts', 'count_artifacts', {}), 'count', 'total', 'artifacts') or 0
+        storage_bytes = _extract_count(_call_db(transport, 'db/artifacts', 'storage_bytes', {}), 'storage_bytes', 'bytes', 'total_bytes', 'count', 'total') or 0
         return {'get_dashboard': {'metrics': {'open_tasks': _to_int(open_tasks, 0), 'in_progress': _to_int(in_progress, 0), 'blocked': _to_int(blocked, 0), 'completed_today': _to_int(completed_today, 0), 'recent_run_events_24h': _to_int(recent_run_events_24h, 0), 'storage_bytes': _to_int(storage_bytes, 0), 'counts': {'tasks': _to_int(tasks_count, 0), 'run_events': _to_int(run_events_count, 0), 'notes': _to_int(notes_count, 0), 'artifacts': _to_int(artifacts_count, 0)}}, 'recent_activity': recent_activity, 'task_queue': task_queue}}
     except Exception:
         return {'get_dashboard': {'metrics': {'open_tasks': 0, 'in_progress': 0, 'blocked': 0, 'completed_today': 0, 'recent_run_events_24h': 0, 'storage_bytes': 0, 'counts': {'tasks': 0, 'run_events': 0, 'notes': 0, 'artifacts': 0}}, 'task_queue': [], 'recent_activity': []}}

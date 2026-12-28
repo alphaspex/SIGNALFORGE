@@ -78,42 +78,26 @@ def handle(inputs, transport):
         return _error('date_to must be a valid ISO-8601 date/datetime string')
     if parsed_from is not None and parsed_to is not None and _naive(parsed_from) > _naive(parsed_to):
         return _error('date_from must be less than or equal to date_to')
-    page_raw = inputs.get('page')
-    if page_raw is None:
-        page = 1
-    else:
-        if _is_int(page_raw):
-            page = page_raw
-        elif isinstance(page_raw, str):
-            text = page_raw.strip()
-            if '.' in text or 'e' in text.lower():
-                return _error('page must be an integer >= 1')
+    page, page_size = 1, 50
+    for _name in ('page', 'page_size'):
+        _raw = inputs.get(_name)
+        if _raw is None:
+            continue
+        if _is_int(_raw):
+            _val = _raw
+        elif isinstance(_raw, str) and '.' not in _raw.strip() and 'e' not in _raw.strip().lower():
             try:
-                page = int(text)
+                _val = int(_raw.strip())
             except Exception:
-                return _error('page must be an integer >= 1')
+                return _error(f'{_name} must be an integer >= 1')
         else:
-            return _error('page must be an integer >= 1')
-        if page < 1:
-            return _error('page must be an integer >= 1')
-    page_size_raw = inputs.get('page_size')
-    if page_size_raw is None:
-        page_size = 50
-    else:
-        if _is_int(page_size_raw):
-            page_size = page_size_raw
-        elif isinstance(page_size_raw, str):
-            text = page_size_raw.strip()
-            if '.' in text or 'e' in text.lower():
-                return _error('page_size must be an integer >= 1')
-            try:
-                page_size = int(text)
-            except Exception:
-                return _error('page_size must be an integer >= 1')
+            return _error(f'{_name} must be an integer >= 1')
+        if _val < 1:
+            return _error(f'{_name} must be an integer >= 1')
+        if _name == 'page':
+            page = _val
         else:
-            return _error('page_size must be an integer >= 1')
-        if page_size < 1:
-            return _error('page_size must be an integer >= 1')
+            page_size = _val
     db_args = {}
     if task_id is not None:
         db_args['task_id'] = task_id

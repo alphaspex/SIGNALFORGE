@@ -35,21 +35,21 @@ def _validate_common(inputs, transport):
         'get_note': (['id'], {'id': 'int'}),
         'delete_note': (['id'], {'id': 'int'}),
         'list_notes': (
-            ['page'],
+            [],
             {'page': 'int', 'page_size': 'int', 'pinned_int': 'pinned', 'q': 'str', 'tag': 'str'},
         ),
         'search_notes': (['q'], {'q': 'str', 'limit': 'int'}),
         'create_note': (
-            ['title', 'created_at'],
-            {'title': 'str', 'created_at': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
+            ['created_at'],
+            {'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned', 'created_at': 'str', 'updated_at': 'str'},
+        ),
+        'insert_with_id': (
+            ['id', 'created_at'],
+            {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned', 'created_at': 'str', 'updated_at': 'str'},
         ),
         'update_note': (
             ['id'],
-            {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
-        ),
-        'insert_with_id': (
-            ['id', 'title', 'created_at'],
-            {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned', 'created_at': 'str'},
+            {'id': 'int', 'title': 'str', 'body': 'str', 'tags': 'str', 'pinned_int': 'pinned', 'updated_at': 'str'},
         ),
     }
     if action in specs:
@@ -72,7 +72,7 @@ def _validate_common(inputs, transport):
             _v = inputs['pinned_int']
             if not _is_int(_v) or _v not in (0, 1):
                 return (False, 'pinned_int must be an integer 0 or 1')
-        for _f in ('title', 'body', 'created_at', 'q', 'tag', 'tags_json'):
+        for _f in ('title', 'body', 'created_at', 'updated_at', 'q', 'tag', 'tags'):
             if _f in inputs and not isinstance(inputs[_f], str):
                 return (False, f'{_f} must be a string')
         for _f in ('id', 'page', 'page_size', 'limit'):
@@ -82,16 +82,6 @@ def _validate_common(inputs, transport):
         _v = inputs['pinned_int']
         if not _is_int(_v) or _v not in (0, 1):
             return (False, 'pinned_int must be an integer 0 or 1')
-    if 'tags_json' in inputs:
-        _v = inputs['tags_json']
-        if not isinstance(_v, str):
-            return (False, 'tags_json must be a JSON-array string')
-        try:
-            _parsed = json.loads(_v)
-        except Exception:
-            return (False, 'tags_json must be a JSON-array string')
-        if not isinstance(_parsed, list):
-            return (False, 'tags_json must be a JSON-array string')
     return (True, '')
 
 
@@ -106,20 +96,13 @@ def pinned_db_int_ops_bool(inputs, transport):
     return (True, '')
 
 
-def tags_json_string(inputs, transport):
+def tags_string(inputs, transport):
     _ok, _msg = _validate_common(inputs, transport)
     if not _ok:
         return (False, _msg)
-    if isinstance(inputs, dict) and 'tags_json' in inputs:
-        _v = inputs['tags_json']
-        if not isinstance(_v, str):
-            return (False, 'tags_json must be a JSON-array string')
-        try:
-            _parsed = json.loads(_v)
-        except Exception:
-            return (False, 'tags_json must parse as a JSON array')
-        if not isinstance(_parsed, list):
-            return (False, 'tags_json must parse as a JSON array')
+    if isinstance(inputs, dict) and 'tags' in inputs:
+        if not isinstance(inputs['tags'], str):
+            return (False, 'tags must be a string')
     return (True, '')
 
 

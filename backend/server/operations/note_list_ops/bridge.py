@@ -25,7 +25,7 @@ RULES = {
     "list_notes": {
         "auth": "passcode",
         "allowed_callers": ["frontend"],
-        "outbound_bridges": [{"target": "db/notes", "actions": ["list_notes"]}],
+        "outbound_bridges": [{"target": "db/notes", "actions": ["list_notes", "count_notes"]}],
         "inputs": {
             "q": "string?",
             "tag": "string?",
@@ -33,6 +33,6 @@ RULES = {
             "page": "int?",
             "page_size": "int?",
         },
-        "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all",
+        "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all; db/notes.list_notes args only {page,page_size,pinned_int?,q?,tag?}; db/notes.count_notes only with {} if needed",
     },
 }

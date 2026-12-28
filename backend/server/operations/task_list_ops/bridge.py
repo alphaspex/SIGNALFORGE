@@ -9,7 +9,7 @@ ROUTES = [
             "q": "string?",
             "status": "string?",
             "priority": "string?",
-            "tag": "string?",
+            "tag_json_substr": "string?",
             "due_state": "string?",
             "sort": "string?",
             "page": "int?",
@@ -48,7 +48,7 @@ def validate_list_tasks(inputs, transport):
         inputs["page"] = 1
     if inputs.get("page_size") is None:
         inputs["page_size"] = 50
-    for field in ("q", "tag"):
+    for field in ("q", "tag_json_substr"):
         value = inputs.get(field)
         if value is not None and not isinstance(value, str):
             return (False, "invalid %s: must be a string" % field)

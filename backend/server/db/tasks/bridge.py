@@ -213,7 +213,7 @@ def validate_insert_with_id(inputs, transport):
 def validate_metrics_for_dashboard(inputs, transport):
     payload = _payload(inputs)
     checks = [
-        lambda p: _check_required_str(p, "now_iso", allow_empty=True),
-        lambda p: _check_required_str(p, "start_of_day_iso", allow_empty=True),
+        lambda p: _check_optional_str(p, "now_iso"),
+        lambda p: _check_optional_str(p, "start_of_day_iso"),
     ]
     return _run_checks(payload, checks)

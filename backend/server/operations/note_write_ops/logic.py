@@ -119,7 +119,7 @@ def _create_note(inputs, transport):
     if _resolve_count(transport['call_db']('db/notes', 'count_notes', {})) >= 2000:
         return _err('note limit reached')
     now = datetime.now(timezone.utc).isoformat()
-    result = transport['call_db']('db/notes', 'create_note', {'title': title, 'created_at': now, 'body': body, 'pinned_int': 1 if pinned else 0, 'tags_json': json.dumps(tags_list)})
+    result = transport['call_db']('db/notes', 'create_note', {'title': title, 'body': body, 'tags': json.dumps(tags_list), 'pinned_int': 1 if pinned else 0, 'created_at': now, 'updated_at': now})
     return {'status_code': 201, 'note': _serialize_note(_extract_note(result))}
 
 
@@ -152,7 +152,7 @@ def _update_note(inputs, transport):
         cleaned, err = _validate_tags(inputs['tags'])
         if err:
             return _err(err)
-        payload['tags_json'] = json.dumps(cleaned)
+        payload['tags'] = json.dumps(cleaned)
     if inputs.get('pinned') is not None:
         p = inputs['pinned']
         if not isinstance(p, bool):

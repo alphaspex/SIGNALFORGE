@@ -15,11 +15,11 @@ ROUTES = [
             "description": "string",
             "status": "string",
             "priority": "string",
-            "tags": "list",
+            "tags_json": "string",
             "due_at": "string",
         },
         "required": ["title"],
-        "optional": ["description", "status", "priority", "tags", "due_at"],
+        "optional": ["description", "status", "priority", "tags_json", "due_at"],
         "rules": [{"fn": "validate_create_task"}],
     }
 ]
@@ -68,17 +68,10 @@ def validate_create_task(inputs, transport):
             allowed_priority = {"low", "medium", "high", "urgent"}
             if priority.strip().lower() not in allowed_priority:
                 return False, "priority is invalid"
-    tags = inputs.get("tags")
-    if tags is not None:
-        if not isinstance(tags, list):
-            return False, "tags must be a list"
-        if len(tags) > 20:
-            return False, "tags must contain at most 20 items"
-        for tag in tags:
-            if not isinstance(tag, str):
-                return False, "tags must be strings"
-            if len(tag.strip()) > 50:
-                return False, "each tag must be <= 50 characters"
+    tags_json = inputs.get("tags_json")
+    if tags_json is not None:
+        if not isinstance(tags_json, str):
+            return False, "tags_json must be a string"
     due_at = inputs.get("due_at")
     if due_at is not None:
         if not isinstance(due_at, str):

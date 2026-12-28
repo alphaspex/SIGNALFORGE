@@ -122,7 +122,7 @@ def handle(inputs, transport):
     if isinstance(limit_raw, bool) or not isinstance(limit_raw, int) or limit_raw < 1:
         return {'status_code': 400, 'error': 'limit must be a positive integer'}
     limit = min(limit_raw, 50)
-    tasks_items = _call_db(transport, 'db/tasks', 'search_tasks', {'limit': limit, 'q': q})
-    notes_items = _call_db(transport, 'db/notes', 'search_notes', {'limit': limit, 'q': q})
-    artifacts_items = _call_db(transport, 'db/artifacts', 'search_artifacts', {'limit': limit, 'q': q})
+    tasks_items = _call_db(transport, 'db/tasks', 'search_tasks', {'q': q, 'limit': limit})
+    notes_items = _call_db(transport, 'db/notes', 'search_notes', {'q': q, 'limit': limit})
+    artifacts_items = _call_db(transport, 'db/artifacts', 'search_artifacts', {'q': q, 'limit': limit})
     return {'status_code': 200, 'tasks': _transform_tasks(tasks_items), 'notes': _transform_notes(notes_items), 'artifacts': _transform_artifacts(artifacts_items)}

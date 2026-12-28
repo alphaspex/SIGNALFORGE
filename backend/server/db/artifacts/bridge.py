@@ -118,14 +118,12 @@ def validate_list_artifacts(inputs, transport):
         inputs = {}
     if not isinstance(inputs, dict):
         return False, 'inputs must be an object'
-    for field in ('q', 'media_type'):
+    for field in ('q',):
         _strip_field(inputs, field)
     if 'q' in inputs and inputs['q'] is not None and not isinstance(inputs['q'], str):
         return False, 'q must be a string'
     if 'task_id' in inputs and inputs['task_id'] is not None and not _is_int(inputs['task_id']):
         return False, 'task_id must be an integer or null'
-    if 'media_type' in inputs and inputs['media_type'] is not None and not isinstance(inputs['media_type'], str):
-        return False, 'media_type must be a string'
     if 'page' in inputs and inputs['page'] is not None:
         if not _is_int(inputs['page']) or inputs['page'] < 1:
             return False, 'page must be an integer >= 1'
