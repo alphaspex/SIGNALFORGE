@@ -47,23 +47,23 @@
     return { ok: true };
   }
 
-  tk.registerEndpoint('note_list_ops.list_notes', '/api/notes', { q: 'string?', tag: 'string?', pinned: 'any?', page: 'any?' }, 'note_list_ops.list_notes', { method: 'GET' });
-  tk.registerEndpoint('note_detail_ops.get_note', '/api/notes/{id}', { id: 'int' }, 'note_detail_ops.get_note', { method: 'GET', schema: { id: 'int' } });
-  tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST', schema: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
-  tk.registerEndpoint('note_write_ops.update_note', '/api/notes/{id}', { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.update_note', { method: 'PUT', schema: { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
-  tk.registerEndpoint('note_detail_ops.delete_note', '/api/notes/{id}', { id: 'int' }, 'note_detail_ops.delete_note', { method: 'DELETE', schema: { id: 'int' } });
+  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_list_ops.list_notes', '/api/notes', { q: 'string?', tag: 'string?', pinned: 'any?', page: 'any?' }, 'notes:list-result', { method: 'GET' }); } catch (e) {} }
+  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_detail_ops.get_note', '/api/notes/{id}', { id: 'int' }, 'notes:detail-result', { method: 'GET' }); } catch (e) {} }
+  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'notes:create-result', { method: 'POST' }); } catch (e) {} }
+  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_write_ops.update_note', '/api/notes/{id}', { id: 'int', title: 'string?', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'notes:update-result', { method: 'PUT' }); } catch (e) {} }
+  if (tk && typeof tk.registerEndpoint === 'function') { try { tk.registerEndpoint('note_detail_ops.delete_note', '/api/notes/{id}', { id: 'int' }, 'notes:delete-result', { method: 'DELETE' }); } catch (e) {} }
 
-  tk.registerRoute('note_list_ops.list_notes', 'note_list_ops.list_notes');
-  tk.registerRoute('note_detail_ops.get_note', 'note_detail_ops.get_note');
-  tk.registerRoute('note_write_ops.create_note', 'note_write_ops.create_note');
-  tk.registerRoute('note_write_ops.update_note', 'note_write_ops.update_note');
-  tk.registerRoute('note_detail_ops.delete_note', 'note_detail_ops.delete_note');
+  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_list_ops.list_notes', 'notes:list-result'); } catch (e) {} }
+  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_detail_ops.get_note', 'notes:detail-result'); } catch (e) {} }
+  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_write_ops.create_note', 'notes:create-result'); } catch (e) {} }
+  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_write_ops.update_note', 'notes:update-result'); } catch (e) {} }
+  if (tk && typeof tk.registerRoute === 'function') { try { tk.registerRoute('note_detail_ops.delete_note', 'notes:delete-result'); } catch (e) {} }
 
-  tk.registerValidator(function (payload, signal) { return signal === 'note_list_ops.list_notes' ? validateList(unwrap(payload)) : { ok: true }; });
-  tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.get_note' ? validateId(unwrap(payload)) : { ok: true }; });
-  tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.create_note' ? validateCreate(unwrap(payload)) : { ok: true }; });
-  tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.update_note' ? validateUpdate(unwrap(payload)) : { ok: true }; });
-  tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.delete_note' ? validateId(unwrap(payload)) : { ok: true }; });
+  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_list_ops.list_notes' ? validateList(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
+  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.get_note' ? validateId(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
+  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.create_note' ? validateCreate(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
+  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_write_ops.update_note' ? validateUpdate(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
+  if (tk && typeof tk.registerValidator === 'function') { try { tk.registerValidator(function (payload, signal) { return signal === 'note_detail_ops.delete_note' ? validateId(unwrap(payload)) : { ok: true }; }); } catch (e) {} }
 
   async function request(url, options) {
     var res = await fetch(url, options);
@@ -78,10 +78,10 @@
   }
 
   function emit(name, detail) {
-    document.dispatchEvent(new CustomEvent(name, { detail: detail }));
+    document.dispatchEvent(new CustomEvent(name, { detail: detail, bubbles: true, composed: true }));
   }
   function on(signal, handler) {
-    document.addEventListener(signal, function (event) { handler(event.detail); });
+    document.addEventListener(signal, function (event) { handler((event && event.detail) || {}); });
   }
 
   on('note_list_ops.list_notes', async function (raw) {

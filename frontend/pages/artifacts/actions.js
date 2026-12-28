@@ -6,12 +6,8 @@
   var previewInvoker = null;
 
   function byId(id) { return document.getElementById(id); }
-  function listen(name, handler) {
-    if (tk && typeof tk.on === 'function') tk.on(name, handler);
-    else if (tk && typeof tk.listen === 'function') tk.listen(name, handler);
-  }
-  async function emitSignal(name, payload) {
-    try { await tk.emit(name, payload); } catch (e) { /* ignore */ }
+  function emitSignal(name, payload) {
+    document.dispatchEvent(new CustomEvent(name, { detail: payload, bubbles: true, composed: true }));
   }
   function toast(message, type) { emitSignal('sh-toast', { message: message, type: type }); }
   function cacheEls() {
@@ -228,7 +224,7 @@
     });
     updatePagination();
   }
-  listen('artifact_list_ops.list_artifacts_result', function (payload) {
+  document.addEventListener('artifact_list_ops.list_artifacts_result', function (event) { var payload = (event && event.detail) || {};
     cacheEls();
     setLoading(false);
     if (isErrorPayload(payload)) {
@@ -249,7 +245,7 @@
     if (els['artifact-list-empty']) els['artifact-list-empty'].hidden = items.length !== 0;
     updatePagination();
   });
-  listen('artifact_create_ops.create_artifact_result', function (payload) {
+  document.addEventListener('artifact_create_ops.create_artifact_result', function (event) { var payload = (event && event.detail) || {};
     cacheEls();
     if (els['artifact-create-btn']) els['artifact-create-btn'].disabled = false;
     if (isErrorPayload(payload)) {
@@ -262,7 +258,7 @@
     else { ['artifact-name-input','artifact-media-type-input','artifact-task-id-input','artifact-text-input','artifact-file-input'].forEach(function (id) { if (els[id]) els[id].value = ''; }); }
     emitList(1);
   });
-  listen('artifact_detail_ops.get_artifact_result', function (payload) {
+  document.addEventListener('artifact_detail_ops.get_artifact_result', function (event) { var payload = (event && event.detail) || {};
     cacheEls();
     if (isErrorPayload(payload)) {
       var msg = errorMessage(payload, 'Failed to load artifact.');
@@ -273,7 +269,7 @@
     if (els['artifact-preview-content']) els['artifact-preview-content'].textContent = payload.text_content || '';
     openPreview();
   });
-  listen('artifact_detail_ops.delete_artifact_result', function (payload) {
+  document.addEventListener('artifact_detail_ops.delete_artifact_result', function (event) { var payload = (event && event.detail) || {};
     cacheEls();
     if (isErrorPayload(payload)) {
       var msg = errorMessage(payload, 'Failed to delete artifact.');

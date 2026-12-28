@@ -94,6 +94,8 @@
     var msg = byId('dashboard-error-message');
     if (msg) msg.textContent = String(message || 'Failed to load dashboard.');
     if (el) el.hidden = false;
+    var emptyEl = byId('dashboard-empty');
+    if (emptyEl) emptyEl.hidden = true;
     var retry = byId('dashboard-retry');
     if (retry) retry.disabled = false;
   }
@@ -189,10 +191,20 @@
   }
 
   function render(payload) {
-    var d = dataOf(payload);
-    var dash = (d && d.get_dashboard) || d || {};
-    if (dash && !dash.metrics && !dash.task_queue && !dash.tasks && !dash.recent_activity && !dash.activity && d && d.get_dashboard) dash = d.get_dashboard;
-    var metrics = (dash && dash.metrics) || {};
+    var detail = payload || {};
+    var dash = {};
+    var candidates = [detail.get_dashboard, detail.result, detail.data, detail];
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var cand = candidates[ci];
+      if (cand && typeof cand === 'object' && !Array.isArray(cand)) { dash = cand; break; }
+    }
+    var metrics = (dash && dash.metrics && typeof dash.metrics === 'object' && !Array.isArray(dash.metrics)) ? dash.metrics : {};
+    var hasMetrics = false;
+    if (dash && dash.metrics && typeof dash.metrics === 'object' && !Array.isArray(dash.metrics)) {
+      hasMetrics = Object.keys(dash.metrics).length > 0;
+    } else if (dash && dash.metrics !== undefined && dash.metrics !== null) {
+      hasMetrics = true;
+    }
     var keys = ['open', 'in_progress', 'blocked', 'completed_today', 'recent', 'storage'];
     var metricsEl = byId('dashboard-metrics');
     if (metricsEl) {
@@ -253,10 +265,25 @@
         recentEl.appendChild(ul);
       }
     }
-    var allZero = keys.every(function (k) { return isZeroMetric(metrics[k]); });
+    var hasTasks = taskQueue.length > 0;
+    var hasActivity = activity.length > 0;
+    var excludedKeys = { metrics: true, task_queue: true, tasks: true, taskQueue: true, recent_activity: true, recentActivity: true, activity: true, status_code: true, status: true, error: true };
+    var hasMeaningfulData = false;
+    if (dash && typeof dash === 'object') {
+      var dashKeys = Object.keys(dash);
+      for (var ki = 0; ki < dashKeys.length; ki++) {
+        if (!excludedKeys[dashKeys[ki]]) { hasMeaningfulData = true; break; }
+      }
+    }
+    var isEmptyData = !hasMetrics && !hasTasks && !hasActivity && !hasMeaningfulData;
     var emptyEl = byId('dashboard-empty');
     if (emptyEl) {
-      emptyEl.hidden = !(taskQueue.length === 0 && activity.length === 0 && allZero);
+      if (isEmptyData) {
+        if (String(emptyEl.textContent || '').indexOf('No dashboard data yet') === -1) emptyEl.textContent = 'No dashboard data yet';
+        emptyEl.hidden = false;
+      } else {
+        emptyEl.hidden = true;
+      }
     }
     hideError();
     var retry = byId('dashboard-retry');
@@ -344,6 +371,17 @@
     });
     document.addEventListener('dashboard_ops.get_dashboard.result', function (event) {
       var payload = (event && event.detail) || {};
+      var d = payload || {};
+      var unwrapped = (d.get_dashboard && typeof d.get_dashboard === 'object' && !Array.isArray(d.get_dashboard)) ? d.get_dashboard : ((d.result && typeof d.result === 'object' && !Array.isArray(d.result)) ? d.result : ((d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : d));
+      var hasError = (d && d.error) || (unwrapped && unwrapped.error);
+      var statusCode = (d && typeof d.status_code === 'number') ? d.status_code : ((unwrapped && typeof unwrapped.status_code === 'number') ? unwrapped.status_code : null);
+      if (hasError || (statusCode !== null && statusCode >= 400)) {
+        setLoading(false);
+        showError(errorMessage(payload, 'Failed to load dashboard.'));
+        var emptyEl = byId('dashboard-empty');
+        if (emptyEl) emptyEl.hidden = true;
+        return;
+      }
       render(payload);
     });
     document.addEventListener('dashboard_ops.get_dashboard.error', function (event) {

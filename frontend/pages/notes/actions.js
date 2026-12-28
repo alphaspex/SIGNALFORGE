@@ -14,17 +14,16 @@
   }
 
   function listen(name, handler) {
-    if (tk && typeof tk.listen === 'function') {
-      tk.listen(name, handler);
-    } else if (tk && typeof tk.on === 'function') {
-      tk.on(name, handler);
-    }
+    document.addEventListener(name, function (event) { handler((event && event.detail) || {}); });
+  }
+
+  function dispatch(name, detail) {
+    document.dispatchEvent(new CustomEvent(name, { detail: detail, bubbles: true, composed: true }));
   }
 
   function toast(message, type) {
     try {
-      var p = tk.emit('sh-toast', { message: message, type: type });
-      if (p && typeof p.catch === 'function') p.catch(function () {});
+      dispatch('sh-toast', { message: message, type: type });
     } catch (e) {}
   }
 
@@ -126,8 +125,7 @@
     payload.page = currentPage;
     setLoading(true);
     try {
-      var p = tk.emit('note_list_ops.list_notes', payload);
-      if (p && typeof p.catch === 'function') p.catch(function () {});
+      dispatch('note_list_ops.list_notes', payload);
     } catch (e) {}
   }
 
@@ -179,8 +177,7 @@
         if (item.id === undefined || item.id === null) return;
         selectedId = item.id;
         try {
-          var p = tk.emit('note_detail_ops.get_note', { id: item.id });
-          if (p && typeof p.catch === 'function') p.catch(function () {});
+          dispatch('note_detail_ops.get_note', { id: item.id });
         } catch (e) {}
       });
       list.appendChild(btn);
@@ -351,13 +348,11 @@
         }
         setLoading(true);
         try {
-          var p;
           if (selectedId) {
-            p = tk.emit('note_write_ops.update_note', { id: selectedId, title: title, body: body, tags: tags, pinned: pinned });
+            dispatch('note_write_ops.update_note', { id: selectedId, title: title, body: body, tags: tags, pinned: pinned });
           } else {
-            p = tk.emit('note_write_ops.create_note', { title: title, body: body, tags: tags, pinned: pinned });
+            dispatch('note_write_ops.create_note', { title: title, body: body, tags: tags, pinned: pinned });
           }
-          if (p && typeof p.catch === 'function') p.catch(function () { setLoading(false); });
         } catch (e) { setLoading(false); }
       });
     }
@@ -373,8 +368,7 @@
         if (!selectedId) return;
         setLoading(true);
         try {
-          var p = tk.emit('note_detail_ops.delete_note', { id: selectedId });
-          if (p && typeof p.catch === 'function') p.catch(function () { setLoading(false); });
+          dispatch('note_detail_ops.delete_note', { id: selectedId });
         } catch (e) { setLoading(false); }
       });
     }
@@ -391,7 +385,7 @@
     });
 
     document.addEventListener('sh-global-search', function (event) {
-      handleGlobalSearch(event && event.detail ? event.detail : {});
+      handleGlobalSearch((event && event.detail) || {});
     });
 
     updatePageInfo();

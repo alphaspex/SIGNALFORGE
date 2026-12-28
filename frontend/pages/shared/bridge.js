@@ -41,19 +41,19 @@
     return { ok: true };
   }
 
-  tk.registerEndpoint('health_ops.get_health', '/health', { schema: {}, inputs: {}, outputs: { status: 'string' } }, 'health_ops.get_health', { method: 'GET' });
-  tk.registerEndpoint('profile_ops.get_profile', '/api/profile', { schema: {}, inputs: {}, outputs: { id: 'int?', name: 'string?', description: 'string?', created_at: 'string?' } }, 'profile_ops.get_profile', { method: 'GET' });
-  tk.registerEndpoint('settings_ops.get_settings', '/api/settings', { schema: {}, inputs: {}, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.get_settings', { method: 'GET' });
-  tk.registerEndpoint('settings_ops.update_settings', '/api/settings', { schema: { theme: 'string?', density: 'string?' }, inputs: { theme: 'string?', density: 'string?' }, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.update_settings', { method: 'PUT' });
-  tk.registerEndpoint('search_ops.search', '/api/search', { schema: { q: 'string' }, inputs: { q: 'string' }, outputs: { tasks: 'list?', notes: 'list?', artifacts: 'list?', status_code: 'int', error: 'string?' } }, 'search_ops.search', { method: 'GET' });
+  if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('health_ops.get_health', '/health', { schema: {}, inputs: {}, outputs: { status: 'string' } }, 'health_ops.get_health', { method: 'GET' });
+  if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('profile_ops.get_profile', '/api/profile', { schema: {}, inputs: {}, outputs: { id: 'int?', name: 'string?', description: 'string?', created_at: 'string?' } }, 'profile_ops.get_profile', { method: 'GET' });
+  if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('settings_ops.get_settings', '/api/settings', { schema: {}, inputs: {}, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.get_settings', { method: 'GET' });
+  if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('settings_ops.update_settings', '/api/settings', { schema: { theme: 'string?', density: 'string?' }, inputs: { theme: 'string?', density: 'string?' }, outputs: { theme: 'string?', density: 'string?', status_code: 'int', error: 'string?' } }, 'settings_ops.update_settings', { method: 'PUT' });
+  if (typeof tk.registerEndpoint === 'function') tk.registerEndpoint('search_ops.search', '/api/search', { schema: { q: 'string' }, inputs: { q: 'string' }, outputs: { tasks: 'list?', notes: 'list?', artifacts: 'list?', status_code: 'int', error: 'string?' } }, 'search_ops.search', { method: 'GET' });
 
-  tk.registerRoute('health_ops.get_health', 'health_ops.get_health');
-  tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
-  tk.registerRoute('search_ops.search', 'search_ops.search');
-  tk.registerRoute('settings_ops.get_settings', 'settings_ops.get_settings');
-  tk.registerRoute('settings_ops.update_settings', 'settings_ops.update_settings');
+  if (typeof tk.registerRoute === 'function') tk.registerRoute('health_ops.get_health', 'health_ops.get_health');
+  if (typeof tk.registerRoute === 'function') tk.registerRoute('profile_ops.get_profile', 'profile_ops.get_profile');
+  if (typeof tk.registerRoute === 'function') tk.registerRoute('search_ops.search', 'search_ops.search');
+  if (typeof tk.registerRoute === 'function') tk.registerRoute('settings_ops.get_settings', 'settings_ops.get_settings');
+  if (typeof tk.registerRoute === 'function') tk.registerRoute('settings_ops.update_settings', 'settings_ops.update_settings');
 
-  tk.registerValidator(function (payload, signal) {
+  if (typeof tk.registerValidator === 'function') tk.registerValidator(function (payload, signal) {
     var p = payload || {};
     if (signal === 'search_ops.search') {
       if (typeof p.q !== 'string' || !p.q.trim()) {
@@ -105,10 +105,6 @@
     document.addEventListener('sh-global-search', function (event) {
       var detail = (event && event.detail) || {};
       if (typeof detail.q === 'string') tk.setState('global_search_query', detail.q);
-    });
-    document.addEventListener('sh-toast', function (event) {
-      var detail = (event && event.detail) || {};
-      if (detail && detail.error) handleError('health_ops.get_health', detail);
     });
   }
 

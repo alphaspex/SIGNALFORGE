@@ -1,33 +1,37 @@
 (function () {
   if (typeof tk === 'undefined') return;
 
-  tk.registerEndpoint(
-    'run_event_list_ops.list_run_events',
-    '/api/run-events',
-    {
-      inputs: {
-        task_id: 'int?',
-        type: 'string?',
-        severity: 'string?',
-        date_from: 'string?',
-        date_to: 'string?',
-        page: 'int?'
+  if (typeof tk.registerEndpoint === 'function') {
+    tk.registerEndpoint(
+      'run_event_list_ops.list_run_events',
+      '/api/run-events',
+      {
+        inputs: {
+          task_id: 'int?',
+          type: 'string?',
+          severity: 'string?',
+          date_from: 'string?',
+          date_to: 'string?',
+          page: 'int?'
+        },
+        outputs: {
+          items: 'list',
+          page: 'int',
+          page_size: 'int',
+          pages: 'int',
+          total: 'int',
+          status_code: 'int',
+          error: 'string?'
+        }
       },
-      outputs: {
-        items: 'list',
-        page: 'int',
-        page_size: 'int',
-        pages: 'int',
-        total: 'int',
-        status_code: 'int',
-        error: 'string?'
-      }
-    },
-    'run_event_list_ops.list_run_events',
-    { method: 'GET' }
-  );
+      'run_event_list_ops.list_run_events',
+      { method: 'GET' }
+    );
+  }
 
-  tk.registerRoute('run_event_list_ops.list_run_events', 'runlog:list-result');
+  if (typeof tk.registerRoute === 'function') {
+    tk.registerRoute('run_event_list_ops.list_run_events', 'runlog:list-result');
+  }
 
   tk.registerValidator(function (payload, signal) {
     if (signal !== 'run_event_list_ops.list_run_events') return { ok: true };
@@ -82,7 +86,7 @@
           total: 0,
           status_code: statusCode,
           error: httpError
-        } }));
+        }, bubbles: true, composed: true }));
         return;
       }
       var items = Array.isArray(data.items) ? data.items : [];
@@ -94,7 +98,7 @@
         total: data.total !== undefined ? data.total : 0,
         status_code: data.status_code !== undefined ? data.status_code : statusCode,
         error: data.error !== undefined ? data.error : undefined
-      } }));
+      }, bubbles: true, composed: true }));
     } catch (err) {
       var message = err && err.message ? String(err.message) : String(err || 'Request failed');
       document.dispatchEvent(new CustomEvent('runlog:list-result', { detail: {
@@ -105,7 +109,7 @@
         total: 0,
         status_code: statusCode || 500,
         error: message
-      } }));
+      }, bubbles: true, composed: true }));
     }
   });
 })();

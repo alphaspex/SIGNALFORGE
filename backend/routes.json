@@ -2388,7 +2388,7 @@
     },
     "dashboard": {
       "endpoints": {
-        "dashboard_ops.get_dashboard": {
+        "dashboard_ops.get_dashboard.result": {
           "credentials": null,
           "headers": null,
           "method": "GET",
@@ -2396,7 +2396,7 @@
           "schema": {},
           "url": "/api/dashboard"
         },
-        "export_ops.export_all": {
+        "export_ops.export_all.result": {
           "credentials": null,
           "headers": null,
           "method": "GET",
@@ -2404,7 +2404,7 @@
           "schema": {},
           "url": "/api/export"
         },
-        "note_write_ops.create_note": {
+        "note_write_ops.create_note.result": {
           "credentials": null,
           "headers": null,
           "method": "POST",
@@ -2417,7 +2417,7 @@
           },
           "url": "/api/notes"
         },
-        "task_create_ops.create_task": {
+        "task_create_ops.create_task.result": {
           "credentials": null,
           "headers": null,
           "method": "POST",
@@ -2436,19 +2436,19 @@
       "routes": [
         {
           "from": "dashboard_ops.get_dashboard",
-          "to": "dashboard_ops.get_dashboard"
+          "to": "dashboard_ops.get_dashboard.result"
         },
         {
           "from": "task_create_ops.create_task",
-          "to": "task_create_ops.create_task"
+          "to": "task_create_ops.create_task.result"
         },
         {
           "from": "note_write_ops.create_note",
-          "to": "note_write_ops.create_note"
+          "to": "note_write_ops.create_note.result"
         },
         {
           "from": "export_ops.export_all",
-          "to": "export_ops.export_all"
+          "to": "export_ops.export_all.result"
         }
       ]
     },
@@ -2513,23 +2513,23 @@
       "routes": [
         {
           "from": "note_list_ops.list_notes",
-          "to": "note_list_ops.list_notes"
+          "to": "notes:list-result"
         },
         {
           "from": "note_detail_ops.get_note",
-          "to": "note_detail_ops.get_note"
+          "to": "notes:detail-result"
         },
         {
           "from": "note_write_ops.create_note",
-          "to": "note_write_ops.create_note"
+          "to": "notes:create-result"
         },
         {
           "from": "note_write_ops.update_note",
-          "to": "note_write_ops.update_note"
+          "to": "notes:update-result"
         },
         {
           "from": "note_detail_ops.delete_note",
-          "to": "note_detail_ops.delete_note"
+          "to": "notes:delete-result"
         }
       ]
     },
@@ -2917,5 +2917,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T11:19:31.285Z"
+  "updated_at": "2026-12-28T11:31:49.518Z"
 }

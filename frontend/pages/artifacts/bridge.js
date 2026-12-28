@@ -69,11 +69,11 @@
           total: 0,
           status_code: statusCode || 500,
           error: errorMessage(null, body, response)
-        } }));
+        }, bubbles: true, composed: true }));
         return;
       }
       var result = Object.assign({}, body, { status_code: statusCode });
-      document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts_result', { detail: result }));
+      document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts_result', { detail: result, bubbles: true, composed: true }));
     } catch (err) {
       document.dispatchEvent(new CustomEvent('artifact_list_ops.list_artifacts_result', { detail: {
         items: [],
@@ -83,7 +83,7 @@
         total: 0,
         status_code: 500,
         error: errorMessage(err, null, null)
-      } }));
+      }, bubbles: true, composed: true }));
     }
   });
 
@@ -104,12 +104,12 @@
       var statusCode = deriveStatus(body, response);
       var result = Object.assign({}, body, { status_code: statusCode });
       if (!response.ok && !result.error) result.error = errorMessage(null, body, response);
-      document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact_result', { detail: result }));
+      document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact_result', { detail: result, bubbles: true, composed: true }));
     } catch (err) {
       document.dispatchEvent(new CustomEvent('artifact_create_ops.create_artifact_result', { detail: {
         status_code: 500,
         error: errorMessage(err, null, null)
-      } }));
+      }, bubbles: true, composed: true }));
     }
   });
 
@@ -123,12 +123,12 @@
       var statusCode = deriveStatus(body, response);
       var result = Object.assign({}, body, { status_code: statusCode });
       if (!response.ok && !result.error) result.error = errorMessage(null, body, response);
-      document.dispatchEvent(new CustomEvent('artifact_detail_ops.get_artifact_result', { detail: result }));
+      document.dispatchEvent(new CustomEvent('artifact_detail_ops.get_artifact_result', { detail: result, bubbles: true, composed: true }));
     } catch (err) {
       document.dispatchEvent(new CustomEvent('artifact_detail_ops.get_artifact_result', { detail: {
         status_code: 500,
         error: errorMessage(err, null, null)
-      } }));
+      }, bubbles: true, composed: true }));
     }
   });
 
@@ -142,12 +142,12 @@
       var statusCode = deriveStatus(body, response);
       var result = Object.assign({}, body, { status_code: statusCode });
       if (!response.ok && !result.error) result.error = errorMessage(null, body, response);
-      document.dispatchEvent(new CustomEvent('artifact_detail_ops.delete_artifact_result', { detail: result }));
+      document.dispatchEvent(new CustomEvent('artifact_detail_ops.delete_artifact_result', { detail: result, bubbles: true, composed: true }));
     } catch (err) {
       document.dispatchEvent(new CustomEvent('artifact_detail_ops.delete_artifact_result', { detail: {
         status_code: 500,
         error: errorMessage(err, null, null)
-      } }));
+      }, bubbles: true, composed: true }));
     }
   });
 })();

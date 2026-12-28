@@ -46,17 +46,17 @@
   }
 
   if (typeof tk.registerEndpoint === 'function') {
-    tk.registerEndpoint('dashboard_ops.get_dashboard', '/api/dashboard', {}, 'dashboard_ops.get_dashboard', { method: 'GET', schema: {}, inputs: {} });
-    tk.registerEndpoint('task_create_ops.create_task', '/api/tasks', { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, 'task_create_ops.create_task', { method: 'POST', schema: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, inputs: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' } });
-    tk.registerEndpoint('note_write_ops.create_note', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST', schema: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, inputs: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
-    tk.registerEndpoint('export_ops.export_all', '/api/export', {}, 'export_ops.export_all', { method: 'GET', schema: {}, inputs: {} });
+    tk.registerEndpoint('dashboard_ops.get_dashboard.result', '/api/dashboard', {}, 'dashboard_ops.get_dashboard', { method: 'GET', schema: {}, inputs: {} });
+    tk.registerEndpoint('task_create_ops.create_task.result', '/api/tasks', { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, 'task_create_ops.create_task', { method: 'POST', schema: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' }, inputs: { title: 'string', description: 'string?', status: 'string?', priority: 'string?', tags: 'list?', due_at: 'string?' } });
+    tk.registerEndpoint('note_write_ops.create_note.result', '/api/notes', { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, 'note_write_ops.create_note', { method: 'POST', schema: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' }, inputs: { title: 'string', body: 'string?', pinned: 'boolean?', tags: 'list?' } });
+    tk.registerEndpoint('export_ops.export_all.result', '/api/export', {}, 'export_ops.export_all', { method: 'GET', schema: {}, inputs: {} });
   }
 
   if (typeof tk.registerRoute === 'function') {
-    tk.registerRoute('dashboard_ops.get_dashboard', 'dashboard_ops.get_dashboard');
-    tk.registerRoute('task_create_ops.create_task', 'task_create_ops.create_task');
-    tk.registerRoute('note_write_ops.create_note', 'note_write_ops.create_note');
-    tk.registerRoute('export_ops.export_all', 'export_ops.export_all');
+    tk.registerRoute('dashboard_ops.get_dashboard', 'dashboard_ops.get_dashboard.result');
+    tk.registerRoute('task_create_ops.create_task', 'task_create_ops.create_task.result');
+    tk.registerRoute('note_write_ops.create_note', 'note_write_ops.create_note.result');
+    tk.registerRoute('export_ops.export_all', 'export_ops.export_all.result');
   }
 
   if (typeof tk.registerValidator === 'function') {
@@ -70,7 +70,7 @@
   }
 
   document.addEventListener('dashboard_ops.get_dashboard', async function (event) {
-    var payload = event.detail;
+    var payload = (event && event.detail) || {};
     try {
       var response = await fetch('/api/dashboard', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
       var parsed = await parseJsonSafe(response);
@@ -85,7 +85,7 @@
   });
 
   document.addEventListener('task_create_ops.create_task', async function (event) {
-    var payload = event.detail;
+    var payload = (event && event.detail) || {};
     try {
       var body = pickFields(payload || {}, ['title', 'description', 'status', 'priority', 'tags', 'due_at']);
       var response = await fetch('/api/tasks', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
@@ -101,7 +101,7 @@
   });
 
   document.addEventListener('note_write_ops.create_note', async function (event) {
-    var payload = event.detail;
+    var payload = (event && event.detail) || {};
     try {
       var body = pickFields(payload || {}, ['title', 'body', 'pinned', 'tags']);
       var response = await fetch('/api/notes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
@@ -117,7 +117,7 @@
   });
 
   document.addEventListener('export_ops.export_all', async function (event) {
-    var payload = event.detail;
+    var payload = (event && event.detail) || {};
     try {
       var response = await fetch('/api/export', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
       var parsed = await parseJsonSafe(response);

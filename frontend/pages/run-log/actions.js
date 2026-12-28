@@ -63,7 +63,7 @@
     return payload;
   }
 
-  async function reload() {
+  function reload() {
     loading = true;
     setLoadingUI();
     try {
@@ -71,7 +71,7 @@
       try { q = tk.getState('global_search_query'); } catch (e) { q = null; }
       void q;
       var payload = buildPayload();
-      await tk.emit('run_event_list_ops.list_run_events', payload);
+      document.dispatchEvent(new CustomEvent('run_event_list_ops.list_run_events', { detail: payload, bubbles: true, composed: true }));
     } catch (e) {
       loading = false;
       showError((e && e.message) ? e.message : 'Failed to load run events');
@@ -96,7 +96,7 @@
     var info = byId('runlog-page-info');
     if (info) info.textContent = 'Page ' + currentPage + ' of ' + pages + ' (' + total + ' events)';
     updatePaginationUI();
-    tk.emit('sh-toast', { message: msg, type: 'error' });
+    document.dispatchEvent(new CustomEvent('sh-toast', { detail: { message: msg, type: 'error' }, bubbles: true, composed: true }));
   }
 
   function eventText(item) {
@@ -148,9 +148,9 @@
         taskBtn.type = 'button';
         taskBtn.className = 'runlog-btn runlog-task-link';
         taskBtn.textContent = 'Task #' + String(taskId);
-        taskBtn.addEventListener('click', async function () {
+        taskBtn.addEventListener('click', function () {
           try { tk.setState('selected_task_id', taskId); } catch (e) {}
-          await tk.emit('sh-navigate', { page: 'tasks' });
+          document.dispatchEvent(new CustomEvent('sh-navigate', { detail: { page: 'tasks' }, bubbles: true, composed: true }));
         });
         li.appendChild(taskBtn);
       }
@@ -190,9 +190,9 @@
           }
         }
         if (copied) {
-          await tk.emit('sh-toast', { message: 'Copied', type: 'success' });
+          document.dispatchEvent(new CustomEvent('sh-toast', { detail: { message: 'Copied', type: 'success' }, bubbles: true, composed: true }));
         } else {
-          await tk.emit('sh-toast', { message: 'Copy failed', type: 'error' });
+          document.dispatchEvent(new CustomEvent('sh-toast', { detail: { message: 'Copy failed', type: 'error' }, bubbles: true, composed: true }));
         }
       });
       li.appendChild(copyBtn);
@@ -279,17 +279,23 @@
   }
 
   function bindListens() {
-    tk.listen('runlog:list-result', function (payload) {
+    document.addEventListener('runlog:list-result', function (event) {
+      var payload = (event && event.detail) || {};
       handleListResult(payload);
     });
-    tk.listen('sh-refresh-data', function () {
+    document.addEventListener('sh-refresh-data', function (event) {
+      var payload = (event && event.detail) || {};
+      void payload;
       reload();
     });
-    tk.listen('global_search_query', function () {
+    document.addEventListener('global_search_query', function (event) {
+      var payload = (event && event.detail) || {};
+      void payload;
       currentPage = 1;
       reload();
     });
-    tk.listen('sh-global-search', function (payload) {
+    document.addEventListener('sh-global-search', function (event) {
+      var payload = (event && event.detail) || {};
       void payload;
       try { void tk.getState('global_search_query'); } catch (e) {}
       currentPage = 1;
