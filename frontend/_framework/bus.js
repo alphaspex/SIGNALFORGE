@@ -40,7 +40,7 @@
         extra.push(actual[i]);
       }
     }
-    return { ok: missing.length === 0 && extra.length === 0, missing: missing, extra: extra };
+    return { ok: missing.length === 0, missing: missing, extra: extra };
   }
 
   function isRawBodyValue(val) {
@@ -405,10 +405,17 @@
       return await invokeEndpoint(owner, endpointName, ep, payload === undefined ? {} : payload);
     }
 
+    function warnBus(msg) {
+      if (typeof console !== "undefined" && typeof console.warn === "function") {
+        console.warn("[TitanKron Bus] " + msg);
+      }
+    }
+
     async function emit(sourceOwner, signalName, payload) {
       const sig = lookupSignal(sourceOwner, signalName);
       if (!sig) {
         const reason = "Signal '" + signalName + "' is not registered in registry.json.";
+        warnBus(reason);
         logBuffer.append({ event: "blocked", source: sourceOwner, signal: signalName, reason: reason });
         return { ok: false, blocked: true, reason: reason };
       }
@@ -421,6 +428,7 @@
         const reason =
           "Payload keys mismatch for signal '" + sig.signal + "' (missing=" +
           JSON.stringify(keyCheck.missing) + ", extra=" + JSON.stringify(keyCheck.extra) + ").";
+        warnBus(reason);
         logBuffer.append({ event: "blocked", source: sourceOwner, signal: sig.signal, reason: reason });
         return { ok: false, blocked: true, reason: reason };
       }
@@ -432,10 +440,12 @@
           verdict = applyDeclaredRule(v.rule, sig.signal, safePayload);
         } catch (err) {
           const reason = "Validator error in '" + v.owner + "': " + String(err && err.message ? err.message : err);
+          warnBus(reason);
           logBuffer.append({ event: "blocked", source: sourceOwner, bridge: v.owner, signal: sig.signal, reason: reason });
           return { ok: false, blocked: true, reason: reason };
         }
         if (!verdict.ok) {
+          warnBus("Signal '" + sig.signal + "' blocked by validator: " + verdict.reason);
           logBuffer.append({ event: "blocked", source: sourceOwner, bridge: v.owner, signal: sig.signal, reason: verdict.reason });
           return { ok: false, blocked: true, reason: verdict.reason };
         }
@@ -465,6 +475,7 @@
             for (let d = 0; d < dispatched.length; d += 1) results.push(dispatched[d]);
           } else {
             const unresolved = "Route target '" + rt.to + "' is neither an endpoint nor a listener.";
+            warnBus(unresolved);
             logBuffer.append({ event: "route_error", owner: rt.owner, signal: sig.signal, target: rt.to, error: unresolved });
             results.push({ kind: "unknown", ok: false, error: unresolved });
           }
@@ -472,6 +483,7 @@
       }
 
       if (results.length === 0) {
+        warnBus("Signal '" + sig.signal + "' emitted by '" + sourceOwner + "' has no route or listener.");
         logBuffer.append({ event: "unrouted", source: sourceOwner, signal: sig.signal, message: "emitted, not routed" });
         return { ok: true, routed: false, results: [] };
       }

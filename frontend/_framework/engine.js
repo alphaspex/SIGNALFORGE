@@ -225,6 +225,54 @@
         }
       }
 
+      function runActionsScript(src, tk, owner) {
+        const hasDoc = typeof document !== "undefined" && document && typeof document.addEventListener === "function";
+        const hasWin = typeof window !== "undefined" && window && typeof window.addEventListener === "function";
+        const readyState = hasDoc ? String(document.readyState || "complete") : "complete";
+        const origDocAdd = hasDoc ? document.addEventListener : null;
+        const origWinAdd = hasWin ? window.addEventListener : null;
+
+        function invokeListener(target, type, listener) {
+          Promise.resolve().then(function () {
+            try {
+              if (typeof listener === "function") {
+                listener.call(target, { type: type, target: target });
+              } else if (listener && typeof listener.handleEvent === "function") {
+                listener.handleEvent({ type: type, target: target });
+              }
+            } catch (err) {
+              bootErrors.push({ component: owner, phase: "actions", error: String(err && err.message ? err.message : err) });
+              reportBootError(pageName, owner, "actions", err);
+            }
+          });
+        }
+
+        if (origDocAdd && readyState !== "loading") {
+          document.addEventListener = function (type, listener, options) {
+            if (String(type || "") === "DOMContentLoaded" && listener) {
+              invokeListener(document, "DOMContentLoaded", listener);
+              return;
+            }
+            return origDocAdd.call(this, type, listener, options);
+          };
+        }
+        if (origWinAdd && readyState === "complete") {
+          window.addEventListener = function (type, listener, options) {
+            if (String(type || "") === "load" && listener) {
+              invokeListener(window, "load", listener);
+              return;
+            }
+            return origWinAdd.call(this, type, listener, options);
+          };
+        }
+        try {
+          return Core.runIsolatedScript(src, ["tk"], [tk]);
+        } finally {
+          if (origDocAdd) document.addEventListener = origDocAdd;
+          if (origWinAdd) window.addEventListener = origWinAdd;
+        }
+      }
+
       // 5. Execute isolated action scripts (shared first, then active page). Every actions.js requires its bridge.js.
       const actionQueue = [
         { owner: "shared", path: "pages/shared/actions.js" },
@@ -244,7 +292,7 @@
           }
           try {
             const tk = makeActionsTkApi(item.owner, pageName, bus, pagesManifest);
-            Core.runIsolatedScript(src, ["tk"], [tk]);
+            runActionsScript(src, tk, item.owner);
             loaded.push(item.owner + ":actions");
           } catch (err) {
             bootErrors.push({ component: item.owner, phase: "actions", error: String(err && err.message ? err.message : err) });

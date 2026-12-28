@@ -12,6 +12,7 @@ ROUTES = [
             "tag": "string?",
             "pinned": "string?",
             "page": "int?",
+            "page_size": "int?",
         },
     },
 ]
@@ -30,8 +31,8 @@ RULES = {
             "tag": "string?",
             "pinned": "string?",
             "page": "int?",
+            "page_size": "int?",
         },
-        "page_size": 50,
-        "validation": "page>=1 default 1 else 400; pinned true/false only",
+        "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all",
     },
 }

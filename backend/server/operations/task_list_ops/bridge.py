@@ -13,6 +13,7 @@ ROUTES = [
             "due_state": "string?",
             "sort": "string?",
             "page": "int?",
+            "page_size": "int?",
         },
         "rules": [
             {"fn": "validate_list_tasks"},
@@ -45,6 +46,8 @@ def validate_list_tasks(inputs, transport):
         inputs["sort"] = "updated_desc"
     if inputs.get("page") is None:
         inputs["page"] = 1
+    if inputs.get("page_size") is None:
+        inputs["page_size"] = 50
     for field in ("q", "tag"):
         value = inputs.get(field)
         if value is not None and not isinstance(value, str):
@@ -74,4 +77,17 @@ def validate_list_tasks(inputs, transport):
         return (False, "invalid page: must be an integer >= 1")
     if page < 1:
         return (False, "invalid page: must be an integer >= 1")
+    page_size = inputs.get("page_size")
+    if isinstance(page_size, bool):
+        return (False, "invalid page_size: must be an integer >= 1")
+    if isinstance(page_size, str):
+        try:
+            page_size = int(page_size)
+        except ValueError:
+            return (False, "invalid page_size: must be an integer >= 1")
+        inputs["page_size"] = page_size
+    if not isinstance(page_size, int):
+        return (False, "invalid page_size: must be an integer >= 1")
+    if page_size < 1:
+        return (False, "invalid page_size: must be an integer >= 1")
     return (True, "")

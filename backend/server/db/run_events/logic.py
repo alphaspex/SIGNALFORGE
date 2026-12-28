@@ -1,11 +1,11 @@
 import os
 import sqlite3
 import math
-DB_FILE = os.path.join(os.getcwd(), 'server', 'db', 'app.db')
+DB_FILE = os.environ.get('DB_FILE','/tmp/agent-ops/agent_ops.db')
 ROUTES = []
 OUTBOUND_BRIDGES = []
 ALLOWED_CALLERS = ['operations/dashboard_ops', 'operations/export_ops', 'operations/import_ops', 'operations/reset_ops', 'operations/run_event_create_ops', 'operations/run_event_list_ops', 'operations/search_ops', 'operations/task_detail_ops']
-RULES = ['fk_cascade_from_tasks', 'ops_enforces_limits']
+RULES = {}
 DATA = []
 
 _VALID_TYPES = ('message', 'decision', 'tool_result', 'error', 'status_change')

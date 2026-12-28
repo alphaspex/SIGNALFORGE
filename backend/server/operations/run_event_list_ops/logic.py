@@ -6,7 +6,7 @@ OUTBOUND_BRIDGES = [{'target': 'db/run_events', 'actions': ['list_run_events']}]
 ROUTES = {
     'list_run_events': {
         'method': 'GET', 'auth': 'passcode',
-        'inputs': {'task_id': 'int?', 'type': 'string?', 'severity': 'string?', 'date_from': 'string?', 'date_to': 'string?', 'page': 'int?'},
+        'inputs': {'task_id': 'int?', 'type': 'string?', 'severity': 'string?', 'date_from': 'string?', 'date_to': 'string?', 'page': 'int?', 'page_size': 'int?'},
         'outputs': {'status_code': 'int', 'items': 'list', 'total': 'int', 'page': 'int', 'page_size': 'int', 'pages': 'int', 'error': 'string?'},
     }
 }
@@ -18,7 +18,7 @@ RULES = {
         'severity must be one of info, warning, error if present; '
         'date_from and date_to must be valid ISO-8601 date/datetime strings if present and date_from <= date_to; '
         'page defaults to 1 and must be int (bool invalid) >=1 if present; '
-        'page_size fixed 50; ordering created_at DESC delegated to DB.'
+        'page_size defaults to 50 and must be int (bool invalid) >=1 if present; ordering created_at DESC delegated to DB.'
     )
 }
 _VALID_TYPES = ['message', 'decision', 'tool_result', 'error', 'status_change']
@@ -96,27 +96,67 @@ def handle(inputs, transport):
             return _error('page must be an integer >= 1')
         if page < 1:
             return _error('page must be an integer >= 1')
+    page_size_raw = inputs.get('page_size')
+    if page_size_raw is None:
+        page_size = 50
+    else:
+        if _is_int(page_size_raw):
+            page_size = page_size_raw
+        elif isinstance(page_size_raw, str):
+            text = page_size_raw.strip()
+            if '.' in text or 'e' in text.lower():
+                return _error('page_size must be an integer >= 1')
+            try:
+                page_size = int(text)
+            except Exception:
+                return _error('page_size must be an integer >= 1')
+        else:
+            return _error('page_size must be an integer >= 1')
+        if page_size < 1:
+            return _error('page_size must be an integer >= 1')
+    db_args = {}
+    if task_id is not None:
+        db_args['task_id'] = task_id
+    if type_value is not None:
+        db_args['type'] = type_value
+    if severity is not None:
+        db_args['severity'] = severity
+    if date_from is not None:
+        db_args['date_from'] = date_from
+    if date_to is not None:
+        db_args['date_to'] = date_to
+    db_args['page'] = page
+    db_args['page_size'] = page_size
     try:
         if not isinstance(transport, dict) or transport.get('call_db') is None:
             return {'status_code': 500, 'error': 'db unavailable'}
-        result = transport['call_db']('db/run_events', 'list_run_events', {'task_id': task_id, 'type': type_value, 'severity': severity, 'date_from': date_from, 'date_to': date_to, 'page': page, 'page_size': 50})
+        result = transport['call_db']('db/run_events', 'list_run_events', db_args)
     except Exception as exc:
         return {'status_code': 500, 'error': str(exc) or 'db error'}
-    if not isinstance(result, dict):
+    if isinstance(result, list):
+        unwrapped = {'items': result}
+    elif isinstance(result, dict):
+        unwrapped = result
+        for _key in ('result', 'data'):
+            _inner = result.get(_key)
+            if isinstance(_inner, dict) and any(k in _inner for k in ('items', 'total', 'page', 'page_size', 'pages')):
+                unwrapped = _inner
+                break
+    else:
         return {'status_code': 500, 'error': 'invalid db response'}
-    has_paginated = isinstance(result.get('items'), list) or any(k in result for k in ('total', 'page', 'page_size', 'pages'))
-    db_error = result.get('error')
+    has_paginated = isinstance(unwrapped.get('items'), list) or any(k in unwrapped for k in ('total', 'page', 'page_size', 'pages'))
+    db_error = unwrapped.get('error')
     has_error = bool(db_error.strip()) if isinstance(db_error, str) else bool(db_error)
     if not has_paginated and has_error:
-        db_status = result.get('status_code')
+        db_status = unwrapped.get('status_code')
         if _is_int(db_status) and db_status in (400, 500):
             return {'status_code': db_status, 'error': db_error}
-        markers = ['invalid', 'must be', 'validation', 'required', 'unknown', 'field', 'task_id', 'type', 'severity', 'date_from', 'date_to', 'page']
+        markers = ['invalid', 'must be', 'validation', 'required', 'unknown', 'field', 'task_id', 'type', 'severity', 'date_from', 'date_to', 'page', 'page_size']
         code = 400 if any(m in str(db_error).lower() for m in markers) else 500
         return {'status_code': code, 'error': db_error}
-    items = result.get('items') if isinstance(result.get('items'), list) else []
-    total = result.get('total') if _is_int(result.get('total')) and result.get('total') >= 0 else len(items)
-    page_out = result.get('page') if _is_int(result.get('page')) and result.get('page') >= 1 else page
-    page_size_out = result.get('page_size') if _is_int(result.get('page_size')) and result.get('page_size') > 0 else 50
-    pages_out = result.get('pages') if _is_int(result.get('pages')) and result.get('pages') >= 0 else (math.ceil(total / page_size_out) if total > 0 else 0)
+    items = unwrapped.get('items') if isinstance(unwrapped.get('items'), list) else []
+    total = unwrapped.get('total') if _is_int(unwrapped.get('total')) and unwrapped.get('total') >= 0 else len(items)
+    page_out = unwrapped.get('page') if _is_int(unwrapped.get('page')) and unwrapped.get('page') >= 1 else page
+    page_size_out = unwrapped.get('page_size') if _is_int(unwrapped.get('page_size')) and unwrapped.get('page_size') > 0 else page_size
+    pages_out = unwrapped.get('pages') if _is_int(unwrapped.get('pages')) and unwrapped.get('pages') >= 0 else (math.ceil(total / page_size_out) if total > 0 else 0)
     return {'status_code': 200, 'items': items, 'total': total, 'page': page_out, 'page_size': page_size_out, 'pages': pages_out}

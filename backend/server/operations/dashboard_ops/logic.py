@@ -138,7 +138,7 @@ def handle(inputs, transport):
             projected = {'id': t.get('id'), 'title': t.get('title'), 'status': t.get('status'), 'priority': t.get('priority'), 'updated_at': t.get('updated_at')}
             task_queue.append(projected)
             if projected.get('id') is not None:
-                task_map[projected.get('id')] = projected
+                task_map[projected.get('id')] = projected.get('title')
             if len(task_queue) >= 50:
                 break
         recent_24h_res = _call_db(transport, 'db/run_events', 'count_since', {'since_iso': since_24h_iso})
@@ -172,7 +172,7 @@ def handle(inputs, transport):
                 task_id = item.get('task_id')
                 title = None
                 if task_id is not None and task_id in task_map:
-                    title = task_map.get(task_id, {}).get('title')
+                    title = task_map.get(task_id)
                 elif task_id is not None:
                     if task_id in title_cache:
                         title = title_cache.get(task_id)

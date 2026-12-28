@@ -147,8 +147,11 @@ def handle(inputs, transport=None):
                 set_clauses.append(column + ' = ?')
                 params.append(inputs.get(input_key))
         updated_at = inputs.get('updated_at')
-        set_clauses.append('updated_at = ?')
-        params.append(updated_at)
+        if isinstance(updated_at, str) and updated_at != '':
+            set_clauses.append('updated_at = ?')
+            params.append(updated_at)
+        if not set_clauses:
+            return existing or {}
         params.append(task_id)
         sql = 'UPDATE main.tasks SET ' + ', '.join(set_clauses) + ' WHERE id = ?'
         with conn:

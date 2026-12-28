@@ -7,25 +7,19 @@ ALLOWED_CALLERS = []
 RULES = ['known_keys_theme_density_only_enforced_by_ops', 'defaults_system_comfortable']
 
 
+DB_FILE = os.environ.get('DB_FILE', '/tmp/agent-ops/agent_ops.db')
+
+
 def _db_path():
-    return (
-        os.environ.get('SETTINGS_DB_PATH')
-        or os.environ.get('DB_PATH')
-        or os.environ.get('DATABASE_PATH')
-        or os.environ.get('TITANKRON_DB_PATH')
-        or os.environ.get('SQLITE_PATH')
-        or 'settings.db'
-    )
+    return os.environ.get('DB_FILE', '/tmp/agent-ops/agent_ops.db')
 
 
 def _get_conn():
     path = _db_path()
-    if path != ':memory:' and '/' in path:
-        directory = os.path.dirname(path)
-        if directory:
-            os.makedirs(directory, exist_ok=True)
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
+    _init_schema(conn)
     return conn
 
 

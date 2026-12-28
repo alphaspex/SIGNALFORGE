@@ -15,6 +15,7 @@ ROUTES = [
             "date_from": "string?",
             "date_to": "string?",
             "page": "int?",
+            "page_size": "int?",
         },
         "outputs": {
             "error": "string?",

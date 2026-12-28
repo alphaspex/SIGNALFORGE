@@ -10,14 +10,14 @@ RULES = {
 PAGE_SIZE = 50
 
 
-def _error(status_code, error, page):
+def _error(status_code, error, page, page_size=50):
     return {
         'status_code': status_code,
         'error': error,
         'items': [],
         'total': 0,
         'page': page,
-        'page_size': PAGE_SIZE,
+        'page_size': page_size,
         'pages': 0,
     }
 
@@ -49,6 +49,33 @@ def _parse_page(raw):
         return parsed, True
     return 1, False
 
+
+def _parse_page_size(raw):
+    # Returns (page_size_int, is_valid)
+    if raw is None:
+        return 50, True
+    if isinstance(raw, bool):
+        return 50, False
+    if isinstance(raw, int):
+        if raw < 1:
+            return 50, False
+        return raw, True
+    if isinstance(raw, float):
+        if raw.is_integer() and int(raw) >= 1:
+            return int(raw), True
+        return 50, False
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if stripped == '':
+            return 50, True
+        try:
+            parsed = int(stripped)
+        except Exception:
+            return 50, False
+        if parsed < 1:
+            return 50, False
+        return parsed, True
+    return 50, False
 
 def _parse_pinned(raw):
     # Returns (pinned_int_or_None, is_valid)
@@ -149,41 +176,39 @@ def handle(inputs, transport):
     if not isinstance(transport, dict):
         transport = {}
     action = transport.get('action') or inputs.get('action')
-    if action is not None and action != 'list_notes':
-        return _error(400, 'unknown action', 1)
-    # page validation
     page_int, page_valid = _parse_page(inputs.get('page'))
+    page_size_int, page_size_valid = _parse_page_size(inputs.get('page_size'))
+    if action is not None and action != 'list_notes':
+        return _error(400, 'unknown action', 1, page_size_int)
     if not page_valid:
-        return _error(400, 'page must be >= 1', 1)
-    # pinned validation
+        return _error(400, 'page must be >= 1', 1, page_size_int)
+    if not page_size_valid:
+        return _error(400, 'page_size must be >= 1', page_int, page_size_int)
     pinned_int, pinned_valid = _parse_pinned(inputs.get('pinned'))
     if not pinned_valid:
-        return _error(400, 'pinned must be true or false', page_int)
-    # q validation
+        return _error(400, 'pinned must be true or false', page_int, page_size_int)
     q_val, q_valid = _parse_string_filter(inputs.get('q'))
     if not q_valid:
-        return _error(400, 'q must be a string', page_int)
-    # tag validation
+        return _error(400, 'q must be a string', page_int, page_size_int)
     tag_val, tag_valid = _parse_string_filter(inputs.get('tag'))
     if not tag_valid:
-        return _error(400, 'tag must be a string', page_int)
-    # downstream call
+        return _error(400, 'tag must be a string', page_int, page_size_int)
+    args = {'page': page_int, 'page_size': page_size_int}
+    if pinned_int is not None:
+        args['pinned_int'] = pinned_int
+    if q_val:
+        args['q'] = q_val
+    if tag_val:
+        args['tag'] = tag_val
     try:
         call_db = transport.get('call_db')
         if not callable(call_db):
-            return _error(500, 'db unavailable', page_int)
-        result = call_db('db/notes', 'list_notes', {
-            'q': q_val,
-            'tag': tag_val,
-            'pinned_int': pinned_int,
-            'page': page_int,
-            'page_size': PAGE_SIZE,
-        })
+            return _error(500, 'db unavailable', page_int, page_size_int)
+        result = call_db('db/notes', 'list_notes', args)
     except Exception as exc:
-        return _error(500, str(exc) or 'db error', page_int)
+        return _error(500, str(exc) or 'db error', page_int, page_size_int)
     if not isinstance(result, dict):
-        return _error(500, 'db error', page_int)
-    # propagate downstream error
+        return _error(500, 'db error', page_int, page_size_int)
     downstream_status = result.get('status_code')
     has_error = 'error' in result and result.get('error')
     if has_error or (isinstance(downstream_status, int) and not isinstance(downstream_status, bool) and downstream_status >= 400):
@@ -196,7 +221,7 @@ def handle(inputs, transport):
         error_msg = result.get('error')
         if not isinstance(error_msg, str) or error_msg == '':
             error_msg = str(error_msg) if error_msg else 'db error'
-        return _error(status_code, error_msg, page_int)
+        return _error(status_code, error_msg, page_int, page_size_int)
     raw_items = result.get('items')
     if not isinstance(raw_items, list):
         raw_items = []
@@ -218,6 +243,6 @@ def handle(inputs, transport):
         'items': items,
         'total': total,
         'page': page_out,
-        'page_size': PAGE_SIZE,
+        'page_size': page_size_int,
         'pages': pages,
     }

@@ -7,7 +7,7 @@ ROUTES = [
         "path": "/api/search",
         "action": "search",
         "feeds": "operations/search_ops",
-        "inputs": {"q": "string"},
+        "inputs": {"q": "string", "limit": "int?"},
         "auth": "passcode",
     },
 ]
@@ -19,7 +19,7 @@ ALLOWED_CALLERS = ["frontend"]
 RULES = {
     "search": {
         "auth": "passcode",
-        "inputs": {"q": "string"},
+        "inputs": {"q": "string", "limit": "int?"},
         "outputs": {
             "status_code": "int",
             "tasks": "list?",

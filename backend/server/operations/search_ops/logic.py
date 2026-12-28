@@ -3,7 +3,7 @@ import json
 ALLOWED_CALLERS = ['frontend']
 OUTBOUND_BRIDGES = [{'target': 'db/tasks', 'actions': ['search_tasks']}, {'target': 'db/notes', 'actions': ['search_notes']}, {'target': 'db/artifacts', 'actions': ['search_artifacts']}]
 ROUTES = {'search': 'search_ops.search'}
-RULES = {'search': {'auth': 'passcode', 'inputs': {'q': 'string'}, 'outputs': {'status_code': 'int', 'tasks': 'list?', 'notes': 'list?', 'artifacts': 'list?', 'error': 'string?'}}}
+RULES = {'search': {'auth': 'passcode', 'inputs': {'q': 'string', 'limit': 'int?'}, 'outputs': {'status_code': 'int', 'tasks': 'list?', 'notes': 'list?', 'artifacts': 'list?', 'error': 'string?'}}}
 
 
 def _parse_tags_value(value):
@@ -118,7 +118,11 @@ def handle(inputs, transport):
     if not isinstance(q_raw, str) or not q_raw.strip() or len(q_raw) > 500:
         return {'status_code': 400, 'error': 'q is required and must be a non-empty string of at most 500 characters'}
     q = q_raw.strip()
-    tasks_items = _call_db(transport, 'db/tasks', 'search_tasks', {'q': q, 'limit': 50})
-    notes_items = _call_db(transport, 'db/notes', 'search_notes', {'q': q, 'limit': 50})
-    artifacts_items = _call_db(transport, 'db/artifacts', 'search_artifacts', {'q': q, 'limit': 50})
+    limit_raw = inputs.get('limit', 50)
+    if isinstance(limit_raw, bool) or not isinstance(limit_raw, int) or limit_raw < 1:
+        return {'status_code': 400, 'error': 'limit must be a positive integer'}
+    limit = min(limit_raw, 50)
+    tasks_items = _call_db(transport, 'db/tasks', 'search_tasks', {'limit': limit, 'q': q})
+    notes_items = _call_db(transport, 'db/notes', 'search_notes', {'limit': limit, 'q': q})
+    artifacts_items = _call_db(transport, 'db/artifacts', 'search_artifacts', {'limit': limit, 'q': q})
     return {'status_code': 200, 'tasks': _transform_tasks(tasks_items), 'notes': _transform_notes(notes_items), 'artifacts': _transform_artifacts(artifacts_items)}

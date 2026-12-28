@@ -142,16 +142,16 @@ def handle(inputs, transport):
         unknown = [k for k in provided.keys() if k not in ('theme', 'density')]
         if unknown:
             return {'status_code': 400, 'error': 'unknown key: ' + str(unknown[0])}
-        if 'theme' not in provided and 'density' not in provided:
+        if not any(k in provided and provided[k] is not None for k in ('theme', 'density')):
             return {'status_code': 400, 'error': 'at least one of theme or density is required'}
         for key, value in provided.items():
-            if not isinstance(value, str):
+            if value is not None and not isinstance(value, str):
                 return {'status_code': 400, 'error': key + ' must be a string'}
-        if 'theme' in provided and provided['theme'] not in ('light', 'dark', 'system'):
+        if provided.get('theme') is not None and provided['theme'] not in ('light', 'dark', 'system'):
             return {'status_code': 400, 'error': 'theme must be one of light, dark, system'}
-        if 'density' in provided and provided['density'] not in ('comfortable', 'compact'):
+        if provided.get('density') is not None and provided['density'] not in ('comfortable', 'compact'):
             return {'status_code': 400, 'error': 'density must be one of comfortable, compact'}
-        only_provided = {k: provided[k] for k in ('theme', 'density') if k in provided}
+        only_provided = {k: provided[k] for k in ('theme', 'density') if k in provided and provided[k] is not None}
         transport['call_db']('db/settings', 'set_many', {'settings': only_provided})
         get_result = transport['call_db']('db/settings', 'get_all', {})
         settings = _extract_settings(get_result)

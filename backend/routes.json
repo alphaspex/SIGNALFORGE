@@ -236,6 +236,7 @@
       "feeds": "operations/note_list_ops",
       "inputs": {
         "page": "any?",
+        "page_size": "any?",
         "pinned": "any?",
         "q": "string?",
         "tag": "string?"
@@ -390,6 +391,7 @@
         "date_from": "string?",
         "date_to": "string?",
         "page": "int?",
+        "page_size": "int?",
         "severity": "string?",
         "task_id": "int?",
         "type": "string?"
@@ -414,6 +416,7 @@
       "auth": "passcode",
       "feeds": "operations/search_ops",
       "inputs": {
+        "limit": "int?",
         "q": "string"
       },
       "kind": "operations",
@@ -560,6 +563,7 @@
       "inputs": {
         "due_state": "string?",
         "page": "int?",
+        "page_size": "int?",
         "priority": "string?",
         "q": "string?",
         "sort": "string?",
@@ -852,11 +856,11 @@
           "id": "int"
         },
         "insert_with_id": {
-          "body": "string",
+          "body": "string?",
           "created_at": "string",
           "id": "int",
-          "pinned_int": "int",
-          "tags_json": "string",
+          "pinned_int": "int?",
+          "tags_json": "string?",
           "title": "string"
         },
         "list_all": {},
@@ -1718,6 +1722,7 @@
         "list_notes": {
           "inputs": {
             "page": "any?",
+            "page_size": "any?",
             "pinned": "any?",
             "q": "string?",
             "tag": "string?"
@@ -1745,6 +1750,7 @@
       ],
       "inputs": {
         "page": "any?",
+        "page_size": "any?",
         "pinned": "any?",
         "q": "string?",
         "tag": "string?"
@@ -1988,6 +1994,7 @@
             "date_from": "string?",
             "date_to": "string?",
             "page": "int?",
+            "page_size": "int?",
             "severity": "string?",
             "task_id": "int?",
             "type": "string?"
@@ -2017,6 +2024,7 @@
         "date_from": "string?",
         "date_to": "string?",
         "page": "int?",
+        "page_size": "int?",
         "severity": "string?",
         "task_id": "int?",
         "type": "string?"
@@ -2041,6 +2049,7 @@
         "search": {
           "auth": "passcode",
           "inputs": {
+            "limit": "int?",
             "q": "string"
           },
           "outputs": {
@@ -2064,6 +2073,7 @@
         "search_ops.search"
       ],
       "inputs": {
+        "limit": "int?",
         "q": "string"
       },
       "kind": "operations",
@@ -2294,6 +2304,7 @@
           "inputs": {
             "due_state": "string?",
             "page": "int?",
+            "page_size": "int?",
             "priority": "string?",
             "q": "string?",
             "sort": "string?",
@@ -2323,6 +2334,7 @@
       "inputs": {
         "due_state": "string?",
         "page": "int?",
+        "page_size": "int?",
         "priority": "string?",
         "q": "string?",
         "sort": "string?",
@@ -2911,5 +2923,5 @@
       ]
     }
   },
-  "updated_at": "2026-12-28T00:13:21.841Z"
+  "updated_at": "2026-12-28T09:51:07.584Z"
 }

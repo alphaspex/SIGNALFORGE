@@ -60,9 +60,26 @@ def _list_tasks(inputs, transport):
         # Spec: include only non-empty; empty page is not int>=1.
         # To align with present/non-empty handling for other fields, treat '' as absent.
         page = 1
+    # page_size validation
+    page_size_raw = inputs.get('page_size')
+    effective_page_size = 50
+    if page_size_raw is not None and page_size_raw != '':
+        if isinstance(page_size_raw, bool):
+            return {'error': 'invalid page_size'}
+        if isinstance(page_size_raw, int):
+            effective_page_size = page_size_raw
+        elif isinstance(page_size_raw, str):
+            try:
+                effective_page_size = int(page_size_raw.strip())
+            except Exception:
+                return {'error': 'invalid page_size'}
+        else:
+            return {'error': 'invalid page_size'}
+        if effective_page_size < 1:
+            return {'error': 'invalid page_size'}
     # Build args
     effective_sort = sort if _is_present(sort) else 'updated_desc'
-    args = {'page': page, 'page_size': 50, 'sort': effective_sort}
+    args = {'page': page, 'page_size': effective_page_size, 'sort': effective_sort}
     q = inputs.get('q')
     if _is_present(q):
         args['q'] = q
@@ -85,13 +102,10 @@ def _list_tasks(inputs, transport):
     if result.get('error') not in (None, ''):
         return {'error': str(result.get('error'))}
     items = result.get('items') if isinstance(result.get('items'), list) else []
-    page_out = result.get('page') if isinstance(result.get('page'), int) and not isinstance(result.get('page'), bool) else page
+    _pg = result.get('page')
+    page_out = _pg if isinstance(_pg, int) and not isinstance(_pg, bool) and _pg >= 1 else page
     _ps = result.get('page_size')
-    if isinstance(_ps, int) and not isinstance(_ps, bool) and _ps >= 1:
-        page_size_out = _ps
-    else:
-        _inp_ps = inputs.get('page_size') if isinstance(inputs, dict) else None
-        page_size_out = _inp_ps if isinstance(_inp_ps, int) and not isinstance(_inp_ps, bool) and _inp_ps >= 1 else args.get('page_size', 50)
+    page_size_out = _ps if isinstance(_ps, int) and not isinstance(_ps, bool) and _ps >= 1 else effective_page_size
     _total = result.get('total')
     total_out = _total if isinstance(_total, int) and not isinstance(_total, bool) and _total >= 0 else len(items)
     _pages = result.get('pages')

@@ -7,16 +7,6 @@ ALLOWED_CALLERS = ['frontend']
 RULES = {"export_all": "passcode auth at bridge; no input validation needed; no env vars; no assets"}
 
 
-def _call_db(transport, target, action):
-    try:
-        result = transport['call_db'](target, action, {})
-    except Exception:
-        return {}
-    if not isinstance(result, dict):
-        return {}
-    return result
-
-
 def _items(result):
     items = result.get('items') if isinstance(result, dict) else None
     if isinstance(items, list):
@@ -57,40 +47,22 @@ def _normalize_tags(item):
 
 
 def _export_all(transport):
-    try:
-        profiles_result = transport['call_db']('db/agent_profiles','list_all',{})
-    except Exception:
-        profiles_result = {}
+    profiles_result = transport['call_db']('db/agent_profiles','list_all',{})
     if not isinstance(profiles_result, dict):
         profiles_result = {}
-    try:
-        tasks_result = transport['call_db']('db/tasks','list_all',{})
-    except Exception:
-        tasks_result = {}
+    tasks_result = transport['call_db']('db/tasks','list_all',{})
     if not isinstance(tasks_result, dict):
         tasks_result = {}
-    try:
-        run_events_result = transport['call_db']('db/run_events','list_all',{})
-    except Exception:
-        run_events_result = {}
+    run_events_result = transport['call_db']('db/run_events','list_all',{})
     if not isinstance(run_events_result, dict):
         run_events_result = {}
-    try:
-        notes_result = transport['call_db']('db/notes','list_all',{})
-    except Exception:
-        notes_result = {}
+    notes_result = transport['call_db']('db/notes','list_all',{})
     if not isinstance(notes_result, dict):
         notes_result = {}
-    try:
-        artifacts_result = transport['call_db']('db/artifacts','list_all',{})
-    except Exception:
-        artifacts_result = {}
+    artifacts_result = transport['call_db']('db/artifacts','list_all',{})
     if not isinstance(artifacts_result, dict):
         artifacts_result = {}
-    try:
-        settings_result = transport['call_db']('db/settings','get_all',{})
-    except Exception:
-        settings_result = {}
+    settings_result = transport['call_db']('db/settings','get_all',{})
     if not isinstance(settings_result, dict):
         settings_result = {}
 

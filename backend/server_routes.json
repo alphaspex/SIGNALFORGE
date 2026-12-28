@@ -367,115 +367,7 @@
       "outbound_bridges": [],
       "response_format": "json",
       "routes": [],
-      "rules": [
-        {
-          "action": "create_note",
-          "field": "pinned_int",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "create_note",
-          "field": "tags_json",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "get_note",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "get_note",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "update_note",
-          "field": "pinned_int",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "update_note",
-          "field": "tags_json",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "delete_note",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "delete_note",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "count_notes",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "count_notes",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "list_notes",
-          "field": "pinned_int",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "list_notes",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "search_notes",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "search_notes",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "list_all",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "list_all",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "clear_all",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "clear_all",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        },
-        {
-          "action": "insert_with_id",
-          "field": "pinned_int",
-          "fn": "pinned_db_int_ops_bool",
-          "name": "pinned_db_int_ops_bool"
-        },
-        {
-          "action": "insert_with_id",
-          "field": "tags_json",
-          "fn": "tags_json_string",
-          "name": "tags_json_string"
-        }
-      ]
+      "rules": []
     },
     "dir": "server/db/notes",
     "kind": "db",
@@ -497,11 +389,11 @@
           "id": "int"
         },
         "insert_with_id": {
-          "body": "string",
+          "body": "string?",
           "created_at": "string",
           "id": "int",
-          "pinned_int": "int",
-          "tags_json": "string",
+          "pinned_int": "int?",
+          "tags_json": "string?",
           "title": "string"
         },
         "list_all": {},
@@ -569,16 +461,7 @@
       "outbound_bridges": [],
       "response_format": "json",
       "routes": [],
-      "rules": [
-        {
-          "fn": "fk_cascade_from_tasks",
-          "name": "fk_cascade_from_tasks"
-        },
-        {
-          "fn": "ops_enforces_limits",
-          "name": "ops_enforces_limits"
-        }
-      ]
+      "rules": []
     },
     "dir": "server/db/run_events",
     "kind": "db",
@@ -1816,6 +1699,7 @@
           "auth": "passcode",
           "inputs": {
             "page": "int?",
+            "page_size": "int?",
             "pinned": "string?",
             "q": "string?",
             "tag": "string?"
@@ -1828,8 +1712,7 @@
               "target": "db/notes"
             }
           ],
-          "page_size": 50,
-          "validation": "page>=1 default 1 else 400; pinned true/false only"
+          "validation": "page>=1 default 1 else 400; page_size>=1 default 50 else 400; pinned true/false only converted to pinned_int 1/0 by logic; never pass created_at to db/notes list_notes/count_notes/search_notes/list_all"
         }
       ]
     },
@@ -1840,6 +1723,7 @@
         "list_notes": {
           "inputs": {
             "page": "any?",
+            "page_size": "any?",
             "pinned": "any?",
             "q": "string?",
             "tag": "string?"
@@ -1861,6 +1745,7 @@
       ],
       "inputs": {
         "page": "any?",
+        "page_size": "any?",
         "pinned": "any?",
         "q": "string?",
         "tag": "string?"
@@ -2361,6 +2246,7 @@
             "date_from": "string?",
             "date_to": "string?",
             "page": "int?",
+            "page_size": "int?",
             "severity": "string?",
             "task_id": "int?",
             "type": "string?"
@@ -2384,6 +2270,7 @@
         "date_from": "string?",
         "date_to": "string?",
         "page": "int?",
+        "page_size": "int?",
         "severity": "string?",
         "task_id": "int?",
         "type": "string?"
@@ -2424,9 +2311,9 @@
       ],
       "rules": [
         {
-          "action": "search",
           "auth": "passcode",
           "inputs": {
+            "limit": "int?",
             "q": "string"
           },
           "method": "GET",
@@ -2449,6 +2336,7 @@
         "search": {
           "auth": "passcode",
           "inputs": {
+            "limit": "int?",
             "q": "string"
           },
           "outputs": {
@@ -2468,6 +2356,7 @@
         "db/tasks:search_tasks"
       ],
       "inputs": {
+        "limit": "int?",
         "q": "string"
       },
       "outputs": {
@@ -2906,6 +2795,7 @@
           "inputs": {
             "due_state": "string?",
             "page": "int?",
+            "page_size": "int?",
             "priority": "string?",
             "q": "string?",
             "sort": "string?",
@@ -2929,6 +2819,7 @@
       "inputs": {
         "due_state": "string?",
         "page": "int?",
+        "page_size": "int?",
         "priority": "string?",
         "q": "string?",
         "sort": "string?",

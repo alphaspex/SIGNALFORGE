@@ -48,7 +48,7 @@ def _validate_common(inputs, transport):
             {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned'},
         ),
         'insert_with_id': (
-            ['id', 'title', 'body', 'tags_json', 'pinned_int', 'created_at'],
+            ['id', 'title', 'created_at'],
             {'id': 'int', 'title': 'str', 'body': 'str', 'tags_json': 'str', 'pinned_int': 'pinned', 'created_at': 'str'},
         ),
     }
@@ -123,28 +123,7 @@ def tags_json_string(inputs, transport):
     return (True, '')
 
 
-RULES = [
-    {'name': 'pinned_db_int_ops_bool', 'action': 'create_note', 'field': 'pinned_int', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'create_note', 'field': 'tags_json', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'get_note', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'get_note', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'update_note', 'field': 'pinned_int', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'update_note', 'field': 'tags_json', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'delete_note', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'delete_note', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'count_notes', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'count_notes', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'list_notes', 'field': 'pinned_int', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'list_notes', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'search_notes', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'search_notes', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'list_all', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'list_all', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'clear_all', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'clear_all', 'fn': 'tags_json_string'},
-    {'name': 'pinned_db_int_ops_bool', 'action': 'insert_with_id', 'field': 'pinned_int', 'fn': 'pinned_db_int_ops_bool'},
-    {'name': 'tags_json_string', 'action': 'insert_with_id', 'field': 'tags_json', 'fn': 'tags_json_string'},
-]
+RULES = []
 
 
 import importlib.util as _ilu

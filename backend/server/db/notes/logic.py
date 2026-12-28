@@ -8,20 +8,7 @@ OUTBOUND_BRIDGES = []
 _MEM_CONN = None
 
 def _db_path():
-    for key in ("DATABASE_PATH", "DB_PATH", "SQLITE_PATH", "NOTES_DB_PATH", "DB_FILE"):
-        v = os.environ.get(key)
-        if v:
-            return v
-    url = os.environ.get("DATABASE_URL") or os.environ.get("DB_URL")
-    if url:
-        if url.startswith("sqlite:///"):
-            return url[len("sqlite:///"):]
-        if url.startswith("sqlite://"):
-            return url[len("sqlite://"):]
-        if url.startswith("sqlite:"):
-            return url[len("sqlite:"):]
-        return url
-    return os.environ.get("NOTES_DB", "notes.db")
+    return os.environ.get('DB_FILE','/tmp/agent-ops/agent_ops.db')
 
 def _connect():
     global _MEM_CONN
@@ -31,6 +18,8 @@ def _connect():
             _MEM_CONN = sqlite3.connect(path, check_same_thread=False)
             _MEM_CONN.row_factory = sqlite3.Row
         return _MEM_CONN, False
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn, True
@@ -226,15 +215,9 @@ def handle(inputs, transport):
             title = inputs.get("title")
             if title is None:
                 return {"error": "title is required"}
-            body = inputs.get("body")
-            if body is None:
-                return {"error": "body is required"}
-            tags_json = inputs.get("tags_json")
-            if tags_json is None:
-                return {"error": "tags_json is required"}
-            pinned_int = inputs.get("pinned_int")
-            if pinned_int is None:
-                return {"error": "pinned_int is required"}
+            body = inputs.get("body") if inputs.get("body") is not None else ""
+            tags_json = inputs.get("tags_json") if inputs.get("tags_json") is not None else "[]"
+            pinned_int = inputs.get("pinned_int") if inputs.get("pinned_int") is not None else 0
             if not _is_valid_pinned(pinned_int):
                 return {"error": "pinned_int must be 0 or 1"}
             created_at = inputs.get("created_at")

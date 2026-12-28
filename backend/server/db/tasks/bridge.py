@@ -154,7 +154,7 @@ def validate_update_task(inputs, transport):
     payload = _payload(inputs)
     checks = [
         lambda p: _check_required_int(p, "id"),
-        lambda p: _check_required_str(p, "updated_at", allow_empty=True),
+        lambda p: _check_optional_str(p, "updated_at"),
         lambda p: _check_optional_str(p, "title"),
         lambda p: _check_optional_str(p, "description"),
         lambda p: _check_optional_str(p, "status"),
@@ -200,7 +200,7 @@ def validate_insert_with_id(inputs, transport):
         lambda p: _check_required_int(p, "id"),
         lambda p: _check_required_str(p, "title", allow_empty=True),
         lambda p: _check_required_str(p, "created_at", allow_empty=True),
-        lambda p: _check_required_str(p, "updated_at", allow_empty=True),
+        lambda p: _check_optional_str(p, "updated_at"),
         lambda p: _check_optional_str(p, "description"),
         lambda p: _check_optional_str(p, "status"),
         lambda p: _check_optional_str(p, "priority"),
