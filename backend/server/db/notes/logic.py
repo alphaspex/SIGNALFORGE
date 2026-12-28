@@ -2,6 +2,7 @@ import os
 import sqlite3
 import json
 import math
+import datetime
 
 OUTBOUND_BRIDGES = []
 _MEM_CONN = None
@@ -81,9 +82,7 @@ def handle(inputs, transport):
             created_at = inputs.get("created_at")
             if not isinstance(created_at, str):
                 return {"error": "created_at is required"}
-            updated_at = inputs.get("updated_at") if inputs.get("updated_at") is not None else created_at
-            if not isinstance(updated_at, str):
-                return {"error": "updated_at must be string"}
+            updated_at = created_at
             title = inputs.get("title") if inputs.get("title") is not None else ""
             body = inputs.get("body") if inputs.get("body") is not None else ""
             tags = inputs.get("tags") if inputs.get("tags") is not None else "[]"
@@ -107,7 +106,7 @@ def handle(inputs, transport):
             if _get(conn, nid) is None:
                 return {"note": None}
             sets, params = [], []
-            for inp, col in (("title", "title"), ("body", "body"), ("tags", "tags"), ("updated_at", "updated_at")):
+            for inp, col in (("title", "title"), ("body", "body"), ("tags", "tags")):
                 if inputs.get(inp) is not None:
                     sets.append(col + " = ?")
                     params.append(inputs.get(inp))
@@ -116,10 +115,12 @@ def handle(inputs, transport):
                     return {"error": "pinned_int must be 0 or 1"}
                 sets.append("pinned = ?")
                 params.append(int(inputs.get("pinned_int")))
-            if sets:
-                params.append(nid)
-                conn.execute("UPDATE notes SET " + ", ".join(sets) + " WHERE id = ?", tuple(params))
-                conn.commit()
+            _now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            sets.append("updated_at = ?")
+            params.append(_now)
+            params.append(nid)
+            conn.execute("UPDATE notes SET " + ", ".join(sets) + " WHERE id = ?", tuple(params))
+            conn.commit()
             return {"note": _get(conn, nid)}
         if action == "list_notes":
             try:

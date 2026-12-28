@@ -9,7 +9,7 @@ ROUTES = [
 ]
 RULES = {
     'create_note': {'auth': 'passcode', 'title': 'required trimmed non-empty <=500', 'body': "<=100000 default ''", 'tags': 'max20 each<=50 trimmed', 'pinned': 'bool default false', 'count': 'count>=2000 ->400'},
-    'update_note': {'auth': 'passcode', 'partial': 'fields optional same validations', 'title': 'optional trimmed non-empty <=500', 'body': 'optional <=100000', 'tags': 'optional max20 each<=50 trimmed', 'pinned': 'optional bool', 'get_note': '404 first', 'updated_at': 'now'},
+    'update_note': {'auth': 'passcode', 'partial': 'fields optional same validations', 'title': 'optional trimmed non-empty <=500', 'body': 'optional <=100000', 'tags': 'optional max20 each<=50 trimmed', 'pinned': 'optional bool', 'get_note': '404 first'},
 }
 
 
@@ -99,35 +99,84 @@ def _create_note(inputs, transport):
         return _err('title must be non-empty')
     if len(title) > 500:
         return _err('title too long')
-    body = ''
-    if inputs.get('body') is not None:
+    body_present = inputs.get('body') is not None
+    body = None
+    if body_present:
         body = inputs['body']
         if not isinstance(body, str):
             return _err('body must be a string')
         if len(body) > 100000:
             return _err('body too long')
-    tags_list = []
-    if inputs.get('tags') is not None:
-        tags_list, err = _validate_tags(inputs['tags'])
-        if err:
-            return _err(err)
+    tags_present = inputs.get('tags') is not None
+    tags_value = None
+    if tags_present:
+        raw_tags = inputs['tags']
+        if isinstance(raw_tags, str):
+            tags_value = raw_tags
+        elif isinstance(raw_tags, list):
+            cleaned, err = _validate_tags(raw_tags)
+            if err:
+                return _err(err)
+            tags_value = json.dumps(cleaned)
+        else:
+            return _err('tags must be a list')
     pinned = False
     if inputs.get('pinned') is not None:
         pinned = inputs['pinned']
         if not isinstance(pinned, bool):
             return _err('pinned must be a boolean')
-    if _resolve_count(transport['call_db']('db/notes', 'count_notes', {})) >= 2000:
-        return _err('note limit reached')
+    try:
+        count_result = transport['call_db']('db/notes', 'count_notes', {})
+    except Exception:
+        return {'status_code': 500, 'error': 'failed to create note', 'note': None}
+    if isinstance(count_result, dict) and isinstance(count_result.get('error'), str) and count_result.get('error'):
+        sc = count_result.get('status_code')
+        if isinstance(sc, bool) or not isinstance(sc, int) or not (400 <= sc <= 599):
+            sc = 500
+        return {'status_code': sc, 'error': count_result['error'], 'note': None}
+    if _resolve_count(count_result) >= 2000:
+        return {'status_code': 400, 'error': 'note limit reached', 'note': None}
     now = datetime.now(timezone.utc).isoformat()
-    result = transport['call_db']('db/notes', 'create_note', {'title': title, 'body': body, 'tags': json.dumps(tags_list), 'pinned_int': 1 if pinned else 0, 'created_at': now, 'updated_at': now})
-    return {'status_code': 201, 'note': _serialize_note(_extract_note(result))}
+    payload = {'title': title}
+    if body_present:
+        payload['body'] = body
+    if tags_present:
+        payload['tags'] = tags_value
+    payload['pinned_int'] = 1 if pinned is True else 0
+    payload['created_at'] = now
+    try:
+        result = transport['call_db']('db/notes', 'create_note', payload)
+    except Exception:
+        return {'status_code': 500, 'error': 'failed to create note', 'note': None}
+    if isinstance(result, dict) and isinstance(result.get('error'), str) and result.get('error'):
+        sc = result.get('status_code')
+        if isinstance(sc, bool) or not isinstance(sc, int) or not (400 <= sc <= 599):
+            sc = 500
+        return {'status_code': sc, 'error': result['error'], 'note': None}
+    extracted = _extract_note(result)
+    if extracted is None or (isinstance(extracted, dict) and extracted == {}):
+        sc = result.get('status_code') if isinstance(result, dict) else None
+        if isinstance(sc, bool) or not isinstance(sc, int) or not (400 <= sc <= 599):
+            sc = 500
+        msg = result.get('error') if isinstance(result, dict) and isinstance(result.get('error'), str) and result.get('error') else 'failed to create note'
+        return {'status_code': sc, 'error': msg, 'note': None}
+    return {'status_code': 201, 'note': _serialize_note(extracted)}
 
 
 def _update_note(inputs, transport):
     nid = inputs.get('id')
     if isinstance(nid, bool) or not isinstance(nid, int) or nid <= 0:
         return _err('id must be a positive integer')
-    existing = _extract_note(transport['call_db']('db/notes', 'get_note', {'id': nid}))
+    try:
+        get_result = transport['call_db']('db/notes', 'get_note', {'id': nid})
+    except Exception:
+        return {'status_code': 500, 'error': 'failed to update note', 'note': None}
+    if isinstance(get_result, dict) and isinstance(get_result.get('error'), str) and get_result.get('error'):
+        sc = get_result.get('status_code')
+        if isinstance(sc, bool) or not isinstance(sc, int) or not (400 <= sc <= 599):
+            sc = 500
+        return {'status_code': sc, 'error': get_result['error'], 'note': None}
+    existing = _extract_note(get_result)
     if existing is None or (isinstance(existing, dict) and existing == {}):
         return {'status_code': 404, 'error': 'note not found', 'note': None}
     payload = {'id': nid}
@@ -149,18 +198,38 @@ def _update_note(inputs, transport):
             return _err('body too long')
         payload['body'] = b
     if inputs.get('tags') is not None:
-        cleaned, err = _validate_tags(inputs['tags'])
-        if err:
-            return _err(err)
-        payload['tags'] = json.dumps(cleaned)
+        raw_tags = inputs['tags']
+        if isinstance(raw_tags, str):
+            payload['tags'] = raw_tags
+        elif isinstance(raw_tags, list):
+            cleaned, err = _validate_tags(raw_tags)
+            if err:
+                return _err(err)
+            payload['tags'] = json.dumps(cleaned)
+        else:
+            return _err('tags must be a list')
     if inputs.get('pinned') is not None:
         p = inputs['pinned']
         if not isinstance(p, bool):
             return _err('pinned must be a boolean')
         payload['pinned_int'] = 1 if p else 0
-    payload['updated_at'] = datetime.now(timezone.utc).isoformat()
-    result = transport['call_db']('db/notes', 'update_note', payload)
-    return {'status_code': 200, 'note': _serialize_note(_extract_note(result))}
+    try:
+        result = transport['call_db']('db/notes', 'update_note', payload)
+    except Exception:
+        return {'status_code': 500, 'error': 'failed to update note', 'note': None}
+    if isinstance(result, dict) and isinstance(result.get('error'), str) and result.get('error'):
+        sc = result.get('status_code')
+        if isinstance(sc, bool) or not isinstance(sc, int) or not (400 <= sc <= 599):
+            sc = 500
+        return {'status_code': sc, 'error': result['error'], 'note': None}
+    extracted = _extract_note(result)
+    if extracted is None or (isinstance(extracted, dict) and extracted == {}):
+        sc = result.get('status_code') if isinstance(result, dict) else None
+        if isinstance(sc, bool) or not isinstance(sc, int) or not (400 <= sc <= 599):
+            sc = 500
+        msg = result.get('error') if isinstance(result, dict) and isinstance(result.get('error'), str) and result.get('error') else 'failed to update note'
+        return {'status_code': sc, 'error': msg, 'note': None}
+    return {'status_code': 200, 'note': _serialize_note(extracted)}
 
 
 def handle(inputs, transport):
