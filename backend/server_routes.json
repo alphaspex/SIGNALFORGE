@@ -191,6 +191,12 @@
         },
         {
           "rule": "Outbound bridges only [\"db/users\"]; allowed_callers []"
+        },
+        {
+          "rule": "NEVER return {error,status,status_code} as success outputs: logic and bridge raise typed errors (400/401/409/500) for error paths; success returns exactly {email,profile_filled,token,user_id}"
+        },
+        {
+          "rule": "DB transport unwrap must handle outputs/result/data envelopes and call_db/call/invoke variants; register sends password_hash not password to create_user, login sends email to get_user_by_email"
         }
       ]
     },

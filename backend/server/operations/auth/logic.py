@@ -4,6 +4,15 @@ import hmac
 import base64
 import json
 import time
+import inspect
+
+
+class AuthError(Exception):
+    def __init__(self, message, status_code=500):
+        super().__init__(message)
+        self.message = str(message) if message else 'Internal server error'
+        self.status_code = int(status_code)
+        self.status = self.status_code
 
 
 def _b64url(data):
@@ -14,6 +23,18 @@ def _normalize_email(email):
     return email.strip().lower()
 
 
+def _to_bool(v):
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int):
+        return bool(v)
+    if isinstance(v, float):
+        return bool(v)
+    if isinstance(v, str):
+        return v.strip().lower() in ('true', '1', 'yes', 'y', 't')
+    return bool(v)
+
+
 def _hash_password(password):
     salt = os.urandom(16)
     derived = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
@@ -22,7 +43,7 @@ def _hash_password(password):
 
 def _verify_password(password, stored):
     try:
-        if not isinstance(stored, str):
+        if not isinstance(password, str) or not isinstance(stored, str):
             return False
         parts = stored.split('$')
         if len(parts) != 4:
@@ -40,14 +61,25 @@ def _verify_password(password, stored):
 
 
 def _issue_token(user_id, email):
-    secret = os.environ.get('JWT_SECRET') or os.environ.get('AUTH_SECRET') or 'dev-secret-change-me'
+    secret = None
+    for name in ('JWT_SECRET', 'AUTH_SECRET', 'TOKEN_SECRET', 'AUTH_TOKEN_SECRET', 'SECRET_KEY'):
+        try:
+            v = os.environ.get(name)
+        except Exception:
+            v = None
+        if v:
+            secret = v
+            break
+    if not secret:
+        secret = 'dev-secret-change-me'
+    uid = int(user_id)
     now = int(time.time())
     header = {'alg': 'HS256', 'typ': 'JWT'}
-    payload = {'sub': str(user_id), 'user_id': user_id, 'email': email, 'iat': now, 'exp': now + 7 * 24 * 3600}
+    payload = {'sub': str(uid), 'user_id': uid, 'email': str(email), 'iat': now, 'exp': now + 7 * 24 * 3600}
     header_b64 = _b64url(json.dumps(header, separators=(',', ':')).encode('utf-8'))
     payload_b64 = _b64url(json.dumps(payload, separators=(',', ':')).encode('utf-8'))
     signing_input = f"{header_b64}.{payload_b64}"
-    signature = hmac.new(secret.encode('utf-8'), signing_input.encode('utf-8'), hashlib.sha256).digest()
+    signature = hmac.new(str(secret).encode('utf-8'), signing_input.encode('utf-8'), hashlib.sha256).digest()
     signature_b64 = _b64url(signature)
     return f"{signing_input}.{signature_b64}"
 
@@ -60,115 +92,182 @@ def _unwrap(result):
             return None
         return _unwrap(result[0])
     if isinstance(result, dict):
-        for key in ('result', 'data', 'user', 'row'):
-            if key in result and isinstance(result[key], dict):
-                return result[key]
-            if key in result and isinstance(result[key], list):
+        # Error envelope check before unwrapping plain row, but allow wrapper keys to be unwrapped first if they contain row
+        has_row_id = any(k in result for k in ('id', 'user_id', 'userId', 'email'))
+        # If wrapper keys present, unwrap recursively (handles nested outputs inside result etc)
+        for key in ('outputs', 'output', 'result', 'data', 'user', 'row', 'record', 'item', 'value'):
+            if key in result and isinstance(result[key], (dict, list)):
+                # Avoid unwrapping if this dict itself looks like a plain row and wrapper is itself? Still unwrap per spec.
                 return _unwrap(result[key])
+        if not has_row_id and any(k in result for k in ('error', 'status_code', 'status')):
+            msg = result.get('error') or result.get('message') or result.get('detail') or 'Database error'
+            # status may be string like 'error'; include code if present
+            code = result.get('status_code') or result.get('status')
+            raise RuntimeError(f"{msg} ({code})" if code else str(msg))
         return result
     return result
 
 
-def _call_db(transport, action, payload):
-    call_db = None
+def _resolve_callable(transport):
+    if transport is None:
+        return None
     if isinstance(transport, dict):
-        call_db = transport.get('call_db')
-    else:
-        call_db = getattr(transport, 'call_db', None) if transport is not None else None
-    if not callable(call_db):
-        raise RuntimeError('call_db not available')
-    result = call_db('db/users', action, payload)
-    return _unwrap(result)
+        for k in ('call_db', 'call', 'invoke', 'request', 'call_service'):
+            fn = transport.get(k)
+            if callable(fn):
+                return fn
+        return None
+    for k in ('call_db', 'call', 'invoke', 'request', 'call_service'):
+        fn = getattr(transport, k, None)
+        if callable(fn):
+            return fn
+    if callable(transport):
+        return transport
+    return None
+
+
+def _call_db(transport, action, payload):
+    fn = _resolve_callable(transport)
+    if not callable(fn):
+        raise RuntimeError('call_db not available: transport has no callable call_db/call/invoke/request/call_service')
+    # Try conventions in order, catching TypeError only to try next arity. Use signature hint if available to order but still try all on TypeError.
+    attempts = [
+        lambda: fn('db/users', action, payload),
+        lambda: fn('db/users', action, inputs=payload),
+        lambda: fn('db/users', action, payload=payload),
+        lambda: fn(action, payload),
+        lambda: fn('users', action, payload),
+    ]
+    # inspect.signature awareness: if fn accepts 2 positional params, try 2-arg first
+    try:
+        sig = inspect.signature(fn)
+        params = [p for p in sig.parameters.values() if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+        has_var = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
+        if not has_var and len(params) == 2:
+            attempts = [attempts[3], attempts[0], attempts[1], attempts[2], attempts[4]]
+    except Exception:
+        pass
+    last_err = None
+    for attempt in attempts:
+        try:
+            result = attempt()
+            return _unwrap(result)
+        except TypeError as e:
+            last_err = e
+            continue
+    raise RuntimeError(f'call_db not available: {last_err}') from last_err
 
 
 def _get_user_by_email(transport, email):
     try:
-        return _call_db(transport, 'get_user_by_email', {'email': email})
-    except Exception as e:
-        msg = str(e).lower()
-        if 'not found' in msg or '404' in msg:
-            return None
-        raise
+        row = _call_db(transport, 'get_user_by_email', {'email': email})
+    except Exception:
+        return None
+    if row is None:
+        return None
+    if isinstance(row, dict) and not row:
+        return None
+    return row
+
+
+def _coerce_user_id(row):
+    if not isinstance(row, dict):
+        return None
+    raw = row.get('id')
+    if raw is None:
+        raw = row.get('user_id')
+    if raw is None:
+        raw = row.get('userId')
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except Exception:
+        return None
 
 
 def handle(*args, **kwargs):
-    inputs = {}
-    transport = None
-    explicit_action = None
-    # Parse variants: handle(inputs, transport), handle(action, inputs, transport), handle(inputs=..., transport=...)
-    if 'inputs' in kwargs:
-        inputs = kwargs.get('inputs') or {}
-    if 'transport' in kwargs:
-        transport = kwargs.get('transport')
-    if 'action' in kwargs:
-        explicit_action = kwargs.get('action')
-    # Positional parsing
-    if args:
-        if len(args) == 1:
-            # Could be inputs dict or transport? Prefer inputs if dict
-            if isinstance(args[0], dict):
-                if not inputs:
-                    inputs = args[0]
-            else:
-                if transport is None:
-                    transport = args[0]
-        elif len(args) == 2:
-            # (inputs, transport) or (action, inputs) - distinguish by first arg type
-            if isinstance(args[0], str):
-                explicit_action = args[0]
-                if isinstance(args[1], dict):
-                    inputs = args[1]
-            else:
-                inputs = args[0] if isinstance(args[0], dict) else {}
-                transport = args[1]
-        elif len(args) >= 3:
-            # (action, inputs, transport)
-            if isinstance(args[0], str):
-                explicit_action = args[0]
-            inputs = args[1] if isinstance(args[1], dict) else {}
-            transport = args[2]
-    if not isinstance(inputs, dict):
-        inputs = {}
-    # Strip client-supplied hash keys (never use them)
-    inputs = {k: v for k, v in inputs.items() if k not in ('password_hash', 'passwordHash', 'hash')}
-    action = explicit_action or inputs.get('action') or inputs.get('route_id')
-    route_map = {'auth_register': 'register', 'auth_login': 'login'}
-    if isinstance(action, str) and action in route_map:
-        action = route_map[action]
-    if action not in ('register', 'login'):
-        return {'error': 'Unknown action', 'status': 400, 'status_code': 400}
-    email_raw = inputs.get('email')
-    password = inputs.get('password')
-    if not isinstance(email_raw, str) or not isinstance(password, str) or not email_raw.strip() or not password.strip():
-        return {'error': 'email and password are required', 'status': 400, 'status_code': 400}
-    email = _normalize_email(email_raw)
-    if '@' not in email or '.' not in email.split('@', 1)[1]:
-        return {'error': 'Invalid email', 'status': 400, 'status_code': 400}
     try:
+        inputs = {}
+        transport = None
+        explicit_action = None
+        if 'inputs' in kwargs:
+            inputs = kwargs.get('inputs') or {}
+        if 'transport' in kwargs:
+            transport = kwargs.get('transport')
+        if 'action' in kwargs:
+            explicit_action = kwargs.get('action')
+        if args:
+            if len(args) == 1:
+                if isinstance(args[0], dict):
+                    if not inputs:
+                        inputs = args[0]
+                else:
+                    if transport is None:
+                        transport = args[0]
+            elif len(args) == 2:
+                if isinstance(args[0], str):
+                    explicit_action = args[0]
+                    if isinstance(args[1], dict):
+                        inputs = args[1]
+                else:
+                    inputs = args[0] if isinstance(args[0], dict) else {}
+                    transport = args[1]
+            elif len(args) >= 3:
+                if isinstance(args[0], str):
+                    explicit_action = args[0]
+                inputs = args[1] if isinstance(args[1], dict) else {}
+                transport = args[2]
+        if not isinstance(inputs, dict):
+            inputs = {}
+        inputs = {k: v for k, v in inputs.items() if k not in ('password_hash', 'passwordHash', 'hash')}
+        action = explicit_action or inputs.get('action') or inputs.get('route_id')
+        route_map = {'auth_register': 'register', 'auth_login': 'login'}
+        if isinstance(action, str) and action in route_map:
+            action = route_map[action]
+        if action not in ('register', 'login'):
+            raise AuthError('Unknown action', 400)
+        email_raw = inputs.get('email')
+        password = inputs.get('password')
+        if not isinstance(email_raw, str) or not isinstance(password, str) or not email_raw.strip() or not password.strip():
+            raise AuthError('email and password are required', 400)
+        email = _normalize_email(email_raw)
+        if '@' not in email or '.' not in email.split('@', 1)[1]:
+            raise AuthError('Invalid email', 400)
         if action == 'register':
             existing = _get_user_by_email(transport, email)
-            if isinstance(existing, dict) and (existing.get('id') is not None or existing.get('user_id') is not None):
-                return {'error': 'Email already registered', 'status': 409, 'status_code': 409}
+            if isinstance(existing, dict) and _coerce_user_id(existing) is not None:
+                raise AuthError('Email already registered', 409)
             password_hash = _hash_password(password)
             created = _call_db(transport, 'create_user', {'email': email, 'password_hash': password_hash})
-            if not isinstance(created, dict):
-                raise RuntimeError('Failed to create user')
-            user_id = int(created.get('id') or created.get('user_id'))
-            email_out = created.get('email') or email
-            profile_filled = bool(created.get('profile_filled', False))
+            if not isinstance(created, dict) or not created:
+                raise AuthError('Failed to create user', 500)
+            user_id = _coerce_user_id(created)
+            if user_id is None:
+                raise AuthError('Failed to create user: missing user id', 500)
+            email_out = str(created.get('email') or email)
+            profile_filled = _to_bool(created.get('profile_filled', False))
             token = _issue_token(user_id, email_out)
-            return {'token': token, 'user_id': user_id, 'email': email_out, 'profile_filled': profile_filled}
+            if not token:
+                raise AuthError('Failed to issue token', 500)
+            return {'email': email_out, 'profile_filled': profile_filled, 'token': token, 'user_id': int(user_id)}
         else:
             row = _get_user_by_email(transport, email)
             if not isinstance(row, dict) or not row:
-                return {'error': 'Invalid credentials', 'status': 401, 'status_code': 401}
-            stored = row.get('password_hash')
+                raise AuthError('Invalid credentials', 401)
+            user_id = _coerce_user_id(row)
+            if user_id is None:
+                raise AuthError('Invalid credentials', 401)
+            stored = row.get('password_hash') or row.get('passwordHash')
             if not _verify_password(password, stored):
-                return {'error': 'Invalid credentials', 'status': 401, 'status_code': 401}
-            user_id = int(row.get('id') or row.get('user_id'))
-            email_out = row.get('email') or email
-            profile_filled = bool(row.get('profile_filled', False))
+                raise AuthError('Invalid credentials', 401)
+            email_out = str(row.get('email') or email)
+            profile_filled = _to_bool(row.get('profile_filled', False))
             token = _issue_token(user_id, email_out)
-            return {'token': token, 'user_id': user_id, 'email': email_out, 'profile_filled': profile_filled}
+            if not token:
+                raise AuthError('Failed to issue token', 500)
+            return {'email': email_out, 'profile_filled': profile_filled, 'token': token, 'user_id': int(user_id)}
+    except AuthError:
+        raise
     except Exception as e:
-        return {'error': str(e) or 'Internal server error', 'status': 500, 'status_code': 500}
+        raise AuthError(str(e) or 'Internal server error', 500) from e
