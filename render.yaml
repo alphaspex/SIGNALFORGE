@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: signalforge
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /_framework/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: postgres-db
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: TITANKRON_LOG_INGEST_URL
+        value: https://titankron-platform-production.up.railway.app/api/projects/11e8afcf-b31b-4bd1-bf9c-8b623752932a/runtime-logs
+      - key: TITANKRON_LOG_INGEST_TOKEN
+        sync: false
+      - key: TITANKRON_PUBLIC_URL
+        sync: false
+      - key: TITANKRON_TEST_DRIVER_ENABLED
+        value: "true"
+
+databases:
+  - name: postgres-db
+    databaseName: postgres_db_q6t2
+    plan: free
+    region: frankfurt
