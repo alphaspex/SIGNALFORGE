@@ -17,8 +17,6 @@ def _subject(inputs, transport):
 
 
 def _auth_error(inputs, transport, user_id):
-    # Bridge (auth: required, token from operations/auth) validates token upstream;
-    # here enforce subject ownership when auth context is supplied, never trust user_id alone if present.
     if transport.get("authenticated") is False or inputs.get("authenticated") is False:
         return {"error": "unauthorized", "status": 401}
     if isinstance(transport.get("auth"), dict) and not transport.get("auth"):
@@ -36,11 +34,37 @@ def _auth_error(inputs, transport, user_id):
     return None
 
 
-def _out(result):
+def _not_found():
+    return {"error": "user_not_found", "status": 404}
+
+
+def _is_not_found_msg(msg):
+    s = str(msg).lower()
+    return "user_not_found" in s or "not_found" in s or "not found" in s
+
+
+def _unwrap(result):
     if isinstance(result, dict) and isinstance(result.get("user"), dict):
-        result = result["user"]
-    if not isinstance(result, dict) or not result:
-        return {"age": None, "first_name": None, "last_name": None, "nickname": None, "profile_completed": False}
+        return result["user"]
+    return result
+
+
+def _check_not_found(result):
+    """Return 404 dict if result signals not-found/empty, else None."""
+    result = _unwrap(result)
+    if result is None or result == {} or result == []:
+        return _not_found()
+    if isinstance(result, dict) and result.get("error"):
+        if _is_not_found_msg(result.get("error")):
+            return _not_found()
+        return {"error": "internal_error", "status": 500}
+    if not isinstance(result, dict):
+        return _not_found()
+    return None
+
+
+def _out(result):
+    result = _unwrap(result)
     return {
         "age": result.get("age"),
         "first_name": result.get("first_name"),
@@ -52,6 +76,17 @@ def _out(result):
 
 def _valid_id(v):
     return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _call(call_db, action, payload):
+    try:
+        return call_db("users", action, payload), None
+    except LookupError:
+        return None, _not_found()
+    except Exception as exc:
+        if _is_not_found_msg(exc):
+            return None, _not_found()
+        return None, {"error": "internal_error", "status": 500}
 
 
 def handle(inputs, transport):
@@ -70,8 +105,13 @@ def handle(inputs, transport):
     if not callable(call_db):
         return {"error": "db unavailable", "status": 500}
     if action == "get_profile":
-        result = call_db("users", "get_user_by_id", {"id": user_id})
-        return _out(result)  # user-not-found -> null profile, profile_completed False
+        result, err = _call(call_db, "get_user_by_id", {"id": user_id})
+        if err:
+            return err
+        nf = _check_not_found(result)
+        if nf:
+            return nf
+        return _out(result)
     if action == "update_profile":
         age = inputs.get("age")
         first_name = inputs.get("first_name")
@@ -79,9 +119,13 @@ def handle(inputs, transport):
         nickname = inputs.get("nickname")
         if not _valid_id(age) or not isinstance(first_name, str) or not first_name.strip() or not isinstance(last_name, str) or not last_name.strip() or not isinstance(nickname, str) or not nickname.strip():
             return {"error": "invalid profile fields", "status": 400}
-        result = call_db("users", "update_profile", {"id": user_id, "first_name": first_name.strip(), "last_name": last_name.strip(), "age": age, "nickname": nickname.strip(), "profile_completed": True})
+        result, err = _call(call_db, "update_profile", {"id": user_id, "first_name": first_name.strip(), "last_name": last_name.strip(), "age": age, "nickname": nickname.strip(), "profile_completed": True})
+        if err:
+            return err
+        nf = _check_not_found(result)
+        if nf:
+            return nf
         out = _out(result)
-        if isinstance(result, dict) and result:
-            out["profile_completed"] = True
+        out["profile_completed"] = True
         return out
     return {"error": "unknown action", "status": 400}

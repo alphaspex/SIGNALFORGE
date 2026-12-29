@@ -36,6 +36,20 @@ def _call_db(transport, action, payload):
     return fn('users', action, payload)
 
 
+def _is_not_found(text):
+    s = str(text).lower()
+    return any(x in s for x in ('user_not_found', 'not_found', 'not found', 'no user', 'created_at', 'contract mismatch', 'nonetype', 'none type'))
+
+
+def _is_duplicate(text):
+    s = str(text).lower()
+    return any(x in s for x in ('duplicate', 'unique', 'already', '23505', 'exists'))
+
+
+def _err(msg, status):
+    return {'error': msg, 'status': status, 'status_code': status}
+
+
 def _result(user, email):
     return {
         'email': user.get('email') or email,
@@ -46,7 +60,6 @@ def _result(user, email):
 
 
 def handle(inputs, transport=None, *args, **kwargs):
-    # Support handle(action, inputs, transport) as well as handle(inputs, transport)
     if isinstance(inputs, str):
         action = inputs
         inputs = args[0] if args else kwargs.get('inputs', {})
@@ -65,28 +78,79 @@ def handle(inputs, transport=None, *args, **kwargs):
     elif action.endswith('login'):
         action = 'login'
     if action not in ('register', 'login'):
-        return {'error': 'unknown action'}
+        return _err('unknown action', 400)
     email = inputs.get('email')
     password = inputs.get('password')
     if not isinstance(email, str) or not email.strip() or '@' not in email.strip() or not isinstance(password, str) or not password:
-        return {'error': 'invalid credentials'}
+        return _err('invalid credentials', 400)
     email = email.strip().lower()
     if action == 'register':
-        existing = _call_db(transport, 'get_user_by_email', {'email': email})
-        if isinstance(existing, dict) and existing.get('id') is not None:
-            return {'error': 'email already registered'}
-        created = _call_db(transport, 'create_user', {
-            'email': email,
-            'password_hash': _hash_password(password),
-            'first_name': None,
-            'last_name': None,
-            'age': None,
-            'nickname': None,
-        })
+        try:
+            existing = _call_db(transport, 'get_user_by_email', {'email': email})
+        except LookupError:
+            existing = None
+        except ValueError as e:
+            if _is_duplicate(e):
+                return _err('email already registered', 409)
+            existing = None
+        except Exception as e:
+            if _is_duplicate(e):
+                return _err('email already registered', 409)
+            if _is_not_found(e):
+                existing = None
+            else:
+                existing = None
+        if isinstance(existing, dict) and existing:
+            if existing.get('error'):
+                if _is_duplicate(existing.get('error')):
+                    return _err('email already registered', 409)
+                existing = None
+            elif existing.get('id') is not None:
+                return _err('email already registered', 409)
+        try:
+            created = _call_db(transport, 'create_user', {
+                'email': email,
+                'password_hash': _hash_password(password),
+                'first_name': None,
+                'last_name': None,
+                'age': None,
+                'nickname': None,
+            })
+        except LookupError:
+            return _err('registration failed', 400)
+        except ValueError as e:
+            if _is_duplicate(e):
+                return _err('email already registered', 409)
+            return _err('registration failed', 400)
+        except Exception as e:
+            if _is_duplicate(e):
+                return _err('email already registered', 409)
+            return _err('registration failed', 500)
         if not isinstance(created, dict) or created.get('id') is None:
-            return {'error': 'registration failed'}
-        return _result(created, email)
-    user = _call_db(transport, 'get_user_by_email', {'email': email})
-    if not isinstance(user, dict) or user.get('id') is None or not user.get('password_hash') or not _verify_password(password, user.get('password_hash')):
-        return {'error': 'invalid credentials'}
-    return _result(user, email)
+            if isinstance(created, dict) and _is_duplicate(created.get('error', '')):
+                return _err('email already registered', 409)
+            return _err('registration failed', 400)
+        try:
+            return _result(created, email)
+        except Exception:
+            return _err('registration failed', 500)
+    try:
+        user = _call_db(transport, 'get_user_by_email', {'email': email})
+    except LookupError:
+        return _err('invalid credentials', 401)
+    except ValueError as e:
+        if _is_duplicate(e):
+            return _err('invalid credentials', 401)
+        return _err('invalid credentials', 401)
+    except Exception as e:
+        if _is_not_found(e) or _is_duplicate(e):
+            return _err('invalid credentials', 401)
+        return _err('invalid credentials', 401)
+    if not isinstance(user, dict) or not user or user.get('error') or user.get('id') is None:
+        return _err('invalid credentials', 401)
+    if not user.get('password_hash') or not _verify_password(password, user.get('password_hash')):
+        return _err('invalid credentials', 401)
+    try:
+        return _result(user, email)
+    except Exception:
+        return _err('invalid credentials', 401)
