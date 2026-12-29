@@ -150,15 +150,15 @@ def handle(inputs, transport):
         transport = {}
     ok, err = validate_caller(inputs, transport)
     if not ok:
-        return {"error": err}
+        raise ValueError(err)
     ok, err = validate_action(inputs, transport)
     if not ok:
-        return {"error": err}
+        raise ValueError(err)
     action = _action(inputs, transport)
     validator = _VALIDATORS.get(action)
     if validator is not None:
         ok, err = validator(inputs, transport)
         if not ok:
-            return {"error": err}
+            raise ValueError(err)
     logic = _load_logic()
     return logic.handle(inputs, transport)

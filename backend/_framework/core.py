@@ -73,6 +73,7 @@ PRODUCT_MANIFEST = "product_manifest.json"
 CLIENT_REQUIREMENTS = "client_requirements.json"
 PRODUCT_SPEC = "product_spec.md"
 DEPLOY_LAYOUT = "deploy_layout.json"
+ENV_SETUP = "env_setup.json"
 GUIDE_MD = "GUIDE.md"
 
 # Per-component file names (inside the page/service folder).
@@ -925,7 +926,7 @@ import queue as _tk_queue
 import time as _tk_time
 import urllib.request as _tk_urlreq
 _TK_DEFAULT_LOG_INGEST_URL = 'https://titankron-platform-production.up.railway.app/api/projects/04ac2f0d-0a97-4712-8e1c-825d5eae3ef4/runtime-logs'
-_TK_DEFAULT_BUILD_ROUND = 3
+_TK_DEFAULT_BUILD_ROUND = 4
 _TK_BOOT_PASSTHROUGH_EVENTS = frozenset(("boot_error", "boot_contract_mismatch"))
 _tk_log_q = _tk_queue.Queue(maxsize=256)
 _tk_worker_started = False

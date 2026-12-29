@@ -55,8 +55,7 @@
             "created_at": "string",
             "email": "string",
             "id": "int",
-            "profile_filled": "bool",
-            "updated_at": "string"
+            "profile_filled": "bool"
           }
         },
         "delete_user": {
@@ -80,8 +79,7 @@
             "last_name": "string?",
             "nickname": "string?",
             "password_hash": "string",
-            "profile_filled": "bool",
-            "updated_at": "string"
+            "profile_filled": "bool"
           }
         },
         "get_user_by_id": {
@@ -97,8 +95,7 @@
             "last_name": "string?",
             "nickname": "string?",
             "password_hash": "string",
-            "profile_filled": "bool",
-            "updated_at": "string"
+            "profile_filled": "bool"
           }
         },
         "update_password_hash": {
@@ -107,8 +104,7 @@
             "password_hash": "string"
           },
           "outputs": {
-            "id": "int",
-            "updated_at": "string"
+            "id": "int"
           }
         },
         "update_profile": {
@@ -127,8 +123,7 @@
             "id": "int",
             "last_name": "string?",
             "nickname": "string?",
-            "profile_filled": "bool",
-            "updated_at": "string"
+            "profile_filled": "bool"
           }
         }
       },
