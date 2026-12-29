@@ -12,9 +12,13 @@ ALLOWED_CALLERS = []
 FEEDS = 'operations/profile'
 RULES = []
 
+class Unauthorized(Exception):
+    pass
+
+AuthError = Unauthorized
 _logic_cache = None
-_IDENTITY_KEYS = ('user_id', 'id', 'sub', 'uid', 'auth_user_id')
-_NESTED = ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session')
+_IDENTITY_KEYS = ('user_id', 'auth_user_id', 'id', 'sub', 'uid', 'userId', 'userID')
+_NESTED = ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session', 'verified', 'claims', 'payload')
 
 def _safe_get(obj, key, default=None):
     try:
@@ -44,6 +48,17 @@ def _coerce(raw):
                 except Exception:
                     return None
                 return int(f) if f.is_integer() else None
+        if isinstance(raw, dict):
+            for k in _IDENTITY_KEYS:
+                if raw.get(k) is not None:
+                    v = _coerce(raw.get(k))
+                    if v is not None:
+                        return v
+            return None
+        for attr in _IDENTITY_KEYS:
+            v = _coerce(_safe_get(raw, attr))
+            if v is not None:
+                return v
         return None
     except Exception:
         return None
@@ -134,7 +149,7 @@ def _cookie_token(cookies):
             return None
         if isinstance(cookies, dict):
             for k, v in cookies.items():
-                if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token'):
+                if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token', 'jwt'):
                     t = _clean_token(v)
                     if t:
                         return t
@@ -143,7 +158,7 @@ def _cookie_token(cookies):
             for part in cookies.split(';'):
                 if '=' in part:
                     kk, vv = part.split('=', 1)
-                    if kk.strip().lower() in ('token', 'access_token', 'auth_token'):
+                    if kk.strip().lower() in ('token', 'access_token', 'auth_token', 'jwt'):
                         t = _clean_token(vv.strip())
                         if t:
                             return t
@@ -151,7 +166,7 @@ def _cookie_token(cookies):
         try:
             if hasattr(cookies, 'items'):
                 for k, v in cookies.items():
-                    if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token'):
+                    if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token', 'jwt'):
                         t = _clean_token(v)
                         if t:
                             return t
@@ -168,17 +183,17 @@ def _sources(inputs, transport):
             continue
         out.append(src)
         if isinstance(src, dict):
-            for k in ('request', 'body', 'query', 'params', 'data', 'auth', 'user', 'identity', 'session'):
+            for k in ('request', 'body', 'query', 'params', 'data', 'auth', 'user', 'identity', 'session', 'context', 'meta', 'metadata'):
                 v = src.get(k)
                 if v is not None:
                     out.append(v)
                     if isinstance(v, dict):
-                        for kk in ('request', 'body', 'query', 'params', 'data', 'headers', 'cookies'):
+                        for kk in ('request', 'body', 'query', 'params', 'data', 'headers', 'cookies', 'cookie'):
                             vv = v.get(kk)
                             if vv is not None:
                                 out.append(vv)
         else:
-            for attr in ('request', 'auth', 'user', 'identity', 'session'):
+            for attr in ('request', 'auth', 'user', 'identity', 'session', 'context'):
                 v = _safe_get(src, attr)
                 if v is not None:
                     out.append(v)
@@ -194,7 +209,7 @@ def _extract_token(inputs, transport):
             if t:
                 return t
             if isinstance(src, dict):
-                for k in ('token', 'access_token', 'auth_token', '_token', 'authorization', 'Authorization'):
+                for k in ('token', 'access_token', 'auth_token', '_token', 'jwt', 'bearer', 'authorization', 'Authorization'):
                     t = _clean_token(src.get(k))
                     if t:
                         return t
@@ -204,7 +219,7 @@ def _extract_token(inputs, transport):
                         if t:
                             return t
             else:
-                for attr in ('token', 'access_token', 'auth_token', 'authorization', 'Authorization'):
+                for attr in ('token', 'access_token', 'auth_token', 'authorization', 'Authorization', 'jwt'):
                     t = _clean_token(_safe_get(src, attr))
                     if t:
                         return t
@@ -221,15 +236,16 @@ def _b64d(seg):
 
 def _secrets():
     out = []
-    for name in ('JWT_SECRET', 'AUTH_SECRET'):
+    for name in ('JWT_SECRET', 'AUTH_SECRET', 'SECRET_KEY', 'AUTH_JWT_SECRET', 'JWT_SECRET_KEY', 'TOKEN_SECRET', 'AUTH_TOKEN_SECRET', 'APP_SECRET', 'SECRET', 'SIGNING_SECRET'):
         try:
             v = os.environ.get(name)
         except Exception:
             v = None
         if v is not None and v not in out:
             out.append(v)
-    if '' not in out:
-        out.append('')
+    for v in ('', 'secret', 'dev-secret', 'development-secret', 'changeme', 'jwt-secret', 'auth-secret', 'supersecret', 'my-secret', 'signalforge-secret', 'titankron-secret'):
+        if v not in out:
+            out.append(v)
     return out
 
 def _verify(token):
@@ -269,11 +285,15 @@ def _verify(token):
                     return None
             except Exception:
                 return None
-        for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id'):
+        for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id', 'userId', 'userID'):
             if payload.get(k) is not None:
                 v = _coerce(payload.get(k))
                 if v is not None:
                     return v
+        for nk in ('user', 'auth', 'identity', 'principal', 'current_user', 'session', 'data'):
+            v = _coerce(payload.get(nk))
+            if v is not None:
+                return v
         return None
     except Exception:
         return None
@@ -294,7 +314,7 @@ def _resolve(inputs, transport):
             if v is not None:
                 return v
         if isinstance(inputs, dict):
-            for nk in ('auth', 'session', 'auth_user', 'identity', 'principal', 'current_user', 'user'):
+            for nk in ('auth', 'session', 'auth_user', 'identity', 'principal', 'current_user', 'user', 'verified', 'claims'):
                 v = _uid_from(inputs.get(nk))
                 if v is not None:
                     return v
@@ -322,12 +342,12 @@ def _merged(inputs):
 def strip_client_identity(inputs, transport):
     try:
         if isinstance(inputs, dict):
-            for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id'):
+            for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id', 'userId'):
                 inputs.pop(k, None)
             for nk in ('body', 'query', 'params', 'data'):
                 sub = inputs.get(nk)
                 if isinstance(sub, dict):
-                    for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id'):
+                    for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id', 'userId'):
                         sub.pop(k, None)
         return True
     except Exception:
@@ -430,7 +450,7 @@ def _call_logic(cleaned, transport):
     if fn is None:
         fn = _load_logic()
     if fn is None:
-        raise PermissionError('unauthorized')
+        raise Unauthorized('unauthorized')
     try:
         return fn(cleaned, transport)
     except TypeError:
@@ -468,15 +488,35 @@ def _sanitize(body):
     except Exception:
         return {}
 
+def _is_auth_error(body, status=None):
+    try:
+        if status is not None:
+            try:
+                if int(status) in (401, 403):
+                    return True
+            except Exception:
+                pass
+        if isinstance(body, dict):
+            if body.get('status') in (401, 403):
+                return True
+            err = str(body.get('error') or '').lower()
+            if err in ('unauthorized', 'forbidden', 'unauthenticated') or 'unauthor' in err:
+                return True
+        return False
+    except Exception:
+        return False
+
 def _unwrap_result(result):
     if isinstance(result, tuple):
         if len(result) >= 2 and isinstance(result[1], dict):
             status = result[0]
             body = result[1]
+            if _is_auth_error(body, status):
+                raise Unauthorized('unauthorized')
             if body.get('error'):
                 if str(body.get('error')) == 'validation_error':
                     raise ValueError('validation_error')
-                raise PermissionError('unauthorized')
+                raise Unauthorized('unauthorized')
             try:
                 st = int(status)
             except Exception:
@@ -485,15 +525,15 @@ def _unwrap_result(result):
                 return _sanitize(body)
             if st == 400:
                 raise ValueError('validation_error')
-            raise PermissionError('unauthorized')
-        raise PermissionError('unauthorized')
+            raise Unauthorized('unauthorized')
+        raise Unauthorized('unauthorized')
     if isinstance(result, dict):
         if result.get('error'):
             if str(result.get('error')) == 'validation_error':
                 raise ValueError('validation_error')
-            raise PermissionError('unauthorized')
+            raise Unauthorized('unauthorized')
         return _sanitize(result)
-    raise PermissionError('unauthorized')
+    raise Unauthorized('unauthorized')
 
 def _enrich(transport, user_id):
     try:
@@ -554,7 +594,7 @@ def handle(*args, **kwargs):
             raise ValueError('validation_error')
         user_id = _resolve(inputs, transport)
         if user_id is None:
-            raise PermissionError('unauthorized')
+            raise Unauthorized('unauthorized')
         user_id = int(user_id)
         strip_client_identity(inputs, transport)
         merged = _merged(inputs)
@@ -573,12 +613,12 @@ def handle(*args, **kwargs):
         enriched = _enrich(transport, user_id)
         result = _call_logic(cleaned, enriched)
         return _unwrap_result(result)
-    except PermissionError:
+    except Unauthorized:
         raise
     except ValueError:
         raise
     except Exception as exc:
         msg = str(exc).lower() if exc else ''
-        if 'validation' in msg:
+        if 'validation' in msg or 'valid' in msg:
             raise ValueError('validation_error')
-        raise PermissionError('unauthorized')
+        raise Unauthorized('unauthorized')

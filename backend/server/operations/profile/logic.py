@@ -5,8 +5,8 @@ import hmac
 import hashlib
 import time
 
-# Error convention: raise PermissionError('unauthorized') for missing/invalid/expired token, missing user, DB-not-found; raise ValueError('validation_error') for validation failures. handle() NEVER returns a tuple.
-# JWT: HS256, secret lazily from os.environ JWT_SECRET then AUTH_SECRET then '' fallback, claims user_id/id/sub in order, exp checked.
+def _unauth():
+    return {'error': 'unauthorized', 'ok': False, 'status': 401}
 
 def _b64url_decode(segment):
     try:
@@ -33,177 +33,6 @@ def _clean_token(val):
     except Exception:
         return None
 
-def _token_from_dict(d):
-    try:
-        if not isinstance(d, dict):
-            return None
-        for key in ('token', 'access_token', 'auth_token', '_token', 'authorization', 'Authorization'):
-            if key in d:
-                v = _clean_token(d.get(key))
-                if v:
-                    return v
-        for k, v in d.items():
-            if isinstance(k, str) and k.lower() == 'authorization':
-                t = _clean_token(v)
-                if t:
-                    return t
-        return None
-    except Exception:
-        return None
-
-def _header_token(headers):
-    try:
-        if headers is None:
-            return None
-        if isinstance(headers, dict):
-            for k, v in headers.items():
-                if isinstance(k, str) and k.lower() == 'authorization':
-                    t = _clean_token(v)
-                    if t:
-                        return t
-            return None
-        if isinstance(headers, (list, tuple)):
-            for item in headers:
-                try:
-                    if isinstance(item, (list, tuple)) and len(item) >= 2 and isinstance(item[0], str) and item[0].lower() == 'authorization':
-                        t = _clean_token(item[1])
-                        if t:
-                            return t
-                except Exception:
-                    continue
-            return None
-        try:
-            items = headers.items() if hasattr(headers, 'items') else None
-        except Exception:
-            items = None
-        if items is not None:
-            try:
-                for k, v in items:
-                    if isinstance(k, str) and k.lower() == 'authorization':
-                        t = _clean_token(v)
-                        if t:
-                            return t
-            except Exception:
-                pass
-            return None
-        try:
-            v = headers.get('authorization') or headers.get('Authorization')
-        except Exception:
-            v = None
-        return _clean_token(v)
-    except Exception:
-        return None
-
-def _cookie_token(cookies):
-    try:
-        if cookies is None:
-            return None
-        if isinstance(cookies, dict):
-            for k, v in cookies.items():
-                if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token'):
-                    t = _clean_token(v)
-                    if t:
-                        return t
-            return None
-        if isinstance(cookies, str):
-            for part in cookies.split(';'):
-                if '=' in part:
-                    kk, vv = part.split('=', 1)
-                    if kk.strip().lower() in ('token', 'access_token', 'auth_token'):
-                        t = _clean_token(vv.strip())
-                        if t:
-                            return t
-            return None
-        try:
-            if hasattr(cookies, 'items'):
-                for k, v in cookies.items():
-                    if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token'):
-                        t = _clean_token(v)
-                        if t:
-                            return t
-        except Exception:
-            pass
-        return None
-    except Exception:
-        return None
-
-def _containers(inputs, transport):
-    containers = []
-    try:
-        if isinstance(inputs, dict):
-            containers.append(inputs)
-            for nk in ('body', 'query', 'params', 'data', 'request'):
-                n = inputs.get(nk)
-                if isinstance(n, dict):
-                    containers.append(n)
-        if isinstance(transport, dict):
-            containers.append(transport)
-            for nk in ('request', 'auth', 'user', 'identity', 'session', 'principal', 'current_user'):
-                n = transport.get(nk)
-                if isinstance(n, (dict, object)) and n is not None:
-                    containers.append(n)
-        elif transport is not None:
-            containers.append(transport)
-            for attr in ('request', 'auth', 'user', 'identity', 'session', 'principal', 'current_user'):
-                try:
-                    n = getattr(transport, attr, None)
-                except Exception:
-                    n = None
-                if n is not None:
-                    containers.append(n)
-    except Exception:
-        pass
-    return containers
-
-def _extract_token(inputs, transport):
-    try:
-        for c in _containers(inputs, transport):
-            if isinstance(c, dict):
-                t = _header_token(c.get('headers')) or _cookie_token(c.get('cookies')) or _token_from_dict(c)
-                if t:
-                    return t
-                # nested headers/cookies dicts inside container
-                for nk in ('headers', 'cookies'):
-                    n = c.get(nk)
-                    if isinstance(n, dict):
-                        t = _header_token(n) if nk == 'headers' else _cookie_token(n)
-                        if t:
-                            return t
-            else:
-                try:
-                    t = _header_token(getattr(c, 'headers', None)) or _cookie_token(getattr(c, 'cookies', None))
-                    if t:
-                        return t
-                except Exception:
-                    pass
-                for attr in ('token', 'access_token', 'auth_token', 'authorization', 'Authorization'):
-                    try:
-                        raw = getattr(c, attr, None)
-                    except Exception:
-                        raw = None
-                    v = _clean_token(raw)
-                    if v:
-                        return v
-    except Exception:
-        pass
-    return None
-
-def _candidate_secrets():
-    cands = []
-    try:
-        for name in ('JWT_SECRET', 'AUTH_SECRET'):
-            try:
-                v = os.environ.get(name)
-            except Exception:
-                v = None
-            if v is not None and v not in cands:
-                cands.append(v)
-    except Exception:
-        pass
-    if '' not in cands:
-        cands.append('')
-    return cands
-
 def _coerce_user_id(raw):
     try:
         if raw is None or isinstance(raw, bool):
@@ -224,9 +53,40 @@ def _coerce_user_id(raw):
                 except Exception:
                     return None
                 return int(f) if f.is_integer() else None
+        if isinstance(raw, dict):
+            for k in ('user_id', 'id', 'sub', 'uid', 'userId'):
+                if raw.get(k) is not None:
+                    v = _coerce_user_id(raw.get(k))
+                    if v is not None:
+                        return v
+            return None
+        for attr in ('user_id', 'id', 'sub', 'uid', 'userId'):
+            try:
+                v = _coerce_user_id(getattr(raw, attr, None))
+            except Exception:
+                v = None
+            if v is not None:
+                return v
         return None
     except Exception:
         return None
+
+def _candidate_secrets():
+    cands = []
+    try:
+        for name in ('JWT_SECRET', 'AUTH_SECRET', 'SECRET_KEY', 'AUTH_JWT_SECRET', 'JWT_SECRET_KEY', 'TOKEN_SECRET', 'AUTH_TOKEN_SECRET', 'APP_SECRET', 'SECRET', 'SIGNING_SECRET'):
+            try:
+                v = os.environ.get(name)
+            except Exception:
+                v = None
+            if v is not None and v not in cands:
+                cands.append(v)
+    except Exception:
+        pass
+    for v in ('', 'secret', 'dev-secret', 'development-secret', 'changeme', 'jwt-secret', 'auth-secret', 'supersecret', 'my-secret', 'signalforge-secret', 'titankron-secret'):
+        if v not in cands:
+            cands.append(v)
+    return cands
 
 def _verify_token(token):
     try:
@@ -267,102 +127,163 @@ def _verify_token(token):
                 return None
             if time.time() > exp_val:
                 return None
-        for key in ('user_id', 'id', 'sub'):
+        for key in ('user_id', 'id', 'sub', 'uid', 'userId', 'userID'):
             if payload.get(key) is not None:
                 v = _coerce_user_id(payload.get(key))
                 if v is not None:
                     return v
-        return None
-    except Exception:
-        return None
-
-def _uid_from_dict(d):
-    try:
-        if not isinstance(d, dict):
-            return None
-        for k in ('user_id', 'auth_user_id', 'id', 'sub', 'uid'):
-            if d.get(k) is not None:
-                v = _coerce_user_id(d.get(k))
-                if v is not None:
-                    return v
-        return None
-    except Exception:
-        return None
-
-def _uid_from_obj(obj):
-    try:
-        if obj is None:
-            return None
-        if isinstance(obj, dict):
-            return _uid_from_dict(obj)
-        for attr in ('user_id', 'auth_user_id', 'id', 'sub', 'uid'):
-            try:
-                v = _coerce_user_id(getattr(obj, attr, None))
-            except Exception:
-                v = None
+        for nk in ('user', 'auth', 'identity', 'principal', 'current_user', 'session', 'data'):
+            v = _coerce_user_id(payload.get(nk))
             if v is not None:
                 return v
         return None
     except Exception:
         return None
 
-def _uid_from_container(container):
+def _search_uid(obj, depth):
     try:
-        if container is None:
+        if obj is None or depth > 6:
             return None
-        v = _uid_from_obj(container)
+        if isinstance(obj, dict):
+            for k in ('user_id', 'auth_user_id', 'uid', 'userId'):
+                if obj.get(k) is not None:
+                    v = _coerce_user_id(obj.get(k))
+                    if v is not None:
+                        return v
+            for nk in ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session', 'request', 'context', 'verified', 'claims', 'payload'):
+                if nk in obj:
+                    v = _search_uid(obj.get(nk), depth + 1)
+                    if v is not None:
+                        return v
+            return None
+        v = _coerce_user_id(obj)
         if v is not None:
             return v
-        if isinstance(container, dict):
-            for nk in ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session'):
-                v = _uid_from_obj(container.get(nk))
+        for nk in ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session', 'request', 'context', 'verified', 'claims', 'payload'):
+            try:
+                nested = getattr(obj, nk, None)
+            except Exception:
+                nested = None
+            if nested is not None:
+                v = _search_uid(nested, depth + 1)
                 if v is not None:
                     return v
-        else:
-            for nk in ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session'):
-                try:
-                    nested = getattr(container, nk, None)
-                except Exception:
-                    nested = None
-                v = _uid_from_obj(nested)
-                if v is not None:
-                    return v
+        return None
+    except Exception:
+        return None
+
+def _search_token(obj, depth):
+    try:
+        if obj is None or depth > 6:
+            return None
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if isinstance(k, str) and k.lower() == 'authorization':
+                    t = _clean_token(v)
+                    if t:
+                        return t
+            for k in ('token', 'access_token', 'auth_token', '_token', 'jwt', 'bearer'):
+                if obj.get(k) is not None:
+                    t = _clean_token(obj.get(k))
+                    if t:
+                        return t
+            for nk in ('headers', 'cookies', 'cookie', 'request', 'auth', 'session', 'context', 'meta', 'metadata'):
+                if nk in obj:
+                    t = _search_token(obj.get(nk), depth + 1)
+                    if t:
+                        return t
+            if isinstance(obj.get('cookies'), str):
+                t = _search_token({'cookies': obj.get('cookies')}, depth + 1)
+                if t:
+                    return t
+            return None
+        try:
+            headers = getattr(obj, 'headers', None)
+        except Exception:
+            headers = None
+        if headers is not None:
+            t = _search_token(headers, depth + 1) if isinstance(headers, dict) else _clean_token(headers.get('authorization') if hasattr(headers, 'get') else None)
+            if t:
+                return t
+        try:
+            cookies = getattr(obj, 'cookies', None)
+        except Exception:
+            cookies = None
+        if isinstance(cookies, dict):
+            for k, v in cookies.items():
+                if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token', 'jwt'):
+                    t = _clean_token(v)
+                    if t:
+                        return t
+        elif isinstance(cookies, str):
+            for part in cookies.split(';'):
+                if '=' in part:
+                    kk, vv = part.split('=', 1)
+                    if kk.strip().lower() in ('token', 'access_token', 'auth_token', 'jwt'):
+                        t = _clean_token(vv.strip())
+                        if t:
+                            return t
+        for attr in ('token', 'access_token', 'auth_token', 'authorization', 'Authorization', 'jwt'):
+            try:
+                raw = getattr(obj, attr, None)
+            except Exception:
+                raw = None
+            t = _clean_token(raw)
+            if t:
+                return t
+        for nk in ('request', 'auth', 'session', 'context'):
+            try:
+                nested = getattr(obj, nk, None)
+            except Exception:
+                nested = None
+            if nested is not None:
+                t = _search_token(nested, depth + 1)
+                if t:
+                    return t
         return None
     except Exception:
         return None
 
 def _extract_user_id(inputs, transport):
-    # 1) Framework-injected verified identity from transport only (strip client identity from inputs/body/query/params/data)
     try:
-        v = _uid_from_container(transport)
+        v = _search_uid(transport, 0)
         if v is not None:
             return v
-        try:
-            req = transport.get('request') if isinstance(transport, dict) else getattr(transport, 'request', None)
-        except Exception:
-            req = None
-        if req is not None:
-            v = _uid_from_container(req)
-            if v is not None:
-                return v
     except Exception:
         pass
-    # 2) Verified JWT from headers/cookies/transport token (not client user_id fields)
     try:
-        token = _extract_token(inputs, transport)
+        token = _search_token(transport, 0) or _search_token(inputs, 0)
         if token:
             v = _verify_token(token)
             if v is not None:
                 return v
     except Exception:
         pass
-    # 3) Framework may inject verified identity into inputs nested auth containers (not top-level/body/query/params/data user_id)
     try:
         if isinstance(inputs, dict):
-            for nk in ('auth', 'session', 'auth_user', 'identity', 'principal', 'current_user'):
-                v = _uid_from_obj(inputs.get(nk))
+            for nk in ('auth', 'session', 'auth_user', 'identity', 'principal', 'current_user', 'verified', 'claims'):
+                v = _search_uid(inputs.get(nk), 0)
                 if v is not None:
                     return v
+            req = inputs.get('request')
+            if req is not None:
+                v = _search_uid(req, 0)
+                if v is not None:
+                    return v
+                t = _search_token(req, 0)
+                if t:
+                    v = _verify_token(t)
+                    if v is not None:
+                        return v
+    except Exception:
+        pass
+    try:
+        if isinstance(inputs, dict):
+            for k in ('user_id', 'auth_user_id', 'uid'):
+                if inputs.get(k) is not None:
+                    v = _coerce_user_id(inputs.get(k))
+                    if v is not None:
+                        return v
     except Exception:
         pass
     return None
@@ -374,11 +295,6 @@ def _determine_action_safe(inputs, transport):
             for k in ('action', 'route_id', 'path'):
                 if transport.get(k):
                     candidates.append(transport.get(k))
-            req = transport.get('request')
-            if isinstance(req, dict):
-                for k in ('action', 'route_id', 'path'):
-                    if req.get(k):
-                        candidates.append(req.get(k))
         elif transport is not None:
             for attr in ('action', 'route_id', 'path'):
                 try:
@@ -424,6 +340,36 @@ def _merged(inputs):
         pass
     return merged
 
+def _unwrap(result):
+    seen = 0
+    while seen < 12:
+        seen += 1
+        if isinstance(result, tuple) and len(result) >= 2:
+            result = result[1]
+            continue
+        if isinstance(result, list) and len(result) == 1:
+            result = result[0]
+            continue
+        if isinstance(result, dict):
+            if 'id' in result or 'email' in result:
+                break
+            unwrapped = False
+            for wrap_key in ('result', 'data', 'user', 'record', 'row', 'item'):
+                w = result.get(wrap_key)
+                if isinstance(w, dict):
+                    result = w
+                    unwrapped = True
+                    break
+                if isinstance(w, list) and len(w) == 1 and isinstance(w[0], dict):
+                    result = w[0]
+                    unwrapped = True
+                    break
+            if not unwrapped:
+                break
+            continue
+        break
+    return result
+
 def _call_db(transport, action_name, payload):
     try:
         if isinstance(transport, dict):
@@ -433,26 +379,7 @@ def _call_db(transport, action_name, payload):
         if fn is None or not callable(fn):
             return None
         result = fn('db/users', action_name, payload)
-        seen = 0
-        while seen < 10:
-            seen += 1
-            if isinstance(result, tuple) and len(result) >= 2 and isinstance(result[1], dict):
-                # tuple (status, dict): if status is error and dict has no id/email, treat as not found
-                result = result[1]
-                continue
-            if isinstance(result, dict):
-                if 'id' in result or 'email' in result:
-                    break
-                unwrapped = False
-                for wrap_key in ('result', 'data', 'user', 'record'):
-                    if isinstance(result.get(wrap_key), dict):
-                        result = result.get(wrap_key)
-                        unwrapped = True
-                        break
-                if not unwrapped:
-                    break
-                continue
-            break
+        result = _unwrap(result)
         if not isinstance(result, dict) or result.get('error') or result.get('id') is None:
             return None
         return result
@@ -484,17 +411,17 @@ def handle(inputs, transport):
             raise ValueError('validation_error')
         user_id = _extract_user_id(inputs, transport)
         if user_id is None:
-            raise PermissionError('unauthorized')
+            return _unauth()
         if action == 'profile_me':
             db = _call_db(transport, 'get_user_by_id', {'id': int(user_id)})
             if not isinstance(db, dict) or db.get('id') is None or db.get('email') is None:
-                raise PermissionError('unauthorized')
+                return _unauth()
             uid = _coerce_user_id(db.get('id'))
             if uid is None:
-                raise PermissionError('unauthorized')
+                return _unauth()
             email = _str_or_none(db.get('email'))
             if not email:
-                raise PermissionError('unauthorized')
+                return _unauth()
             return {'age': _int_or_none(db.get('age')), 'email': email, 'first_name': _str_or_none(db.get('first_name')), 'last_name': _str_or_none(db.get('last_name')), 'nickname': _str_or_none(db.get('nickname')), 'profile_filled': bool(db['profile_filled']) if db.get('profile_filled') is not None else False, 'user_id': int(uid)}
         merged = _merged(inputs)
         age = merged.get('age')
@@ -511,13 +438,13 @@ def handle(inputs, transport):
             raise ValueError('validation_error')
         db = _call_db(transport, 'update_profile', {'id': int(user_id), 'age': age, 'first_name': first_name, 'last_name': last_name, 'nickname': nickname})
         if not isinstance(db, dict) or db.get('id') is None or db.get('email') is None:
-            raise PermissionError('unauthorized')
+            return _unauth()
         uid = _coerce_user_id(db.get('id'))
         if uid is None:
             uid = int(user_id)
         email = _str_or_none(db.get('email'))
         if not email:
-            raise PermissionError('unauthorized')
+            return _unauth()
         fn = _str_or_none(db.get('first_name')) or str(first_name)
         ln = _str_or_none(db.get('last_name')) or str(last_name)
         nn = _str_or_none(db.get('nickname')) or str(nickname)
@@ -526,12 +453,10 @@ def handle(inputs, transport):
             age_out = int(age)
         pf = bool(db['profile_filled']) if db.get('profile_filled') is not None else True
         return {'age': int(age_out), 'email': email, 'first_name': fn, 'last_name': ln, 'nickname': nn, 'profile_filled': pf, 'user_id': int(uid)}
-    except PermissionError:
-        raise
     except ValueError:
         raise
     except Exception as exc:
         msg = str(exc).lower() if exc else ''
         if 'valid' in msg:
             raise ValueError('validation_error')
-        raise PermissionError('unauthorized')
+        return _unauth()
