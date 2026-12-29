@@ -1,0 +1,9 @@
+{
+  "frontends": [
+    {
+      "dir": "frontend",
+      "pages": []
+    }
+  ],
+  "all_in_one": true
+}

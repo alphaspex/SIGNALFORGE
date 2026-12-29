@@ -1,0 +1,460 @@
+{
+  "backend_http": [
+    {
+      "action": "auth_login",
+      "auth": "none",
+      "feeds": "operations/auth_login",
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "error": "string?",
+        "session_token": "string?",
+        "success": "boolean",
+        "user": "dict?"
+      },
+      "path": "/api/auth/login",
+      "route_id": "auth_login_post",
+      "service": "operations/auth_login"
+    },
+    {
+      "action": "register",
+      "auth": "none",
+      "feeds": "operations/auth_register",
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "error": "string?",
+        "session_token": "string",
+        "success": "boolean",
+        "user": "dict"
+      },
+      "path": "/api/auth/register",
+      "route_id": "auth_register_post",
+      "service": "operations/auth_register"
+    },
+    {
+      "action": "profile_get",
+      "auth": "session_or_token",
+      "feeds": "operations/profile_get",
+      "inputs": {
+        "id": "string"
+      },
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "age": "int?",
+        "first_name": "string?",
+        "last_name": "string?",
+        "nickname": "string?",
+        "profile_filled": "bool"
+      },
+      "path": "/api/profile/get",
+      "route_id": "profile_get",
+      "service": "operations/profile_get"
+    },
+    {
+      "action": "update_profile",
+      "auth": "session",
+      "feeds": "operations/profile_set",
+      "inputs": {
+        "age": "int",
+        "first_name": "string",
+        "last_name": "string",
+        "nickname": "string",
+        "session_token": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "error": "string?",
+        "profile": "dict",
+        "success": "bool"
+      },
+      "path": "/api/profile/set",
+      "route_id": "profile_set",
+      "service": "operations/profile_set"
+    }
+  ],
+  "backend_services": {
+    "db/users": {
+      "action_contracts": {
+        "create_user": {
+          "inputs": {
+            "age": "int?",
+            "email": "string",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "email": "string",
+            "id": "string",
+            "profile_filled": "bool"
+          }
+        },
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "age": "int?",
+            "created_at": "string",
+            "email": "string",
+            "first_name": "string?",
+            "id": "string",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string",
+            "profile_filled": "bool"
+          }
+        },
+        "get_user_by_id": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "age": "int?",
+            "created_at": "string",
+            "email": "string",
+            "first_name": "string?",
+            "id": "string",
+            "last_name": "string?",
+            "nickname": "string?",
+            "profile_filled": "bool"
+          }
+        },
+        "mark_profile_filled": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "id": "string",
+            "profile_filled": "bool"
+          }
+        },
+        "update_profile": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "id": "string",
+            "last_name": "string?",
+            "nickname": "string?"
+          },
+          "outputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "id": "string",
+            "last_name": "string?",
+            "nickname": "string?",
+            "profile_filled": "bool"
+          }
+        }
+      },
+      "actions": [
+        "create_user",
+        "get_user_by_email",
+        "get_user_by_id",
+        "mark_profile_filled",
+        "update_profile"
+      ],
+      "allowed_callers": [
+        "operations/auth_login",
+        "operations/auth_register",
+        "operations/profile_set"
+      ],
+      "feeds": "db/users",
+      "http_route_ids": [],
+      "inputs": {},
+      "kind": "db",
+      "name": "users",
+      "outbound_bridges": [],
+      "outputs": {}
+    },
+    "operations/auth_login": {
+      "action_contracts": {
+        "auth_login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "error": "string?",
+            "session_token": "string?",
+            "success": "boolean",
+            "user": "dict?"
+          }
+        }
+      },
+      "actions": [
+        "auth_login"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/auth_login",
+      "http_route_ids": [
+        "auth_login_post"
+      ],
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "name": "auth_login",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "outputs": {
+        "error": "string?",
+        "session_token": "string?",
+        "success": "boolean",
+        "user": "dict?"
+      }
+    },
+    "operations/auth_register": {
+      "action_contracts": {
+        "register": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "error": "string?",
+            "session_token": "string",
+            "success": "boolean",
+            "user": "dict"
+          }
+        }
+      },
+      "actions": [
+        "register"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/auth_register",
+      "http_route_ids": [
+        "auth_register_post"
+      ],
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "name": "auth_register",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "outputs": {
+        "error": "string?",
+        "session_token": "string",
+        "success": "boolean",
+        "user": "dict"
+      }
+    },
+    "operations/profile_get": {
+      "action_contracts": {
+        "profile_get": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "profile_filled": "bool"
+          }
+        }
+      },
+      "actions": [
+        "profile_get"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/profile_get",
+      "http_route_ids": [
+        "profile_get"
+      ],
+      "inputs": {
+        "id": "string"
+      },
+      "kind": "operations",
+      "name": "profile_get",
+      "outbound_bridges": [],
+      "outputs": {
+        "age": "int?",
+        "email": "string",
+        "first_name": "string?",
+        "id": "string",
+        "last_name": "string?",
+        "nickname": "string?",
+        "profile_filled": "bool"
+      }
+    },
+    "operations/profile_set": {
+      "action_contracts": {
+        "update_profile": {
+          "inputs": {
+            "age": "int",
+            "first_name": "string",
+            "last_name": "string",
+            "nickname": "string",
+            "session_token": "string"
+          },
+          "outputs": {
+            "error": "string?",
+            "profile": "dict",
+            "success": "bool"
+          }
+        }
+      },
+      "actions": [
+        "update_profile"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/profile_set",
+      "http_route_ids": [
+        "profile_set"
+      ],
+      "inputs": {
+        "age": "int",
+        "first_name": "string",
+        "last_name": "string",
+        "nickname": "string",
+        "session_token": "string"
+      },
+      "kind": "operations",
+      "name": "profile_set",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "outputs": {
+        "error": "string?",
+        "profile": "dict",
+        "success": "bool"
+      }
+    }
+  },
+  "frontend": {
+    "home": {
+      "endpoints": {},
+      "routes": []
+    },
+    "login-register": {
+      "endpoints": {
+        "auth_login_post": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_login_post",
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
+          "url": "/api/auth/login"
+        },
+        "auth_register_post": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_register_post",
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
+          "url": "/api/auth/register"
+        }
+      },
+      "routes": [
+        {
+          "from": "login-register",
+          "to": "auth_login_post"
+        },
+        {
+          "from": "login-register",
+          "to": "auth_register_post"
+        }
+      ]
+    },
+    "set-profile": {
+      "endpoints": {
+        "profile_get": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "profile_get",
+          "schema": {
+            "id": "string"
+          },
+          "url": "/api/profile/get"
+        },
+        "profile_set": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "profile_set",
+          "schema": {
+            "age": "int?",
+            "first_name": "string?",
+            "id": "string",
+            "last_name": "string?",
+            "nickname": "string?"
+          },
+          "url": "/api/profile/set"
+        }
+      },
+      "routes": [
+        {
+          "from": "page_actions",
+          "to": "page_bridge"
+        },
+        {
+          "from": "page_bridge",
+          "to": "page_actions"
+        }
+      ]
+    }
+  },
+  "plan_0_locked": true,
+  "plan_0_roster": {
+    "db": [
+      "users"
+    ],
+    "operations": [
+      "auth_login",
+      "auth_register",
+      "profile_set",
+      "profile_get"
+    ],
+    "pages": [
+      "login-register",
+      "set-profile",
+      "home"
+    ]
+  },
+  "plan_0_scope": {
+    "db": [
+      "users"
+    ],
+    "delete_targets": [],
+    "mode": "full",
+    "operations": [
+      "auth_login",
+      "auth_register",
+      "profile_set",
+      "profile_get"
+    ],
+    "pages": [
+      "login-register",
+      "set-profile",
+      "home"
+    ]
+  },
+  "updated_at": "2026-12-29T08:55:35.601Z"
+}
