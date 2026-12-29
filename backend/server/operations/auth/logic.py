@@ -64,6 +64,7 @@ def _register(inputs, transport):
     uid = created.get("id")
     if uid is None:
         _fail("registration failed", 500)
+    call_db("profiles", "upsert_profile", {"user_id": uid})
     return {"token": _issue_token(uid), "user_id": uid}
 
 def _login(inputs, transport):

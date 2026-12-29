@@ -6,7 +6,8 @@ _SEQ = [1]
 def _now():
     return datetime.now(timezone.utc).isoformat()
 def _done(fn, ln, age, nn):
-    return bool(fn) and bool(ln) and bool(nn) and age is not None
+    s = lambda v: bool(v and str(v).strip())
+    return s(fn) and s(ln) and s(nn) and age is not None
 def _row(pid, uid, fn, ln, age, nn, comp, ts):
     return {"id": pid, "user_id": uid, "first_name": fn, "last_name": ln, "age": age, "nickname": nn, "is_completed": bool(comp), "updated_at": ts}
 def _conn():
@@ -19,14 +20,7 @@ def _conn():
     return c
 def _init(c):
     cur = c.cursor()
-    try:
-        cur.execute("CREATE TABLE IF NOT EXISTS profiles (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, is_completed BOOLEAN NOT NULL DEFAULT FALSE, updated_at TEXT)")
-    except Exception:
-        try:
-            c.rollback()
-        except Exception:
-            pass
-        cur.execute("CREATE TABLE IF NOT EXISTS profiles (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, is_completed BOOLEAN NOT NULL DEFAULT FALSE, updated_at TEXT)")
+    cur.execute("CREATE TABLE IF NOT EXISTS profiles (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, is_completed BOOLEAN NOT NULL DEFAULT FALSE, updated_at TEXT)")
     cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_user_id ON profiles(user_id)")
     cur.close()
 def _get(c, uid):

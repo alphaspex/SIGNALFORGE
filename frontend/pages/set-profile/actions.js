@@ -1,11 +1,7 @@
 (function () {
   "use strict";
   function getUserId() {
-    try {
-      return tk.shared.getAuthUserId();
-    } catch (e) {
-      return null;
-    }
+    try { return tk.shared.getAuthUserId(); } catch (e) { return null; }
   }
   function goHome() {
     if (tk && typeof tk.go === "function") { tk.go("home"); return; }
@@ -16,11 +12,15 @@
     if (!uid) { return; }
     const res = await tk.call("page_load", { user_id: Number(uid) });
     if (!res || !res.ok || !res.data) { return; }
-    var d = res.data;
-    if (d.first_name) { document.getElementById("first-name").value = d.first_name; }
-    if (d.last_name) { document.getElementById("last-name").value = d.last_name; }
-    if (d.age !== null && d.age !== undefined) { document.getElementById("age").value = String(d.age); }
-    if (d.nickname) { document.getElementById("nickname").value = d.nickname; }
+    if (res.data.is_completed) {
+      try { tk.shared.setProfileCompleted(true); } catch (e) {}
+      goHome();
+      return;
+    }
+    if (res.data.first_name) { document.getElementById("first-name").value = res.data.first_name; }
+    if (res.data.last_name) { document.getElementById("last-name").value = res.data.last_name; }
+    if (res.data.age !== null && res.data.age !== undefined) { document.getElementById("age").value = String(res.data.age); }
+    if (res.data.nickname) { document.getElementById("nickname").value = res.data.nickname; }
   }
   async function saveProfile() {
     var uid = getUserId();

@@ -1,17 +1,23 @@
 {
-  "default_page": "home",
+  "default_page": "auth",
   "pages": {
+    "auth": {
+      "actions": "pages/auth/actions.js",
+      "bridge": "pages/auth/bridge.js",
+      "html": "pages/auth/auth.html",
+      "title": "Login/Register - Test"
+    },
     "home": {
       "actions": "pages/home/actions.js",
       "bridge": "pages/home/bridge.js",
       "html": "pages/home/home.html",
-      "title": "home"
+      "title": "Home"
     },
     "set-profile": {
       "actions": "pages/set-profile/actions.js",
       "bridge": "pages/set-profile/bridge.js",
       "html": "pages/set-profile/set-profile.html",
-      "title": "set-profile"
+      "title": "Set Profile"
     }
   }
 }

@@ -1,6 +1,1 @@
-// Same-origin config for single shared Docker deployment.
-// Backend serves frontend automatically; API is same origin under /api.
-window.__APP_CONFIG__ = {
-  API_BASE: "",
-  HEALTH_PATH: "/_framework/health"
-};
+Verified frontend/config.js uses same-origin API_BASE "" and HEALTH_PATH "/_framework/health" for all-in-one deployment. No content change required.

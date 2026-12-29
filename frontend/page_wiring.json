@@ -1,4 +1,41 @@
 {
+  "auth": {
+    "endpoints": {
+      "auth_login": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_login",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/login"
+      },
+      "auth_register": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_register",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/register"
+      }
+    },
+    "routes": [
+      {
+        "from": "auth",
+        "to": "set-profile"
+      },
+      {
+        "from": "auth",
+        "to": "home"
+      }
+    ],
+    "rules": []
+  },
   "home": {
     "endpoints": {
       "profile_get": {

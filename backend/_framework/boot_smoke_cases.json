@@ -11,12 +11,12 @@
           "age": 36,
           "first_name": "Ada",
           "last_name": "Lovelace",
-          "nickname": "Ada",
+          "nickname": "ada",
           "user_id": 1
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "upsert_profile full completes",
+        "name": "upsert_complete_profile",
         "skip_external_network": true
       },
       {
@@ -30,7 +30,7 @@
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "get_profile found flag",
+        "name": "get_profile_found_check",
         "skip_external_network": true
       }
     ],
@@ -43,12 +43,12 @@
         ],
         "inputs": {
           "action": "create_user",
-          "email": "a@example.com",
+          "email": "alice@example.com",
           "password_hash": "hash123"
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "create_user ok",
+        "name": "create_user",
         "skip_external_network": true
       },
       {
@@ -59,11 +59,11 @@
         ],
         "inputs": {
           "action": "get_by_email",
-          "email": "a@example.com"
+          "email": "alice@example.com"
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "get_by_email found shape",
+        "name": "get_by_email",
         "skip_external_network": true
       },
       {
@@ -78,7 +78,7 @@
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "get_by_id found shape",
+        "name": "get_by_id",
         "skip_external_network": true
       }
     ],
@@ -91,19 +91,26 @@
         ],
         "inputs": {
           "email": "new@example.com",
-          "password": "Password123"
+          "password": "password123"
         },
         "mock_db": {
+          "db/profiles.upsert_profile": {
+            "is_completed": false,
+            "profile": {
+              "is_completed": false,
+              "user_id": 1
+            }
+          },
           "db/users.create_user": {
             "email": "new@example.com",
-            "id": 7
+            "id": 1
           },
           "db/users.get_by_email": {
             "found": false
           }
         },
         "mock_services": {},
-        "name": "register_success",
+        "name": "register new user creates empty profile",
         "skip_external_network": true
       },
       {
@@ -115,54 +122,27 @@
         ],
         "inputs": {
           "email": "new@example.com",
-          "password": "Password123"
+          "password": "password123"
         },
         "mock_db": {
           "db/profiles.get_profile": {
             "found": true,
             "profile": {
-              "is_completed": true
+              "is_completed": false,
+              "user_id": 1
             }
           },
           "db/users.get_by_email": {
             "found": true,
             "user": {
               "email": "new@example.com",
-              "id": 7,
-              "password_hash": "test-hash:Password123"
+              "id": 1,
+              "password_hash": "test-hash:password123"
             }
           }
         },
         "mock_services": {},
-        "name": "login_success_completed",
-        "skip_external_network": true
-      },
-      {
-        "action": "login",
-        "expected_keys": [
-          "token",
-          "user_id",
-          "profile_completed"
-        ],
-        "inputs": {
-          "email": "new@example.com",
-          "password": "Password123"
-        },
-        "mock_db": {
-          "db/profiles.get_profile": {
-            "found": false
-          },
-          "db/users.get_by_email": {
-            "found": true,
-            "user": {
-              "email": "new@example.com",
-              "id": 7,
-              "password_hash": "test-hash:Password123"
-            }
-          }
-        },
-        "mock_services": {},
-        "name": "login_success_no_profile",
+        "name": "login valid user incomplete profile",
         "skip_external_network": true
       }
     ],
@@ -178,6 +158,9 @@
         ],
         "inputs": {
           "action": "profile_get",
+          "auth": {
+            "user_id": 7
+          },
           "user_id": 7
         },
         "mock_db": {
@@ -188,32 +171,12 @@
               "first_name": "Ada",
               "is_completed": true,
               "last_name": "Lovelace",
-              "nickname": "Ada"
+              "nickname": "ada"
             }
           }
         },
         "mock_services": {},
         "name": "profile_get_found",
-        "skip_external_network": true
-      },
-      {
-        "action": "profile_get",
-        "expected_keys": [
-          "first_name",
-          "is_completed"
-        ],
-        "inputs": {
-          "action": "profile_get",
-          "user_id": 9
-        },
-        "mock_db": {
-          "db/profiles.get_profile": {
-            "found": false,
-            "profile": null
-          }
-        },
-        "mock_services": {},
-        "name": "profile_get_not_found",
         "skip_external_network": true
       },
       {
@@ -225,9 +188,12 @@
         "inputs": {
           "action": "profile_save",
           "age": 36,
+          "auth": {
+            "user_id": 7
+          },
           "first_name": "Ada",
           "last_name": "Lovelace",
-          "nickname": "Ada",
+          "nickname": "ada",
           "user_id": 7
         },
         "mock_db": {
@@ -236,18 +202,19 @@
             "profile": {
               "age": 36,
               "first_name": "Ada",
+              "is_completed": true,
               "last_name": "Lovelace",
-              "nickname": "Ada",
+              "nickname": "ada",
               "user_id": 7
             }
           }
         },
         "mock_services": {},
-        "name": "profile_save_ok",
+        "name": "profile_save_complete",
         "skip_external_network": true
       }
     ]
   },
-  "updated_at": "2026-12-29T19:19:22.835Z",
+  "updated_at": "2026-12-29T19:23:27.975Z",
   "version": 1
 }

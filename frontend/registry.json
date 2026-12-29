@@ -1,4 +1,29 @@
 {
+  "auth": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [],
+    "page": "auth",
+    "shared_tags": [],
+    "signals": {
+      "auth_login": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "auth_register": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      }
+    },
+    "title": "auth"
+  },
   "home": {
     "assets": [],
     "capabilities": {},
