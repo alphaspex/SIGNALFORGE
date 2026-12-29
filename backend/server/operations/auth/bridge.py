@@ -11,6 +11,7 @@ RULES = [
     "Passwords hashed in logic with salted hashlib.pbkdf2_hmac, stored only as password_hash to db/users create_user; never accept password_hash from client and never return password_hash in any response",
     "Register rejects duplicate email with 409 via db/users get_user_by_email before create_user",
     "Login verifies hash constant-time via db/users get_user_by_email; invalid credentials return generic 401",
+    "Login invalid credentials (wrong password, unknown email, any AuthError/credential-verification exception from logic) MUST map to 401 {error:'Invalid credentials'} via BridgeError(401), NEVER 500 'AuthError: Invalid credentials'; logic returns structured {ok:false,status:401,error:'Invalid credentials'} for login failures and bridge converts it to BridgeError(401); login validation failures map to 400 structured, not 500",
     "Token issued by logic signed with secret read lazily from os.environ JWT_SECRET fallback AUTH_SECRET (+TOKEN_SECRET/AUTH_TOKEN_SECRET/SECRET_KEY fallback dev), containing user_id, with expiry",
     'Outbound bridges only ["db/users"]; allowed_callers []',
     "NEVER return {error,status,status_code} as success outputs: logic and bridge raise typed errors (400/401/409/500) for error paths; success returns exactly {email,profile_filled,token,user_id}",
@@ -20,7 +21,6 @@ RULES = [
 
 class BridgeError(Exception):
     def __init__(self, status_code=500, message='Internal server error'):
-        # Tolerate swapped (message, status_code) ordering from logic AuthError style.
         if isinstance(status_code, str) and isinstance(message, int):
             status_code, message = message, status_code
         try:
@@ -74,7 +74,6 @@ def _to_bool(v):
 
 
 def _unwrap_success(result):
-    # Unwrap outputs/result/data envelopes if present, without inventing values.
     while isinstance(result, dict):
         unwrapped = None
         for key in ('outputs', 'output', 'result', 'data'):
@@ -180,7 +179,6 @@ def handle(*args, **kwargs):
         if _norm is not None:
             resolved_action = _norm
             break
-    # Raises BridgeError(400) on failure; never returns an error dict.
     ok, err = validate_credentials(inputs, transport)
     if not ok:
         raise BridgeError(400, err or 'email and password are required')
@@ -214,7 +212,14 @@ def handle(*args, **kwargs):
             pass
     try:
         result = logic_handle(resolved_action, inputs, logic_transport)
-    except BridgeError:
+    except BridgeError as be:
+        if resolved_action == 'login':
+            _be_code = getattr(be, 'status_code', None)
+            _be_msg = str(getattr(be, 'message', '') or str(be) or '')
+            if _be_code == 401 or 'invalid credential' in _be_msg.lower():
+                raise BridgeError(401, 'Invalid credentials') from be
+            if _be_code == 400:
+                raise BridgeError(400, _be_msg or 'Invalid credentials') from be
         raise
     except Exception as e:
         code = getattr(e, 'status_code', None)
@@ -225,24 +230,44 @@ def handle(*args, **kwargs):
         except Exception:
             code_int = None
         msg = getattr(e, 'message', None) or str(e) or 'Internal server error'
+        if resolved_action == 'login' and (type(e).__name__ == 'AuthError' or 'invalid credential' in str(e).lower() or 'invalid credential' in str(getattr(e, 'message', '')).lower() or getattr(e, 'status_code', None) == 401 or getattr(e, 'status', None) == 401):
+            raise BridgeError(401, 'Invalid credentials') from e
+        if resolved_action == 'login' and code_int == 400:
+            raise BridgeError(400, msg) from e
+        if resolved_action == 'login' and code_int == 401:
+            raise BridgeError(401, 'Invalid credentials') from e
         if code_int is not None:
             raise BridgeError(code_int, msg) from e
         raise BridgeError(500, msg) from e
-    if isinstance(result, dict) and any(k in result for k in ('error', 'status', 'status_code')):
+    if isinstance(result, dict) and (result.get('ok') is False or any(k in result for k in ('error', 'status', 'status_code'))):
         raw_code = result.get('status_code') or result.get('status') or 500
         try:
             code_int = int(raw_code)
         except Exception:
             code_int = 500
-        raise BridgeError(code_int, result.get('error') or result.get('message') or 'error')
+        err_msg = result.get('error') or result.get('message') or 'error'
+        if resolved_action == 'login':
+            if code_int == 401 or 'invalid credential' in str(err_msg).lower():
+                raise BridgeError(401, 'Invalid credentials')
+            if code_int == 400:
+                raise BridgeError(400, err_msg)
+            if result.get('ok') is False and code_int == 500 and 'invalid credential' in str(err_msg).lower():
+                raise BridgeError(401, 'Invalid credentials')
+        raise BridgeError(code_int, err_msg)
     result = _unwrap_success(result)
-    if isinstance(result, dict) and any(k in result for k in ('error', 'status', 'status_code')) and not any(k in result for k in ('email', 'token', 'user_id')):
+    if isinstance(result, dict) and (result.get('ok') is False or any(k in result for k in ('error', 'status', 'status_code'))) and not any(k in result for k in ('email', 'token', 'user_id')):
         raw_code = result.get('status_code') or result.get('status') or 500
         try:
             code_int = int(raw_code)
         except Exception:
             code_int = 500
-        raise BridgeError(code_int, result.get('error') or result.get('message') or 'error')
+        err_msg = result.get('error') or result.get('message') or 'error'
+        if resolved_action == 'login':
+            if code_int == 401 or 'invalid credential' in str(err_msg).lower():
+                raise BridgeError(401, 'Invalid credentials')
+            if code_int == 400:
+                raise BridgeError(400, err_msg)
+        raise BridgeError(code_int, err_msg)
     result = _strip_password_hash(result)
     if not isinstance(result, dict):
         raise BridgeError(500, 'invalid auth response')

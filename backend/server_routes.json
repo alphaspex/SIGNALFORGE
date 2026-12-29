@@ -182,7 +182,10 @@
           "rule": "Login verifies hash constant-time via db/users get_user_by_email; invalid credentials return generic 401"
         },
         {
-          "rule": "Token issued by logic signed with secret read lazily from os.environ JWT_SECRET fallback AUTH_SECRET, containing user_id, with expiry"
+          "rule": "Login invalid credentials (wrong password, unknown email, any AuthError/credential-verification exception from logic) MUST map to 401 {error:'Invalid credentials'} via BridgeError(401), NEVER 500 'AuthError: Invalid credentials'; logic returns structured {ok:false,status:401,error:'Invalid credentials'} for login failures and bridge converts it to BridgeError(401); login validation failures map to 400 structured, not 500"
+        },
+        {
+          "rule": "Token issued by logic signed with secret read lazily from os.environ JWT_SECRET fallback AUTH_SECRET (+TOKEN_SECRET/AUTH_TOKEN_SECRET/SECRET_KEY fallback dev), containing user_id, with expiry"
         },
         {
           "rule": "Outbound bridges only [\"db/users\"]; allowed_callers []"

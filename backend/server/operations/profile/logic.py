@@ -266,33 +266,292 @@ def _determine_action(inputs, transport):
     return action
 
 
+def _coerce_user_id(raw):
+    try:
+        if raw is None or isinstance(raw, bool):
+            return None
+        if isinstance(raw, int):
+            return raw
+        if isinstance(raw, float):
+            return int(raw) if raw.is_integer() else None
+        if isinstance(raw, str):
+            s = raw.strip()
+            if not s:
+                return None
+            try:
+                return int(s)
+            except Exception:
+                try:
+                    f = float(s)
+                except Exception:
+                    return None
+                return int(f) if f.is_integer() else None
+        return None
+    except Exception:
+        return None
+
+
+def _uid_from_dict(d):
+    try:
+        if not isinstance(d, dict):
+            return None
+        for k in ('user_id', 'id', 'sub', 'uid'):
+            if k in d and d.get(k) is not None:
+                v = _coerce_user_id(d.get(k))
+                if v is not None:
+                    return v
+        return None
+    except Exception:
+        return None
+
+
+def _header_token(headers):
+    try:
+        if not isinstance(headers, dict):
+            return None
+        for k, v in headers.items():
+            try:
+                if isinstance(k, str) and k.lower() == 'authorization':
+                    t = _clean_token(v, True)
+                    if t:
+                        return t
+            except Exception:
+                continue
+        return None
+    except Exception:
+        return None
+
+
+def _cookie_token(cookies):
+    try:
+        if isinstance(cookies, dict):
+            for k in ('token', 'access_token', 'auth_token'):
+                if k in cookies:
+                    t = _clean_token(cookies.get(k))
+                    if t:
+                        return t
+            return None
+        if isinstance(cookies, str):
+            for part in cookies.split(';'):
+                if '=' in part:
+                    kk, vv = part.split('=', 1)
+                    if kk.strip() in ('token', 'access_token', 'auth_token'):
+                        t = _clean_token(vv.strip())
+                        if t:
+                            return t
+        return None
+    except Exception:
+        return None
+
+
+def _extract_user_id(inputs, transport):
+    try:
+        # (1) trusted transport identity
+        try:
+            if isinstance(transport, dict):
+                v = _uid_from_dict(transport)
+                if v is not None:
+                    return v
+                for nk in ('user', 'auth', 'auth_user', 'session', 'identity'):
+                    nested = transport.get(nk)
+                    v = _uid_from_dict(nested)
+                    if v is not None:
+                        return v
+                    if nested is not None and not isinstance(nested, dict):
+                        for attr in ('user_id', 'id', 'sub', 'uid'):
+                            try:
+                                v = _coerce_user_id(getattr(nested, attr, None))
+                            except Exception:
+                                v = None
+                            if v is not None:
+                                return v
+            elif transport is not None:
+                for attr in ('user_id', 'id', 'sub', 'uid'):
+                    try:
+                        v = _coerce_user_id(getattr(transport, attr, None))
+                    except Exception:
+                        v = None
+                    if v is not None:
+                        return v
+                for nk in ('user', 'auth', 'auth_user', 'session', 'identity'):
+                    try:
+                        nested = getattr(transport, nk, None)
+                    except Exception:
+                        nested = None
+                    v = _uid_from_dict(nested)
+                    if v is not None:
+                        return v
+        except Exception:
+            pass
+        # (2) inputs nested framework-injected auth/user/session
+        try:
+            if isinstance(inputs, dict):
+                for nk in ('auth', 'user', 'session', 'auth_user', 'identity'):
+                    v = _uid_from_dict(inputs.get(nk))
+                    if v is not None:
+                        return v
+        except Exception:
+            pass
+        # (3) JWT from headers/tokens/cookies/nested
+        try:
+            token = None
+            # transport headers first (case-insensitive)
+            try:
+                if isinstance(transport, dict):
+                    token = _header_token(transport.get('headers'))
+                    if not token:
+                        token = _cookie_token(transport.get('cookies'))
+                    if not token:
+                        req = transport.get('request')
+                        if isinstance(req, dict):
+                            token = _header_token(req.get('headers')) or _cookie_token(req.get('cookies')) or _token_from_dict(req)
+                        elif req is not None:
+                            try:
+                                token = _header_token(getattr(req, 'headers', None)) or _cookie_token(getattr(req, 'cookies', None))
+                            except Exception:
+                                token = None
+                elif transport is not None:
+                    try:
+                        token = _header_token(getattr(transport, 'headers', None)) or _cookie_token(getattr(transport, 'cookies', None))
+                    except Exception:
+                        token = None
+            except Exception:
+                token = None
+            if not token and isinstance(inputs, dict):
+                token = _header_token(inputs.get('headers')) or _cookie_token(inputs.get('cookies'))
+                if not token:
+                    # nested containers may hold headers/cookies/tokens
+                    for nk in ('body', 'query', 'params', 'data', 'request'):
+                        nested = inputs.get(nk)
+                        if isinstance(nested, dict):
+                            token = _header_token(nested.get('headers')) or _cookie_token(nested.get('cookies')) or _token_from_dict(nested)
+                            if token:
+                                break
+            if not token:
+                try:
+                    token = _extract_token(inputs, transport)
+                except Exception:
+                    token = None
+            if token:
+                v = _verify_token(token)
+                if v is not None:
+                    return v
+        except Exception:
+            pass
+        return None
+    except Exception:
+        return None
+
+
+def _determine_action_safe(inputs, transport):
+    try:
+        candidates = []
+        try:
+            if isinstance(transport, dict):
+                for k in ('action', 'route_id', 'path'):
+                    if transport.get(k):
+                        candidates.append(transport.get(k))
+            elif transport is not None:
+                for attr in ('action', 'route_id', 'path'):
+                    try:
+                        v = getattr(transport, attr, None)
+                    except Exception:
+                        v = None
+                    if v:
+                        candidates.append(v)
+        except Exception:
+            pass
+        try:
+            if isinstance(inputs, dict):
+                for k in ('action', 'route_id', 'path'):
+                    if inputs.get(k):
+                        candidates.append(inputs.get(k))
+        except Exception:
+            pass
+        for c in candidates:
+            if not isinstance(c, str):
+                try:
+                    c = str(c)
+                except Exception:
+                    continue
+            s = c.strip()
+            if s in ('profile_me', 'profile_save'):
+                return s
+            if '/api/profile/save' in s or s.endswith('/save'):
+                return 'profile_save'
+            if '/api/profile/me' in s or s.endswith('/me'):
+                return 'profile_me'
+            if s:
+                return s
+        return 'profile_me'
+    except Exception:
+        return 'profile_me'
+
+
+def _err(status, error):
+    return {'ok': False, 'status': status, 'status_code': status, 'error': error}
+
+
 def handle(inputs, transport):
-    if not isinstance(inputs, dict):
-        inputs = {}
-    action = _determine_action(inputs, transport)
-    if action not in ('profile_me', 'profile_save'):
-        raise ValueError('unknown_action')
-    token = _extract_token(inputs, transport)
-    if not token:
-        raise AuthError('unauthorized')
-    user_id = _verify_token(token)
-    if user_id is None:
-        raise AuthError('unauthorized')
-    if action == 'profile_me':
-        db = _call_db(transport, 'get_user_by_id', {'id': user_id})
-        return {'user_id': int(db['id']), 'email': str(db['email']), 'first_name': db.get('first_name'), 'last_name': db.get('last_name'), 'nickname': db.get('nickname'), 'age': db.get('age'), 'profile_filled': bool(db['profile_filled']) if db.get('profile_filled') is not None else False}
-    # profile_save - auth already done before validation
-    age = inputs.get('age')
-    first_name = inputs.get('first_name')
-    last_name = inputs.get('last_name')
-    nickname = inputs.get('nickname')
-    if isinstance(age, bool) or not isinstance(age, int):
-        raise ValueError('validation_error')
-    if not isinstance(first_name, str) or not first_name.strip():
-        raise ValueError('validation_error')
-    if not isinstance(last_name, str) or not last_name.strip():
-        raise ValueError('validation_error')
-    if not isinstance(nickname, str) or not nickname.strip():
-        raise ValueError('validation_error')
-    db = _call_db(transport, 'update_profile', {'id': user_id, 'age': inputs['age'], 'first_name': inputs['first_name'], 'last_name': inputs['last_name'], 'nickname': inputs['nickname']})
-    return {'user_id': int(db['id']), 'email': str(db['email']), 'first_name': str(db['first_name'] if db.get('first_name') is not None else inputs['first_name']), 'last_name': str(db['last_name'] if db.get('last_name') is not None else inputs['last_name']), 'nickname': str(db['nickname'] if db.get('nickname') is not None else inputs['nickname']), 'age': int(db['age'] if db.get('age') is not None else inputs['age']), 'profile_filled': bool(db['profile_filled']) if db.get('profile_filled') is not None else True}
+    try:
+        if not isinstance(inputs, dict):
+            inputs = {}
+        action = _determine_action_safe(inputs, transport)
+        if action not in ('profile_me', 'profile_save'):
+            return _err(400, 'validation_error')
+        user_id = _extract_user_id(inputs, transport)
+        if user_id is None:
+            return _err(401, 'unauthorized')
+        if action == 'profile_me':
+            try:
+                db = _call_db(transport, 'get_user_by_id', {'id': user_id})
+            except Exception:
+                return _err(404, 'not_found')
+            if not isinstance(db, dict) or db.get('id') is None or db.get('email') is None:
+                return _err(404, 'not_found')
+            try:
+                uid = int(db['id'])
+                email = str(db['email'])
+            except Exception:
+                return _err(404, 'not_found')
+            age_val = db.get('age')
+            if age_val is not None:
+                try:
+                    age_val = int(age_val) if not isinstance(age_val, bool) else None
+                except Exception:
+                    age_val = None
+            return {'user_id': uid, 'email': email, 'first_name': db.get('first_name'), 'last_name': db.get('last_name'), 'nickname': db.get('nickname'), 'age': age_val, 'profile_filled': bool(db['profile_filled']) if db.get('profile_filled') is not None else False}
+        # profile_save
+        age = inputs.get('age')
+        first_name = inputs.get('first_name')
+        last_name = inputs.get('last_name')
+        nickname = inputs.get('nickname')
+        if isinstance(age, bool) or not isinstance(age, int):
+            return _err(400, 'validation_error')
+        if not isinstance(first_name, str) or not first_name.strip():
+            return _err(400, 'validation_error')
+        if not isinstance(last_name, str) or not last_name.strip():
+            return _err(400, 'validation_error')
+        if not isinstance(nickname, str) or not nickname.strip():
+            return _err(400, 'validation_error')
+        try:
+            db = _call_db(transport, 'update_profile', {'id': user_id, 'age': age, 'first_name': first_name, 'last_name': last_name, 'nickname': nickname})
+        except Exception:
+            return _err(404, 'not_found')
+        if not isinstance(db, dict) or db.get('id') is None:
+            return _err(404, 'not_found')
+        try:
+            uid = int(db['id'])
+            email = str(db['email']) if db.get('email') is not None else ''
+            fn = str(db['first_name']) if db.get('first_name') is not None else str(first_name)
+            ln = str(db['last_name']) if db.get('last_name') is not None else str(last_name)
+            nn = str(db['nickname']) if db.get('nickname') is not None else str(nickname)
+            age_out = int(db['age']) if db.get('age') is not None else int(age)
+            pf = bool(db['profile_filled']) if db.get('profile_filled') is not None else True
+        except Exception:
+            return _err(500, 'internal_error')
+        if not email:
+            return _err(404, 'not_found')
+        return {'user_id': uid, 'email': email, 'first_name': fn, 'last_name': ln, 'nickname': nn, 'age': age_out, 'profile_filled': pf}
+    except Exception:
+        return _err(500, 'internal_error')

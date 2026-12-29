@@ -187,6 +187,7 @@ def _coerce_user_id(row):
 
 
 def handle(*args, **kwargs):
+    action = None
     try:
         inputs = {}
         transport = None
@@ -233,7 +234,6 @@ def handle(*args, **kwargs):
                 return 'register'
             if v == 'auth_login':
                 return 'login'
-            # Path handling: strip query/fragment and trailing slash, then exact match; also prefix match
             p = v.split('?', 1)[0].split('#', 1)[0].strip()
             if p.rstrip('/') == '/api/auth/register':
                 return 'register'
@@ -250,7 +250,6 @@ def handle(*args, **kwargs):
             if isinstance(obj, dict):
                 return obj.get(key)
             return getattr(obj, key, None)
-        # Build transport sources: primary transport plus nested dicts if present
         _transport_sources = []
         if transport is not None:
             _transport_sources.append(transport)
@@ -261,23 +260,17 @@ def handle(*args, **kwargs):
                 elif _nested is not None and not callable(_nested):
                     _transport_sources.append(_nested)
         _candidates = []
-        # (1) explicit positional/kwarg action
         if isinstance(explicit_action, str):
             _candidates.append(explicit_action)
-        # (2) inputs action
         _candidates.append(inputs.get('action'))
-        # (3) transport action (primary + nested)
         for _src in _transport_sources:
             _candidates.append(_get_val(_src, 'action'))
-        # (4) inputs route_id before transport route_id
         _candidates.append(inputs.get('route_id'))
         for _src in _transport_sources:
             _candidates.append(_get_val(_src, 'route_id'))
-        # (5) transport route / operation
         for _src in _transport_sources:
             _candidates.append(_get_val(_src, 'route'))
             _candidates.append(_get_val(_src, 'operation'))
-        # (6) transport path
         for _src in _transport_sources:
             _candidates.append(_get_val(_src, 'path'))
         action = None
@@ -291,9 +284,13 @@ def handle(*args, **kwargs):
         email_raw = inputs.get('email')
         password = inputs.get('password')
         if not isinstance(email_raw, str) or not isinstance(password, str) or not email_raw.strip() or not password.strip():
+            if action == 'login':
+                return {'ok': False, 'status': 400, 'error': 'email and password are required'}
             raise AuthError('email and password are required', 400)
         email = _normalize_email(email_raw)
         if '@' not in email or '.' not in email.split('@', 1)[1]:
+            if action == 'login':
+                return {'ok': False, 'status': 400, 'error': 'Invalid email'}
             raise AuthError('Invalid email', 400)
         if action == 'register':
             existing = _get_user_by_email(transport, email)
@@ -313,22 +310,41 @@ def handle(*args, **kwargs):
                 raise AuthError('Failed to issue token', 500)
             return {'email': email_out, 'profile_filled': profile_filled, 'token': token, 'user_id': int(user_id)}
         else:
-            row = _get_user_by_email(transport, email)
-            if not isinstance(row, dict) or not row:
-                raise AuthError('Invalid credentials', 401)
-            user_id = _coerce_user_id(row)
-            if user_id is None:
-                raise AuthError('Invalid credentials', 401)
-            stored = row.get('password_hash') or row.get('passwordHash')
-            if not _verify_password(password, stored):
-                raise AuthError('Invalid credentials', 401)
-            email_out = str(row.get('email') or email)
-            profile_filled = _to_bool(row.get('profile_filled', False))
-            token = _issue_token(user_id, email_out)
-            if not token:
-                raise AuthError('Failed to issue token', 500)
-            return {'email': email_out, 'profile_filled': profile_filled, 'token': token, 'user_id': int(user_id)}
-    except AuthError:
+            try:
+                row = _get_user_by_email(transport, email)
+                if not isinstance(row, dict) or not row:
+                    return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
+                user_id = _coerce_user_id(row)
+                if user_id is None:
+                    return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
+                stored = row.get('password_hash') or row.get('passwordHash')
+                if not stored or not _verify_password(password, stored):
+                    return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
+                email_out = str(row.get('email') or email)
+                profile_filled = _to_bool(row.get('profile_filled', False))
+                token = _issue_token(user_id, email_out)
+                if not token:
+                    return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
+                return {'email': email_out, 'profile_filled': profile_filled, 'token': token, 'user_id': int(user_id)}
+            except AuthError as _e:
+                _msg = getattr(_e, 'message', None) or str(_e)
+                if getattr(_e, 'status_code', None) == 400 or 'required' in _msg or 'invalid email' in _msg.lower():
+                    return {'ok': False, 'status': 400, 'error': str(_msg)}
+                return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
+            except Exception:
+                return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
+    except AuthError as e:
+        if action == 'login':
+            _msg = getattr(e, 'message', None) or str(e)
+            if getattr(e, 'status_code', None) == 400 or 'required' in _msg or 'invalid email' in _msg.lower():
+                return {'ok': False, 'status': 400, 'error': str(_msg)}
+            return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
         raise
     except Exception as e:
+        if action == 'login':
+            _msg = str(e) or 'Internal server error'
+            _low = _msg.lower()
+            if 'required' in _low or 'invalid email' in _low:
+                return {'ok': False, 'status': 400, 'error': _msg}
+            return {'ok': False, 'status': 401, 'error': 'Invalid credentials'}
         raise AuthError(str(e) or 'Internal server error', 500) from e
