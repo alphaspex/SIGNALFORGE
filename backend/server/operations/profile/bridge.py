@@ -16,12 +16,6 @@ _logic_cache = None
 _IDENTITY_KEYS = ('user_id', 'id', 'sub', 'uid', 'auth_user_id')
 _NESTED = ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session')
 
-def _unauth():
-    return (401, {'error': 'unauthorized', 'status': 401, 'status_code': 401, 'ok': False})
-
-def _bad():
-    return (400, {'error': 'validation_error', 'status': 400, 'status_code': 400, 'ok': False})
-
 def _safe_get(obj, key, default=None):
     try:
         if isinstance(obj, dict):
@@ -335,22 +329,22 @@ def strip_client_identity(inputs, transport):
                 if isinstance(sub, dict):
                     for k in ('user_id', 'id', 'sub', 'uid', 'auth_user_id'):
                         sub.pop(k, None)
-        return (True, '')
+        return True
     except Exception:
-        return (True, '')
+        return True
 
 def validate_profile_save(inputs, transport):
     try:
         data = _merged(inputs) if isinstance(inputs, dict) else {}
         for f in ('first_name', 'last_name', 'nickname'):
             if not isinstance(data.get(f), str) or not data.get(f).strip():
-                return (False, 'validation_error')
+                return False
         age = data.get('age')
         if age is None or isinstance(age, bool) or not isinstance(age, int):
-            return (False, 'validation_error')
-        return (True, '')
+            return False
+        return True
     except Exception:
-        return (False, 'validation_error')
+        return False
 
 def _action(inputs, transport):
     try:
@@ -411,47 +405,36 @@ def _load_logic():
         return None
 
 def _call_logic(cleaned, transport):
+    fn = None
     try:
-        fn = None
-        try:
-            if isinstance(transport, dict):
-                for k in ('logic', 'logic_handle', 'handle_logic', 'call_logic'):
-                    v = transport.get(k)
-                    if callable(v):
-                        fn = v
-                        break
-                    if v is not None and hasattr(v, 'handle'):
-                        fn = getattr(v, 'handle')
-                        break
-            elif transport is not None:
-                for k in ('logic', 'logic_handle', 'handle_logic', 'call_logic'):
-                    v = _safe_get(transport, k)
-                    if callable(v):
-                        fn = v
-                        break
-                    if v is not None and hasattr(v, 'handle'):
-                        fn = getattr(v, 'handle')
-                        break
-        except Exception:
-            fn = None
-        if fn is None:
-            fn = _load_logic()
-        if fn is None:
-            return _unauth()
-        try:
-            return fn(cleaned, transport)
-        except TypeError:
-            try:
-                return fn(cleaned)
-            except Exception:
-                return _unauth()
-        except Exception as e:
-            msg = str(e).lower()
-            if 'validation' in msg:
-                return _bad()
-            return _unauth()
+        if isinstance(transport, dict):
+            for k in ('logic', 'logic_handle', 'handle_logic', 'call_logic'):
+                v = transport.get(k)
+                if callable(v):
+                    fn = v
+                    break
+                if v is not None and hasattr(v, 'handle'):
+                    fn = getattr(v, 'handle')
+                    break
+        elif transport is not None:
+            for k in ('logic', 'logic_handle', 'handle_logic', 'call_logic'):
+                v = _safe_get(transport, k)
+                if callable(v):
+                    fn = v
+                    break
+                if v is not None and hasattr(v, 'handle'):
+                    fn = getattr(v, 'handle')
+                    break
     except Exception:
-        return _unauth()
+        fn = None
+    if fn is None:
+        fn = _load_logic()
+    if fn is None:
+        raise PermissionError('unauthorized')
+    try:
+        return fn(cleaned, transport)
+    except TypeError:
+        return fn(cleaned)
 
 def _sanitize(body):
     try:
@@ -485,35 +468,32 @@ def _sanitize(body):
     except Exception:
         return {}
 
-def _map(result):
-    try:
-        if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], dict):
-            status, body = result
+def _unwrap_result(result):
+    if isinstance(result, tuple):
+        if len(result) >= 2 and isinstance(result[1], dict):
+            status = result[0]
+            body = result[1]
             if body.get('error'):
-                err = str(body.get('error'))
-                if err == 'validation_error':
-                    return _bad()
-                return _unauth()
+                if str(body.get('error')) == 'validation_error':
+                    raise ValueError('validation_error')
+                raise PermissionError('unauthorized')
             try:
                 st = int(status)
             except Exception:
                 st = 200
             if st == 200:
-                return (200, _sanitize(body))
+                return _sanitize(body)
             if st == 400:
-                return _bad()
-            if st in (401, 403, 404, 422):
-                return _unauth()
-            return (st, _sanitize(body))
-        if isinstance(result, dict):
-            if result.get('error'):
-                if str(result.get('error')) == 'validation_error':
-                    return _bad()
-                return _unauth()
-            return (200, _sanitize(result))
-        return _unauth()
-    except Exception:
-        return _unauth()
+                raise ValueError('validation_error')
+            raise PermissionError('unauthorized')
+        raise PermissionError('unauthorized')
+    if isinstance(result, dict):
+        if result.get('error'):
+            if str(result.get('error')) == 'validation_error':
+                raise ValueError('validation_error')
+            raise PermissionError('unauthorized')
+        return _sanitize(result)
+    raise PermissionError('unauthorized')
 
 def _enrich(transport, user_id):
     try:
@@ -571,17 +551,16 @@ def handle(*args, **kwargs):
                 inputs = dict(inputs)
         action = _action(inputs, transport)
         if action not in ('profile_me', 'profile_save'):
-            return _bad()
+            raise ValueError('validation_error')
         user_id = _resolve(inputs, transport)
         if user_id is None:
-            return _unauth()
+            raise PermissionError('unauthorized')
         user_id = int(user_id)
         strip_client_identity(inputs, transport)
         merged = _merged(inputs)
         if action == 'profile_save':
-            ok, _err = validate_profile_save(merged, transport)
-            if not ok:
-                return _bad()
+            if not validate_profile_save(merged, transport):
+                raise ValueError('validation_error')
             cleaned = {'action': 'profile_save', 'first_name': merged.get('first_name'), 'last_name': merged.get('last_name'), 'nickname': merged.get('nickname'), 'age': merged.get('age')}
         else:
             cleaned = {'action': 'profile_me'}
@@ -593,6 +572,13 @@ def handle(*args, **kwargs):
         cleaned['auth'] = {'user_id': user_id}
         enriched = _enrich(transport, user_id)
         result = _call_logic(cleaned, enriched)
-        return _map(result)
-    except Exception:
-        return _unauth()
+        return _unwrap_result(result)
+    except PermissionError:
+        raise
+    except ValueError:
+        raise
+    except Exception as exc:
+        msg = str(exc).lower() if exc else ''
+        if 'validation' in msg:
+            raise ValueError('validation_error')
+        raise PermissionError('unauthorized')
