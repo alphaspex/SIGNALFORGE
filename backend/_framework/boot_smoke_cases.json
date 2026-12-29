@@ -4,8 +4,8 @@
       {
         "action": "upsert_profile",
         "expected_keys": [
-          "profile",
-          "is_completed"
+          "is_completed",
+          "profile"
         ],
         "inputs": {
           "age": 36,
@@ -16,7 +16,7 @@
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "upsert_complete_profile",
+        "name": "upsert_profile full completes",
         "skip_external_network": true
       },
       {
@@ -26,11 +26,11 @@
           "profile"
         ],
         "inputs": {
-          "user_id": 9999
+          "user_id": 1
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "get_missing_profile",
+        "name": "get_profile found flag",
         "skip_external_network": true
       }
     ],
@@ -59,11 +59,11 @@
         ],
         "inputs": {
           "action": "get_by_email",
-          "email": "missing@example.com"
+          "email": "a@example.com"
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "get_by_email miss",
+        "name": "get_by_email found shape",
         "skip_external_network": true
       },
       {
@@ -74,11 +74,11 @@
         ],
         "inputs": {
           "action": "get_by_id",
-          "id": 999999
+          "id": 1
         },
         "mock_db": {},
         "mock_services": {},
-        "name": "get_by_id miss",
+        "name": "get_by_id found shape",
         "skip_external_network": true
       }
     ],
@@ -96,14 +96,14 @@
         "mock_db": {
           "db/users.create_user": {
             "email": "new@example.com",
-            "id": 1
+            "id": 7
           },
           "db/users.get_by_email": {
             "found": false
           }
         },
         "mock_services": {},
-        "name": "register new user",
+        "name": "register_success",
         "skip_external_network": true
       },
       {
@@ -114,7 +114,7 @@
           "profile_completed"
         ],
         "inputs": {
-          "email": "existing@example.com",
+          "email": "new@example.com",
           "password": "Password123"
         },
         "mock_db": {
@@ -127,20 +127,48 @@
           "db/users.get_by_email": {
             "found": true,
             "user": {
-              "email": "existing@example.com",
+              "email": "new@example.com",
               "id": 7,
               "password_hash": "test-hash:Password123"
             }
           }
         },
         "mock_services": {},
-        "name": "login existing user with completed profile",
+        "name": "login_success_completed",
+        "skip_external_network": true
+      },
+      {
+        "action": "login",
+        "expected_keys": [
+          "token",
+          "user_id",
+          "profile_completed"
+        ],
+        "inputs": {
+          "email": "new@example.com",
+          "password": "Password123"
+        },
+        "mock_db": {
+          "db/profiles.get_profile": {
+            "found": false
+          },
+          "db/users.get_by_email": {
+            "found": true,
+            "user": {
+              "email": "new@example.com",
+              "id": 7,
+              "password_hash": "test-hash:Password123"
+            }
+          }
+        },
+        "mock_services": {},
+        "name": "login_success_no_profile",
         "skip_external_network": true
       }
     ],
     "operations/profile": [
       {
-        "action": null,
+        "action": "profile_get",
         "expected_keys": [
           "first_name",
           "last_name",
@@ -165,14 +193,34 @@
           }
         },
         "mock_services": {},
-        "name": "profile_get found",
+        "name": "profile_get_found",
         "skip_external_network": true
       },
       {
-        "action": null,
+        "action": "profile_get",
         "expected_keys": [
-          "profile",
+          "first_name",
           "is_completed"
+        ],
+        "inputs": {
+          "action": "profile_get",
+          "user_id": 9
+        },
+        "mock_db": {
+          "db/profiles.get_profile": {
+            "found": false,
+            "profile": null
+          }
+        },
+        "mock_services": {},
+        "name": "profile_get_not_found",
+        "skip_external_network": true
+      },
+      {
+        "action": "profile_save",
+        "expected_keys": [
+          "is_completed",
+          "profile"
         ],
         "inputs": {
           "action": "profile_save",
@@ -195,11 +243,11 @@
           }
         },
         "mock_services": {},
-        "name": "profile_save upsert",
+        "name": "profile_save_ok",
         "skip_external_network": true
       }
     ]
   },
-  "updated_at": "2026-12-29T19:14:47.634Z",
+  "updated_at": "2026-12-29T19:19:22.835Z",
   "version": 1
 }

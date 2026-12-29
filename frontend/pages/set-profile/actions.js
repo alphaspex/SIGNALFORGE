@@ -2,11 +2,10 @@
   "use strict";
   function getUserId() {
     try {
-      if (tk.shared && typeof tk.shared.getAuthUserId === "function") {
-        return tk.shared.getAuthUserId();
-      }
-    } catch (e) {}
-    return null;
+      return tk.shared.getAuthUserId();
+    } catch (e) {
+      return null;
+    }
   }
   function goHome() {
     if (tk && typeof tk.go === "function") { tk.go("home"); return; }
@@ -18,7 +17,6 @@
     const res = await tk.call("page_load", { user_id: Number(uid) });
     if (!res || !res.ok || !res.data) { return; }
     var d = res.data;
-    if (d.is_completed) { goHome(); return; }
     if (d.first_name) { document.getElementById("first-name").value = d.first_name; }
     if (d.last_name) { document.getElementById("last-name").value = d.last_name; }
     if (d.age !== null && d.age !== undefined) { document.getElementById("age").value = String(d.age); }
@@ -35,7 +33,12 @@
       age: ageRaw === "" ? null : Number(ageRaw),
       nickname: document.getElementById("nickname").value.trim() || null
     });
-    if (res && res.ok && res.data && res.data.is_completed) { goHome(); return; }
+    if (!res || !res.ok || !res.data) { return; }
+    if (res.data.is_completed) {
+      try { tk.shared.setProfileCompleted(true); } catch (e) {}
+      goHome();
+      return;
+    }
     document.getElementById("form-message").textContent = "Profile saved but not yet complete.";
   }
   function bind() {

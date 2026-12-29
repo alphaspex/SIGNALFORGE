@@ -8,18 +8,29 @@ import time
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-def _secret():
+def _fail(msg, status):
+    e = ValueError(msg)
+    e.status = status
+    raise e
+
+def _jwt_secret():
     return os.environ.get("JWT_SECRET") or os.environ.get("SECRET_KEY") or "dev-fallback-secret"
 
+def _pepper():
+    return os.environ.get("SECRET_KEY") or ""
+
 def _validate(email, password):
-    if not email or not EMAIL_RE.match(email):
-        raise ValueError("invalid email")
-    if not password or len(password) < 8:
-        raise ValueError("password must be at least 8 characters")
+    if not email or not password:
+        _fail("email and password required", 400)
+    if not EMAIL_RE.match(email):
+        _fail("invalid email", 400)
+    if len(password) < 8:
+        _fail("password must be at least 8 characters", 400)
 
 def _hash_password(pw):
     salt = os.urandom(16).hex()
-    dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), 100000)
+    raw = (_pepper() + pw).encode("utf-8")
+    dk = hashlib.pbkdf2_hmac("sha256", raw, bytes.fromhex(salt), 100000)
     return f"pbkdf2_sha256$100000${salt}${dk.hex()}"
 
 def _verify_password(pw, stored):
@@ -28,52 +39,44 @@ def _verify_password(pw, stored):
     if stored.startswith("test-hash:"):
         return hmac.compare_digest(stored.split(":", 1)[1], pw)
     try:
-        parts = stored.split("$")
-        if len(parts) != 4:
-            return False
-        _, iters, salt, hexdk = parts
-        dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), int(iters))
+        _, iters, salt, hexdk = stored.split("$")
+        raw = (_pepper() + pw).encode("utf-8")
+        dk = hashlib.pbkdf2_hmac("sha256", raw, bytes.fromhex(salt), int(iters))
         return hmac.compare_digest(dk.hex(), hexdk)
     except Exception:
         return False
 
 def _issue_token(user_id):
-    header = base64.urlsafe_b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode()).decode().rstrip("=")
-    body = base64.urlsafe_b64encode(json.dumps({"user_id": user_id, "exp": int(time.time()) + 86400}).encode()).decode().rstrip("=")
-    sig = hmac.new(_secret().encode(), f"{header}.{body}".encode(), hashlib.sha256).hexdigest()
-    return f"{header}.{body}.{sig}"
-
-def _call_db(transport, table, action, payload):
-    fn = (transport or {}).get("call_db")
-    if not callable(fn):
-        raise RuntimeError("missing transport.call_db")
-    return fn(table, action, payload)
+    h = base64.urlsafe_b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode()).decode().rstrip("=")
+    b = base64.urlsafe_b64encode(json.dumps({"user_id": user_id, "exp": int(time.time()) + 86400}).encode()).decode().rstrip("=")
+    s = hmac.new(_jwt_secret().encode(), f"{h}.{b}".encode(), hashlib.sha256).hexdigest()
+    return f"{h}.{b}.{s}"
 
 def _register(inputs, transport):
     email = (inputs.get("email") or "").strip().lower()
     password = inputs.get("password") or ""
     _validate(email, password)
-    existing = _call_db(transport, "users", "get_by_email", {"email": email})
+    call_db = transport["call_db"]
+    existing = call_db("users", "get_by_email", {"email": email})
     if existing.get("found"):
-        raise ValueError("email already registered")
-    created = _call_db(transport, "users", "create_user", {"email": email, "password_hash": _hash_password(password)})
+        _fail("email already registered", 409)
+    created = call_db("users", "create_user", {"email": email, "password_hash": _hash_password(password)})
     uid = created.get("id")
     if uid is None:
-        raise ValueError("registration failed")
+        _fail("registration failed", 500)
     return {"token": _issue_token(uid), "user_id": uid}
 
 def _login(inputs, transport):
     email = (inputs.get("email") or "").strip().lower()
     password = inputs.get("password") or ""
     _validate(email, password)
-    res = _call_db(transport, "users", "get_by_email", {"email": email})
-    if not res.get("found") or not res.get("user"):
-        raise ValueError("invalid credentials")
-    user = res["user"]
-    if not _verify_password(password, user.get("password_hash") or ""):
-        raise ValueError("invalid credentials")
+    call_db = transport["call_db"]
+    res = call_db("users", "get_by_email", {"email": email})
+    user = (res.get("user") or {}) if res.get("found") else {}
+    if not res.get("found") or not _verify_password(password, user.get("password_hash") or ""):
+        _fail("invalid credentials", 401)
     uid = user.get("id")
-    prof = _call_db(transport, "profiles", "get_profile", {"user_id": uid})
+    prof = call_db("profiles", "get_profile", {"user_id": uid})
     completed = False
     if prof.get("found") and isinstance(prof.get("profile"), dict):
         completed = bool(prof["profile"].get("is_completed"))
@@ -87,4 +90,4 @@ def handle(inputs, transport):
         return _register(inputs, transport)
     if action == "login":
         return _login(inputs, transport)
-    raise ValueError("unknown action")
+    _fail("unknown action", 400)

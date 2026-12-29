@@ -2,6 +2,7 @@ import datetime
 import os
 import sqlite3
 
+ALLOWED = ["operations/auth"]
 def _connect():
     url = os.environ.get("DATABASE_URL")
     if url:
@@ -17,6 +18,7 @@ def _ensure(conn, kind):
         cur.execute("CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL)")
     else:
         cur.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
     conn.commit()
     cur.close()
 
@@ -28,6 +30,10 @@ def handle(inputs, transport):
     action = inputs.get("action")
     if not action and isinstance(transport, dict):
         action = transport.get("action")
+    if isinstance(transport, dict):
+        caller = transport.get("caller") or transport.get("source") or transport.get("service_key")
+        if caller and caller not in ALLOWED:
+            raise PermissionError("forbidden caller: " + str(caller))
     conn, kind = _connect()
     try:
         _ensure(conn, kind)
@@ -39,7 +45,7 @@ def handle(inputs, transport):
             now = datetime.datetime.utcnow().isoformat() + "Z"
             cur.execute(f"SELECT id FROM users WHERE email = {ph}", (email,))
             if cur.fetchone():
-                raise ValueError("email exists")
+                raise ValueError("duplicate")
             if kind == "pg":
                 cur.execute(f"INSERT INTO users (email, password_hash, created_at) VALUES ({ph}, {ph}, {ph}) RETURNING id", (email, pw, now))
                 nid = cur.fetchone()[0]

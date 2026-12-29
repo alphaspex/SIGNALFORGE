@@ -9,11 +9,8 @@
   }
   function getUserId() {
     try {
-      if (tk.shared && tk.shared.auth_user_id) {
-        return tk.shared.auth_user_id;
-      }
-      if (tk.shared && typeof tk.shared.get === "function") {
-        return tk.shared.get("auth_user_id");
+      if (tk.shared && typeof tk.shared.getAuthUserId === "function") {
+        return tk.shared.getAuthUserId();
       }
     } catch (e) {}
     return null;
@@ -30,6 +27,11 @@
     }
     const data = res.data || {};
     if (data.is_completed === false) {
+      try {
+        if (tk.shared && typeof tk.shared.setProfileCompleted === "function") {
+          tk.shared.setProfileCompleted(false);
+        }
+      } catch (e) {}
       go("set-profile");
     }
   }
@@ -40,9 +42,11 @@
     }
     btn.addEventListener("click", async function () {
       await tk.call("do_logout", {});
-      if (tk.shared && typeof tk.shared.clearAuth === "function") {
-        tk.shared.clearAuth();
-      }
+      try {
+        if (tk.shared && typeof tk.shared.clearAuth === "function") {
+          tk.shared.clearAuth();
+        }
+      } catch (e) {}
       go("auth");
     });
   }

@@ -96,22 +96,22 @@
         "sh-app-shell",
         "sh-card"
       ],
-      "set-profile": [
+      "home": [
         "sh-app-shell",
         "sh-card",
         "sh-topbar"
       ],
-      "home": [
+      "set-profile": [
         "sh-app-shell",
         "sh-card",
         "sh-topbar"
       ]
     },
     "layout_tokens": {
-      "--sh-content-w": "92%",
       "--sh-card-w": "92%",
-      "--sh-gutter": "4%",
+      "--sh-content-w": "92%",
       "--sh-gap": "1rem",
+      "--sh-gutter": "4%",
       "--sh-pad": "1.25rem"
     },
     "immutable_zones": [
@@ -122,5 +122,5 @@
       "page-actions"
     ]
   },
-  "updated_at": "2026-12-29T19:15:10.011Z"
+  "updated_at": "2026-12-29T19:19:45.810Z"
 }
