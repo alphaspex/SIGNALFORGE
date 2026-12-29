@@ -40,25 +40,19 @@
           "token"
         ],
         "inputs": {
-          "email": "test@example.com",
+          "email": "a@example.com",
           "password": "password"
         },
         "mock_db": {
           "db/users.get_user_by_email": {
-            "age": null,
-            "created_at": "2026-01-01T00:00:00Z",
-            "email": "test@example.com",
-            "first_name": null,
+            "email": "a@example.com",
             "id": 1,
-            "last_name": null,
-            "nickname": null,
             "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
-            "profile_completed": false,
-            "updated_at": "2026-01-01T00:00:00Z"
+            "profile_completed": true
           }
         },
         "mock_services": {},
-        "name": "login_success",
+        "name": "login_valid",
         "skip_external_network": true
       },
       {
@@ -70,26 +64,20 @@
           "token"
         ],
         "inputs": {
-          "email": "new@example.com",
-          "password": "password"
+          "email": "b@example.com",
+          "password": "password123"
         },
         "mock_db": {
           "db/users.create_user": {
-            "age": null,
-            "created_at": "2026-01-01T00:00:00Z",
-            "email": "new@example.com",
-            "first_name": null,
+            "email": "b@example.com",
             "id": 2,
-            "last_name": null,
-            "nickname": null,
             "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
-            "profile_completed": false,
-            "updated_at": "2026-01-01T00:00:00Z"
+            "profile_completed": false
           },
           "db/users.get_user_by_email": {}
         },
         "mock_services": {},
-        "name": "register_success",
+        "name": "register_valid",
         "skip_external_network": true
       }
     ],
@@ -160,6 +148,6 @@
       }
     ]
   },
-  "updated_at": "2026-12-29T16:54:23.543Z",
+  "updated_at": "2026-12-29T16:57:29.677Z",
   "version": 1
 }

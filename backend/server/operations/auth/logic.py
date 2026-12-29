@@ -4,6 +4,8 @@ import hmac
 import os
 import secrets
 
+RULES = [{'route_id': 'auth_login', 'action': 'login', 'error_status': 401, 'bypass_success_validation': True, 'error_body': {'ok': False, 'error': 'invalid credentials', 'status': 401}}]
+
 
 class ApiError(Exception):
     def __init__(self, message, status=401, *args, **kwargs):
@@ -52,8 +54,6 @@ def _token(user_id):
 
 
 def _invalid():
-    # Never return an error dict: framework validates handle() returns
-    # against SUCCESS outputs, causing 500 mismatch. Raise typed 401.
     raise ApiError('invalid credentials', status=401)
 
 
@@ -102,29 +102,25 @@ def _get_user(transport, email):
     return None if _bad(rec) else rec
 
 
-def handle(inputs=None, transport=None, *args, **kwargs):
+def handle(inputs, transport):
     action = None
-    payload = {}
-    trans = transport
-    for c in [inputs, transport] + list(args):
-        if isinstance(c, str) and action is None:
-            action = c
-        elif isinstance(c, dict) and 'call_db' in c:
-            trans = c
-        elif isinstance(c, dict) and ('email' in c or 'password' in c or 'action' in c):
-            payload = c
-        elif c is not None and hasattr(c, 'call_db'):
-            trans = c
-    if isinstance(kwargs.get('inputs'), dict):
-        payload = kwargs['inputs']
-    if kwargs.get('transport') is not None:
-        trans = kwargs['transport']
-    if isinstance(payload, dict) and payload.get('action'):
-        action = payload['action']
-    if not action:
-        action = kwargs.get('action') or (trans.get('action') if isinstance(trans, dict) else getattr(trans, 'action', None))
-    transport = trans
-    inputs = payload if isinstance(payload, dict) else {}
+    if isinstance(inputs, str):
+        action = inputs
+        inputs = {}
+    if isinstance(transport, str):
+        action = action or transport
+        transport = {}
+    if isinstance(inputs, dict) and 'call_db' in inputs and not (isinstance(transport, dict) and 'call_db' in transport):
+        inputs, transport = (transport if isinstance(transport, dict) else {}), inputs
+    if not isinstance(inputs, dict):
+        inputs = {}
+    if not isinstance(transport, dict):
+        transport = {'call_db': getattr(transport, 'call_db', None), 'action': getattr(transport, 'action', None)}
+    for src in (inputs, transport):
+        if isinstance(src, dict):
+            for k in ('action', 'route_id', 'path'):
+                if not action and src.get(k):
+                    action = str(src[k])
     action = str(action or '').lower()
     if action.endswith('register'):
         action = 'register'
@@ -156,8 +152,6 @@ def handle(inputs=None, transport=None, *args, **kwargs):
                 raise ApiError('email already registered', status=409)
             raise ApiError('database error', status=500)
         return _result(created, email)
-    # login: detect ALL not-found forms (exception, None/empty, error dict,
-    # ok=False) and wrong password -> identical raised 401, no token.
     try:
         user = _unwrap(_call_db(transport, 'get_user_by_email', {'email': email}))
     except Exception:
