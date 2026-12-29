@@ -1,0 +1,126 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {
+    "--sh-bg": {
+      "value": "#f5f6f8"
+    },
+    "--sh-surface": {
+      "value": "#ffffff"
+    },
+    "--sh-text": {
+      "value": "#17202a"
+    },
+    "--sh-muted": {
+      "value": "#5d6d7e"
+    },
+    "--sh-primary": {
+      "value": "#1a73e8"
+    },
+    "--sh-primary-ink": {
+      "value": "#ffffff"
+    },
+    "--sh-border": {
+      "value": "#dfe5ea"
+    },
+    "--sh-danger": {
+      "value": "#b3261e"
+    },
+    "--sh-radius": {
+      "value": "0.75rem"
+    },
+    "--sh-font": {
+      "value": "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    },
+    "--sh-z-nav": {
+      "value": "50"
+    },
+    "--sh-content-w": {
+      "value": "92%"
+    },
+    "--sh-card-w": {
+      "value": "92%"
+    },
+    "--sh-gutter": {
+      "value": "4%"
+    },
+    "--sh-gap": {
+      "value": "1rem"
+    },
+    "--sh-pad": {
+      "value": "1.25rem"
+    }
+  },
+  "components": {
+    "sh-app-shell": {
+      "file": "pages/shared/shared.js",
+      "description": "CSS-Grid app shell with topbar slot and centered main slot",
+      "attributes": [],
+      "slots": [
+        "default",
+        "topbar"
+      ],
+      "emits": {}
+    },
+    "sh-topbar": {
+      "file": "pages/shared/shared.js",
+      "description": "Sticky top bar with brand Test and action slot",
+      "attributes": [],
+      "slots": [
+        "default"
+      ],
+      "emits": {}
+    },
+    "sh-card": {
+      "file": "pages/shared/shared.js",
+      "description": "Centered card container using --sh-card-w percent width",
+      "attributes": [],
+      "slots": [
+        "default"
+      ],
+      "emits": {}
+    }
+  },
+  "updated_at": "2026-12-29T19:09:53.296Z",
+  "layout_blueprint": {
+    "shell_type": "CSS-Grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-app-shell",
+      "sh-topbar"
+    ],
+    "chrome_exempt_pages": [
+      "auth"
+    ],
+    "page_chrome": {
+      "auth": [
+        "sh-app-shell",
+        "sh-card"
+      ],
+      "set-profile": [
+        "sh-app-shell",
+        "sh-card",
+        "sh-topbar"
+      ],
+      "home": [
+        "sh-app-shell",
+        "sh-card",
+        "sh-topbar"
+      ]
+    },
+    "layout_tokens": {
+      "--sh-content-w": "92%",
+      "--sh-card-w": "92%",
+      "--sh-gutter": "4%",
+      "--sh-gap": "1rem",
+      "--sh-pad": "1.25rem"
+    },
+    "immutable_zones": [
+      "sh-topbar"
+    ],
+    "mutable_zones": [
+      "page-main",
+      "page-actions"
+    ]
+  }
+}

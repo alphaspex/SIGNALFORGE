@@ -1,0 +1,75 @@
+{
+  "home": {
+    "endpoints": {
+      "profile_get": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "profile_get",
+        "schema": {
+          "user_id": "int"
+        },
+        "url": "/api/profile"
+      }
+    },
+    "routes": [
+      {
+        "from": "load_profile",
+        "to": "profile_get"
+      },
+      {
+        "from": "home",
+        "to": "auth"
+      },
+      {
+        "from": "home",
+        "to": "set-profile"
+      }
+    ],
+    "rules": []
+  },
+  "set-profile": {
+    "endpoints": {
+      "get_profile": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "profile_get",
+        "schema": {
+          "user_id": "int"
+        },
+        "url": "/api/profile"
+      },
+      "save_profile": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "profile_save",
+        "schema": {
+          "age": "int?",
+          "first_name": "string?",
+          "last_name": "string?",
+          "nickname": "string?",
+          "user_id": "int"
+        },
+        "url": "/api/profile"
+      }
+    },
+    "routes": [
+      {
+        "from": "page_load",
+        "to": "get_profile"
+      },
+      {
+        "from": "save_submit",
+        "to": "save_profile"
+      }
+    ],
+    "rules": []
+  },
+  "shared": {
+    "endpoints": {},
+    "routes": [],
+    "rules": []
+  }
+}

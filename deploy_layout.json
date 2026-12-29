@@ -1,0 +1,13 @@
+{
+  "frontends": [
+    {
+      "dir": "frontend",
+      "pages": [
+        "login-register",
+        "set-profile",
+        "home"
+      ]
+    }
+  ],
+  "all_in_one": true
+}

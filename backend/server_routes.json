@@ -1,0 +1,231 @@
+{
+  "db/profiles": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/profile"
+      ],
+      "feeds": "db/profiles",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/profiles",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "get_profile": {
+          "inputs": {
+            "user_id": "int"
+          },
+          "outputs": {
+            "found": "bool",
+            "profile": "dict?"
+          }
+        },
+        "upsert_profile": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "user_id": "int"
+          },
+          "outputs": {
+            "is_completed": "bool",
+            "profile": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "profiles"
+  },
+  "db/users": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth"
+      ],
+      "feeds": "db/users",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/users",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_user": {
+          "inputs": {
+            "email": "string",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int"
+          }
+        },
+        "get_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "found": "bool",
+            "user": "dict?"
+          }
+        },
+        "get_by_id": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "found": "bool",
+            "user": "dict?"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "users"
+  },
+  "operations/auth": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth",
+      "outbound_bridges": [
+        "db/profiles",
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "register",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "route_id": "auth_register",
+          "rules": []
+        },
+        {
+          "action": "login",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "route_id": "auth_login",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "profile_completed": "bool",
+            "token": "string",
+            "user_id": "int"
+          }
+        },
+        "register": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "token": "string",
+            "user_id": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "profiles",
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth"
+  },
+  "operations/profile": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/profile",
+      "outbound_bridges": [
+        "db/profiles"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "profile_get",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/profile",
+          "route_id": "profile_get",
+          "rules": []
+        },
+        {
+          "action": "profile_save",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/profile",
+          "route_id": "profile_save",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/profile",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "profile_get": {
+          "inputs": {
+            "user_id": "int"
+          },
+          "outputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "is_completed": "bool",
+            "last_name": "string?",
+            "nickname": "string?"
+          }
+        },
+        "profile_save": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "user_id": "int"
+          },
+          "outputs": {
+            "is_completed": "bool",
+            "profile": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "profiles"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "profile"
+  }
+}

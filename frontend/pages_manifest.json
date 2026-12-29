@@ -1,0 +1,17 @@
+{
+  "default_page": "home",
+  "pages": {
+    "home": {
+      "actions": "pages/home/actions.js",
+      "bridge": "pages/home/bridge.js",
+      "html": "pages/home/home.html",
+      "title": "home"
+    },
+    "set-profile": {
+      "actions": "pages/set-profile/actions.js",
+      "bridge": "pages/set-profile/bridge.js",
+      "html": "pages/set-profile/set-profile.html",
+      "title": "set-profile"
+    }
+  }
+}

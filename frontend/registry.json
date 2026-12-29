@@ -1,0 +1,44 @@
+{
+  "home": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [],
+    "page": "home",
+    "shared_tags": [],
+    "signals": {
+      "do_logout": {
+        "comment": "",
+        "payload": {
+          "local": true
+        }
+      },
+      "load_profile": {
+        "comment": "",
+        "payload": {
+          "endpoint": "profile_get"
+        }
+      }
+    },
+    "title": "home"
+  },
+  "set-profile": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [],
+    "page": "set-profile",
+    "shared_tags": [],
+    "signals": {},
+    "title": "set-profile"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {}
+  }
+}

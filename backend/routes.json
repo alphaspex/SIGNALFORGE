@@ -1,0 +1,403 @@
+{
+  "backend_http": [
+    {
+      "action": "register",
+      "auth": "public",
+      "feeds": "operations/auth",
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "token": "string",
+        "user_id": "int"
+      },
+      "path": "/api/auth/register",
+      "route_id": "auth_register",
+      "service": "operations/auth"
+    },
+    {
+      "action": "login",
+      "auth": "public",
+      "feeds": "operations/auth",
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "profile_completed": "bool",
+        "token": "string",
+        "user_id": "int"
+      },
+      "path": "/api/auth/login",
+      "route_id": "auth_login",
+      "service": "operations/auth"
+    },
+    {
+      "action": "profile_get",
+      "auth": "required",
+      "feeds": "operations/profile",
+      "inputs": {
+        "user_id": "int"
+      },
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "age": "int?",
+        "first_name": "string?",
+        "is_completed": "bool",
+        "last_name": "string?",
+        "nickname": "string?"
+      },
+      "path": "/api/profile",
+      "route_id": "profile_get",
+      "service": "operations/profile"
+    },
+    {
+      "action": "profile_save",
+      "auth": "required",
+      "feeds": "operations/profile",
+      "inputs": {
+        "age": "int?",
+        "first_name": "string?",
+        "last_name": "string?",
+        "nickname": "string?",
+        "user_id": "int"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "is_completed": "bool",
+        "profile": "dict"
+      },
+      "path": "/api/profile",
+      "route_id": "profile_save",
+      "service": "operations/profile"
+    }
+  ],
+  "backend_services": {
+    "db/profiles": {
+      "action_contracts": {
+        "get_profile": {
+          "inputs": {
+            "user_id": "int"
+          },
+          "outputs": {
+            "found": "bool",
+            "profile": "dict?"
+          }
+        },
+        "upsert_profile": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "user_id": "int"
+          },
+          "outputs": {
+            "is_completed": "bool",
+            "profile": "dict"
+          }
+        }
+      },
+      "actions": [
+        "get_profile",
+        "upsert_profile"
+      ],
+      "allowed_callers": [
+        "operations/auth",
+        "operations/profile"
+      ],
+      "feeds": "db/profiles",
+      "http_route_ids": [],
+      "inputs": {},
+      "kind": "db",
+      "name": "profiles",
+      "outbound_bridges": [],
+      "outputs": {}
+    },
+    "db/users": {
+      "action_contracts": {
+        "create_user": {
+          "inputs": {
+            "email": "string",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int"
+          }
+        },
+        "get_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "found": "bool",
+            "user": "dict?"
+          }
+        },
+        "get_by_id": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "found": "bool",
+            "user": "dict?"
+          }
+        }
+      },
+      "actions": [
+        "create_user",
+        "get_by_email",
+        "get_by_id"
+      ],
+      "allowed_callers": [
+        "operations/auth"
+      ],
+      "feeds": "db/users",
+      "http_route_ids": [],
+      "inputs": {},
+      "kind": "db",
+      "name": "users",
+      "outbound_bridges": [],
+      "outputs": {}
+    },
+    "operations/auth": {
+      "action_contracts": {
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "profile_completed": "bool",
+            "token": "string",
+            "user_id": "int"
+          }
+        },
+        "register": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "token": "string",
+            "user_id": "int"
+          }
+        }
+      },
+      "actions": [
+        "login",
+        "register"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/auth",
+      "http_route_ids": [
+        "auth_register",
+        "auth_login"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "auth",
+      "outbound_bridges": [
+        "db/profiles",
+        "db/users"
+      ],
+      "outputs": {}
+    },
+    "operations/profile": {
+      "action_contracts": {
+        "profile_get": {
+          "inputs": {
+            "user_id": "int"
+          },
+          "outputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "is_completed": "bool",
+            "last_name": "string?",
+            "nickname": "string?"
+          }
+        },
+        "profile_save": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "user_id": "int"
+          },
+          "outputs": {
+            "is_completed": "bool",
+            "profile": "dict"
+          }
+        }
+      },
+      "actions": [
+        "profile_get",
+        "profile_save"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/profile",
+      "http_route_ids": [
+        "profile_get",
+        "profile_save"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "profile",
+      "outbound_bridges": [
+        "db/profiles"
+      ],
+      "outputs": {}
+    }
+  },
+  "frontend": {
+    "auth": {
+      "endpoints": {
+        "auth_login": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_login",
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
+          "url": "/api/auth/login"
+        },
+        "auth_register": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_register",
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
+          "url": "/api/auth/register"
+        }
+      },
+      "routes": [
+        {
+          "from": "auth",
+          "to": "set-profile"
+        },
+        {
+          "from": "auth",
+          "to": "home"
+        }
+      ]
+    },
+    "home": {
+      "endpoints": {
+        "profile_get": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "profile_get",
+          "schema": {
+            "user_id": "int"
+          },
+          "url": "/api/profile"
+        }
+      },
+      "routes": [
+        {
+          "from": "load_profile",
+          "to": "profile_get"
+        },
+        {
+          "from": "home",
+          "to": "auth"
+        },
+        {
+          "from": "home",
+          "to": "set-profile"
+        }
+      ]
+    },
+    "set-profile": {
+      "endpoints": {
+        "get_profile": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "profile_get",
+          "schema": {
+            "user_id": "int"
+          },
+          "url": "/api/profile"
+        },
+        "save_profile": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "profile_save",
+          "schema": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "user_id": "int"
+          },
+          "url": "/api/profile"
+        }
+      },
+      "routes": [
+        {
+          "from": "page_load",
+          "to": "get_profile"
+        },
+        {
+          "from": "save_submit",
+          "to": "save_profile"
+        }
+      ]
+    },
+    "shared": {
+      "endpoints": {},
+      "routes": []
+    }
+  },
+  "plan_0_locked": true,
+  "plan_0_roster": {
+    "db": [
+      "users",
+      "profiles"
+    ],
+    "operations": [
+      "auth",
+      "profile"
+    ],
+    "pages": [
+      "auth",
+      "set-profile",
+      "home"
+    ]
+  },
+  "plan_0_scope": {
+    "db": [
+      "users",
+      "profiles"
+    ],
+    "delete_targets": [],
+    "mode": "full",
+    "operations": [
+      "auth",
+      "profile"
+    ],
+    "pages": [
+      "auth",
+      "set-profile",
+      "home"
+    ]
+  },
+  "updated_at": "2026-12-29T19:11:46.242Z"
+}
