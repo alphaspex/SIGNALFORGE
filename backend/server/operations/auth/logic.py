@@ -7,18 +7,22 @@ import secrets
 
 class ApiError(Exception):
     def __init__(self, message, status=401, *args, **kwargs):
-        if 'status_code' in kwargs:
-            status = kwargs.pop('status_code')
-        if 'http_status' in kwargs:
-            status = kwargs.pop('http_status')
-        if 'code' in kwargs and isinstance(kwargs.get('code'), int):
+        for k in ('status_code', 'http_status'):
+            if k in kwargs:
+                status = kwargs.pop(k)
+        if isinstance(kwargs.get('code'), int):
             status = kwargs.pop('code')
         super().__init__(message)
         self.message = message
+        self.error = message
+        self.ok = False
         self.status = status
         self.status_code = status
         self.http_status = status
         self.code = status
+
+
+HttpError = ApiError
 
 
 def _hash_password(password):
@@ -47,59 +51,10 @@ def _token(user_id):
     return f"{payload}.{sig}"
 
 
-def _fail(transport, msg, status):
-    fn = None
-    if isinstance(transport, dict):
-        fn = transport.get('error') or transport.get('raise_error') or transport.get('fail')
-    elif transport is not None:
-        fn = getattr(transport, 'error', None) or getattr(transport, 'raise_error', None) or getattr(transport, 'fail', None)
-    if callable(fn):
-        try:
-            fn(msg, status)
-        except TypeError:
-            try:
-                fn(msg)
-            except Exception:
-                pass
-        except Exception as e:
-            s = getattr(e, 'status_code', None) or getattr(e, 'status', None) or getattr(e, 'http_status', None) or getattr(e, 'code', None)
-            if s == status:
-                raise
-    raise ApiError(msg, status=status)
-
-
-def _invalid(transport):
-    # Explicit 401 for credential failures. Prefer framework transport error
-    # only if it raises a 401-typed error; otherwise return explicit 401 dict
-    # shape so HTTP layer does not default a local ApiError to 500. No token.
-    fn = None
-    if isinstance(transport, dict):
-        fn = transport.get('error') or transport.get('raise_error') or transport.get('fail')
-    elif transport is not None:
-        fn = getattr(transport, 'error', None) or getattr(transport, 'raise_error', None) or getattr(transport, 'fail', None)
-    if callable(fn):
-        try:
-            result = fn('invalid credentials', 401)
-        except TypeError:
-            try:
-                result = fn('invalid credentials')
-            except Exception as e:
-                s = getattr(e, 'status_code', None) or getattr(e, 'status', None) or getattr(e, 'http_status', None) or getattr(e, 'code', None)
-                if s == 401:
-                    raise
-                return {'error': 'invalid credentials', 'ok': False, 'status': 401}
-        except Exception as e:
-            s = getattr(e, 'status_code', None) or getattr(e, 'status', None) or getattr(e, 'http_status', None) or getattr(e, 'code', None)
-            if s == 401:
-                raise
-            return {'error': 'invalid credentials', 'ok': False, 'status': 401}
-        if isinstance(result, dict):
-            result.setdefault('error', 'invalid credentials')
-            result.setdefault('status', 401)
-            result.setdefault('ok', False)
-            result.pop('token', None)
-            return result
-    return {'error': 'invalid credentials', 'ok': False, 'status': 401}
+def _invalid():
+    # Never return an error dict: framework validates handle() returns
+    # against SUCCESS outputs, causing 500 mismatch. Raise typed 401.
+    raise ApiError('invalid credentials', status=401)
 
 
 def _call_db(transport, action, payload):
@@ -109,14 +64,9 @@ def _call_db(transport, action, payload):
     return fn('users', action, payload)
 
 
-def _is_not_found(text):
-    s = str(text).lower()
-    return any(x in s for x in ('not found', 'no rows', '404', 'does not exist', 'no user', 'not exist', 'no record'))
-
-
 def _is_duplicate(text):
     s = str(text).lower()
-    return any(x in s for x in ('duplicate', 'unique', 'already', '23505', 'exists')) and not _is_not_found(s)
+    return any(x in s for x in ('duplicate', 'unique', 'already', '23505', 'exists'))
 
 
 def _unwrap(rec):
@@ -128,15 +78,19 @@ def _unwrap(rec):
     return rec
 
 
-def _result(rec, email, transport):
+def _bad(rec):
+    return not isinstance(rec, dict) or not rec or rec.get('id') is None or bool(rec.get('error')) or rec.get('ok') is False
+
+
+def _result(rec, email):
     try:
         uid = int(rec.get('id'))
-        token = str(_token(uid))
         out_email = str(rec.get('email') or email)
+        token = str(_token(uid))
     except Exception:
-        _fail(transport, 'invalid user record', 500)
+        raise ApiError('invalid user record', status=500)
     if not token or not out_email:
-        _fail(transport, 'invalid user record', 500)
+        raise ApiError('invalid user record', status=500)
     return {'email': out_email, 'id': uid, 'profile_completed': bool(rec.get('profile_completed') or False), 'token': token}
 
 
@@ -145,22 +99,20 @@ def _get_user(transport, email):
         rec = _unwrap(_call_db(transport, 'get_user_by_email', {'email': email}))
     except Exception:
         return None
-    if isinstance(rec, dict) and rec.get('id') is not None and not rec.get('error'):
-        return rec
-    return None
+    return None if _bad(rec) else rec
 
 
 def handle(inputs=None, transport=None, *args, **kwargs):
     action = None
     payload = {}
-    trans = {}
+    trans = transport
     for c in [inputs, transport] + list(args):
         if isinstance(c, str) and action is None:
             action = c
-        elif isinstance(c, dict) and ('email' in c or 'password' in c or 'action' in c) and not payload:
-            payload = c
         elif isinstance(c, dict) and 'call_db' in c:
             trans = c
+        elif isinstance(c, dict) and ('email' in c or 'password' in c or 'action' in c):
+            payload = c
         elif c is not None and hasattr(c, 'call_db'):
             trans = c
     if isinstance(kwargs.get('inputs'), dict):
@@ -170,7 +122,7 @@ def handle(inputs=None, transport=None, *args, **kwargs):
     if isinstance(payload, dict) and payload.get('action'):
         action = payload['action']
     if not action:
-        action = kwargs.get('action') or (trans.get('action') if isinstance(trans, dict) else None)
+        action = kwargs.get('action') or (trans.get('action') if isinstance(trans, dict) else getattr(trans, 'action', None))
     transport = trans
     inputs = payload if isinstance(payload, dict) else {}
     action = str(action or '').lower()
@@ -179,49 +131,43 @@ def handle(inputs=None, transport=None, *args, **kwargs):
     elif action.endswith('login'):
         action = 'login'
     if action not in ('register', 'login'):
-        _fail(transport, 'unknown action', 400)
+        raise ApiError('unknown action', status=400)
     email = inputs.get('email')
     password = inputs.get('password')
     if not isinstance(email, str) or not email.strip() or '@' not in email.strip() or not isinstance(password, str) or not password:
         if action == 'login':
-            return _invalid(transport)
-        _fail(transport, 'invalid credentials', 400)
+            _invalid()
+        raise ApiError('invalid credentials', status=400)
     email = email.strip().lower()
     if action == 'register':
-        existing = _get_user(transport, email)
-        if existing is not None:
-            _fail(transport, 'email already registered', 409)
+        if _get_user(transport, email) is not None:
+            raise ApiError('email already registered', status=409)
         try:
             created = _unwrap(_call_db(transport, 'create_user', {'email': email, 'password_hash': _hash_password(password)}))
         except ApiError:
             raise
         except Exception as e:
             if _is_duplicate(e):
-                _fail(transport, 'email already registered', 409)
-            _fail(transport, 'database error', 500)
-        if not isinstance(created, dict) or created.get('id') is None:
+                raise ApiError('email already registered', status=409)
+            raise ApiError('database error', status=500)
+        if _bad(created):
             err = str(created.get('error') or created.get('message') or '') if isinstance(created, dict) else ''
             if _is_duplicate(err):
-                _fail(transport, 'email already registered', 409)
-            _fail(transport, 'database error', 500)
-        if created.get('error'):
-            _fail(transport, 'database error', 500)
-        return _result(created, email, transport)
-    # login: narrow lookup handling; any not-found/empty/error from
-    # get_user_by_email and any password mismatch -> identical explicit 401,
-    # returned/raised before token creation, no unhandled exception.
+                raise ApiError('email already registered', status=409)
+            raise ApiError('database error', status=500)
+        return _result(created, email)
+    # login: detect ALL not-found forms (exception, None/empty, error dict,
+    # ok=False) and wrong password -> identical raised 401, no token.
     try:
         user = _unwrap(_call_db(transport, 'get_user_by_email', {'email': email}))
     except Exception:
-        return _invalid(transport)
-    if not isinstance(user, dict) or not user or user.get('id') is None or user.get('error'):
-        return _invalid(transport)
-    if not user.get('password_hash'):
-        return _invalid(transport)
+        _invalid()
+    if _bad(user) or not user.get('password_hash'):
+        _invalid()
     try:
         int(user.get('id'))
     except Exception:
-        return _invalid(transport)
+        _invalid()
     if not _verify_password(password, user.get('password_hash')):
-        return _invalid(transport)
-    return _result(user, email, transport)
+        _invalid()
+    return _result(user, email)
