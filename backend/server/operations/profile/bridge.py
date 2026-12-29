@@ -10,12 +10,12 @@ ROUTES = [{'route_id': 'profile_me', 'method': 'GET', 'path': '/api/profile/me',
 OUTBOUND_BRIDGES = ['db/users']
 ALLOWED_CALLERS = []
 FEEDS = 'operations/profile'
-RULES = []
+RULES = ["profile_me: GET /api/profile/me auth=required; verify JWT (HS256, same os.environ secret fallback, identity claim(s) and exp validation as operations/auth token issuance) or use bridge-verified transport identity user_id/auth_user_id/auth.user_id/sub coerced to int; on missing/invalid/expired token raise AuthError before calling logic or db/users (zero db calls), framework maps AuthError to 401/403, never return {error,ok,status} envelope and never raise generic Exception/PermissionError (500); on success return single flat dict with exactly {age:int?,email:string,first_name:string?,last_name:string?,nickname:string?,profile_filled:bool,user_id:int} via db/users get_user_by_id {id:int}, never leak id/password_hash/created_at/updated_at.", "profile_save: POST /api/profile/save auth=required; same AuthError->401/403 verification as profile_me before any db call; validate inputs {age:int non-bool, first_name:string non-empty, last_name:string non-empty, nickname:string non-empty} else raise ValueError('validation_error') -> 400; on success call db/users update_profile {id:int,age,first_name,last_name,nickname} and return single flat dict with exactly {age:int,email:string,first_name:string,last_name:string,nickname:string,profile_filled:bool,user_id:int}, never leak id/password_hash/created_at/updated_at, never return tuple or error envelope."]
 
-class Unauthorized(Exception):
+class AuthError(Exception):
     pass
 
-AuthError = Unauthorized
+Unauthorized = AuthError
 _logic_cache = None
 _IDENTITY_KEYS = ('user_id', 'auth_user_id', 'id', 'sub', 'uid', 'userId', 'userID')
 _NESTED = ('auth', 'user', 'auth_user', 'identity', 'principal', 'current_user', 'session', 'verified', 'claims', 'payload')
@@ -424,6 +424,12 @@ def _load_logic():
     except Exception:
         return None
 
+def _is_auth_exc(exc):
+    try:
+        return type(exc).__name__ in ('AuthError', 'Unauthorized')
+    except Exception:
+        return False
+
 def _call_logic(cleaned, transport):
     fn = None
     try:
@@ -450,13 +456,26 @@ def _call_logic(cleaned, transport):
     if fn is None:
         fn = _load_logic()
     if fn is None:
-        raise Unauthorized('unauthorized')
+        raise AuthError('unauthorized')
     try:
         return fn(cleaned, transport)
-    except TypeError:
-        return fn(cleaned)
+    except AuthError:
+        raise
+    except Exception as exc:
+        if _is_auth_exc(exc):
+            raise AuthError('unauthorized')
+        if isinstance(exc, TypeError):
+            try:
+                return fn(cleaned)
+            except AuthError:
+                raise
+            except Exception as exc2:
+                if _is_auth_exc(exc2):
+                    raise AuthError('unauthorized')
+                raise
+        raise
 
-def _sanitize(body):
+def _sanitize(body, action=None):
     try:
         if not isinstance(body, dict):
             return {}
@@ -502,38 +521,43 @@ def _is_auth_error(body, status=None):
             err = str(body.get('error') or '').lower()
             if err in ('unauthorized', 'forbidden', 'unauthenticated') or 'unauthor' in err:
                 return True
+            if 'error' in body and 'ok' in body and 'status' in body:
+                return True
         return False
     except Exception:
         return False
 
-def _unwrap_result(result):
+def _unwrap_result(result, action=None):
     if isinstance(result, tuple):
         if len(result) >= 2 and isinstance(result[1], dict):
             status = result[0]
             body = result[1]
             if _is_auth_error(body, status):
-                raise Unauthorized('unauthorized')
+                raise AuthError('unauthorized')
             if body.get('error'):
                 if str(body.get('error')) == 'validation_error':
                     raise ValueError('validation_error')
-                raise Unauthorized('unauthorized')
+                raise AuthError('unauthorized')
+            if 'ok' in body and 'status' in body and 'error' in body:
+                raise AuthError('unauthorized')
             try:
                 st = int(status)
             except Exception:
                 st = 200
             if st == 200:
-                return _sanitize(body)
+                return _sanitize(body, action)
             if st == 400:
                 raise ValueError('validation_error')
-            raise Unauthorized('unauthorized')
-        raise Unauthorized('unauthorized')
+            raise AuthError('unauthorized')
+        raise AuthError('unauthorized')
     if isinstance(result, dict):
-        if result.get('error'):
-            if str(result.get('error')) == 'validation_error':
+        if 'error' in result or ('ok' in result and 'status' in result):
+            if str(result.get('error') or '') == 'validation_error':
                 raise ValueError('validation_error')
-            raise Unauthorized('unauthorized')
-        return _sanitize(result)
-    raise Unauthorized('unauthorized')
+            if result.get('error') or ('ok' in result and 'status' in result):
+                raise AuthError('unauthorized')
+        return _sanitize(result, action)
+    raise AuthError('unauthorized')
 
 def _enrich(transport, user_id):
     try:
@@ -552,10 +576,30 @@ def _enrich(transport, user_id):
                 return transport
             except Exception:
                 t = {}
-                for k in ('call_db', 'call_service', 'action', 'path', 'headers', 'cookies', 'request', 'logic', 'logic_handle', 'handle_logic', 'call_logic', 'route_id', 'method'):
+                try:
+                    vars_obj = vars(transport)
+                    if isinstance(vars_obj, dict):
+                        t.update(vars_obj)
+                except Exception:
+                    pass
+                for k in ('call_db', 'call_service', 'action', 'path', 'headers', 'cookies', 'cookie', 'request', 'logic', 'logic_handle', 'handle_logic', 'call_logic', 'route_id', 'method', 'token', 'access_token', 'authorization', 'Authorization', 'auth', 'user', 'identity', 'session', 'context', 'meta', 'metadata', 'body', 'query', 'params', 'data'):
                     v = _safe_get(transport, k)
-                    if v is not None:
+                    if v is not None and k not in t:
                         t[k] = v
+                try:
+                    for k in dir(transport):
+                        if k.startswith('_'):
+                            continue
+                        if k in t:
+                            continue
+                        try:
+                            v = getattr(transport, k)
+                        except Exception:
+                            continue
+                        if callable(v) or isinstance(v, (str, int, float, bool, dict, list, tuple)):
+                            t[k] = v
+                except Exception:
+                    pass
                 t['user_id'] = uid
                 t['auth_user_id'] = uid
                 t['auth'] = {'user_id': uid}
@@ -594,7 +638,7 @@ def handle(*args, **kwargs):
             raise ValueError('validation_error')
         user_id = _resolve(inputs, transport)
         if user_id is None:
-            raise Unauthorized('unauthorized')
+            raise AuthError('unauthorized')
         user_id = int(user_id)
         strip_client_identity(inputs, transport)
         merged = _merged(inputs)
@@ -612,13 +656,15 @@ def handle(*args, **kwargs):
         cleaned['auth'] = {'user_id': user_id}
         enriched = _enrich(transport, user_id)
         result = _call_logic(cleaned, enriched)
-        return _unwrap_result(result)
-    except Unauthorized:
+        return _unwrap_result(result, action)
+    except AuthError:
         raise
     except ValueError:
         raise
     except Exception as exc:
+        if _is_auth_exc(exc):
+            raise AuthError('unauthorized')
         msg = str(exc).lower() if exc else ''
         if 'validation' in msg or 'valid' in msg:
             raise ValueError('validation_error')
-        raise Unauthorized('unauthorized')
+        raise AuthError('unauthorized')

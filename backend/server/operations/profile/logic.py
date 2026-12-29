@@ -5,8 +5,10 @@ import hmac
 import hashlib
 import time
 
-def _unauth():
-    return {'error': 'unauthorized', 'ok': False, 'status': 401}
+class AuthError(Exception):
+    pass
+
+Unauthorized = AuthError
 
 def _b64url_decode(segment):
     try:
@@ -354,7 +356,7 @@ def _unwrap(result):
             if 'id' in result or 'email' in result:
                 break
             unwrapped = False
-            for wrap_key in ('result', 'data', 'user', 'record', 'row', 'item'):
+            for wrap_key in ('ok', 'result', 'data', 'user', 'record', 'row', 'item'):
                 w = result.get(wrap_key)
                 if isinstance(w, dict):
                     result = w
@@ -380,7 +382,7 @@ def _call_db(transport, action_name, payload):
             return None
         result = fn('db/users', action_name, payload)
         result = _unwrap(result)
-        if not isinstance(result, dict) or result.get('error') or result.get('id') is None:
+        if not isinstance(result, dict) or result.get('error'):
             return None
         return result
     except Exception:
@@ -411,18 +413,20 @@ def handle(inputs, transport):
             raise ValueError('validation_error')
         user_id = _extract_user_id(inputs, transport)
         if user_id is None:
-            return _unauth()
+            raise AuthError('unauthorized')
+        user_id = int(user_id)
         if action == 'profile_me':
             db = _call_db(transport, 'get_user_by_id', {'id': int(user_id)})
-            if not isinstance(db, dict) or db.get('id') is None or db.get('email') is None:
-                return _unauth()
+            if not isinstance(db, dict) or db.get('email') is None:
+                raise AuthError('unauthorized')
             uid = _coerce_user_id(db.get('id'))
             if uid is None:
-                return _unauth()
+                uid = int(user_id)
             email = _str_or_none(db.get('email'))
             if not email:
-                return _unauth()
-            return {'age': _int_or_none(db.get('age')), 'email': email, 'first_name': _str_or_none(db.get('first_name')), 'last_name': _str_or_none(db.get('last_name')), 'nickname': _str_or_none(db.get('nickname')), 'profile_filled': bool(db['profile_filled']) if db.get('profile_filled') is not None else False, 'user_id': int(uid)}
+                raise AuthError('unauthorized')
+            age_val = _int_or_none(db.get('age'))
+            return {'age': int(age_val) if age_val is not None else None, 'email': str(email), 'first_name': _str_or_none(db.get('first_name')), 'last_name': _str_or_none(db.get('last_name')), 'nickname': _str_or_none(db.get('nickname')), 'profile_filled': bool(db['profile_filled']) if db.get('profile_filled') is not None else False, 'user_id': int(uid)}
         merged = _merged(inputs)
         age = merged.get('age')
         first_name = merged.get('first_name')
@@ -437,14 +441,22 @@ def handle(inputs, transport):
         if not isinstance(nickname, str) or not nickname.strip():
             raise ValueError('validation_error')
         db = _call_db(transport, 'update_profile', {'id': int(user_id), 'age': age, 'first_name': first_name, 'last_name': last_name, 'nickname': nickname})
-        if not isinstance(db, dict) or db.get('id') is None or db.get('email') is None:
-            return _unauth()
+        if not isinstance(db, dict) or db.get('email') is None or db.get('profile_filled') is None:
+            fetched = _call_db(transport, 'get_user_by_id', {'id': int(user_id)})
+            if isinstance(fetched, dict) and fetched.get('email') is not None:
+                merged_db = {}
+                if isinstance(db, dict):
+                    merged_db.update(db)
+                merged_db.update(fetched)
+                db = merged_db
+        if not isinstance(db, dict) or db.get('email') is None:
+            raise AuthError('unauthorized')
         uid = _coerce_user_id(db.get('id'))
         if uid is None:
             uid = int(user_id)
         email = _str_or_none(db.get('email'))
         if not email:
-            return _unauth()
+            raise AuthError('unauthorized')
         fn = _str_or_none(db.get('first_name')) or str(first_name)
         ln = _str_or_none(db.get('last_name')) or str(last_name)
         nn = _str_or_none(db.get('nickname')) or str(nickname)
@@ -452,11 +464,15 @@ def handle(inputs, transport):
         if age_out is None:
             age_out = int(age)
         pf = bool(db['profile_filled']) if db.get('profile_filled') is not None else True
-        return {'age': int(age_out), 'email': email, 'first_name': fn, 'last_name': ln, 'nickname': nn, 'profile_filled': pf, 'user_id': int(uid)}
+        return {'age': int(age_out), 'email': str(email), 'first_name': str(fn), 'last_name': str(ln), 'nickname': str(nn), 'profile_filled': bool(pf), 'user_id': int(uid)}
+    except AuthError:
+        raise
     except ValueError:
         raise
     except Exception as exc:
         msg = str(exc).lower() if exc else ''
         if 'valid' in msg:
             raise ValueError('validation_error')
-        return _unauth()
+        if 'auth' in msg or 'unauthor' in msg or 'token' in msg or 'permission' in msg:
+            raise AuthError('unauthorized')
+        raise ValueError('validation_error')

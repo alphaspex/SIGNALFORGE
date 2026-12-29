@@ -262,7 +262,16 @@
           "rules": []
         }
       ],
-      "rules": []
+      "rules": [
+        {
+          "route_id": "profile_me",
+          "rule": "profile_me: GET /api/profile/me auth=required; verify JWT (HS256, same os.environ secret fallback, identity claim(s) and exp validation as operations/auth token issuance) or use bridge-verified transport identity user_id/auth_user_id/auth.user_id/sub coerced to int; on missing/invalid/expired token raise AuthError before calling logic or db/users (zero db calls), framework maps AuthError to 401/403, never return {error,ok,status} envelope and never raise generic Exception/PermissionError (500); on success return single flat dict with exactly {age:int?,email:string,first_name:string?,last_name:string?,nickname:string?,profile_filled:bool,user_id:int} via db/users get_user_by_id {id:int}, never leak id/password_hash/created_at/updated_at."
+        },
+        {
+          "route_id": "profile_save",
+          "rule": "profile_save: POST /api/profile/save auth=required; same AuthError->401/403 verification as profile_me before any db call; validate inputs {age:int non-bool, first_name:string non-empty, last_name:string non-empty, nickname:string non-empty} else raise ValueError('validation_error') -> 400; on success call db/users update_profile {id:int,age,first_name,last_name,nickname} and return single flat dict with exactly {age:int,email:string,first_name:string,last_name:string,nickname:string,profile_filled:bool,user_id:int}, never leak id/password_hash/created_at/updated_at, never return tuple or error envelope."
+        }
+      ]
     },
     "dir": "server/operations/profile",
     "kind": "operations",
