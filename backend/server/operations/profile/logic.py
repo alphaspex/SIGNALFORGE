@@ -1,52 +1,39 @@
 """Profile operations: get/update user profile via db/users only."""
 
 
-def _coerce_int(v):
-    if isinstance(v, bool):
+class ApiError(Exception):
+    def __init__(self, message, status):
+        super().__init__(message)
+        self.message = message
+        self.error = message
+        self.status = status
+        self.status_code = status
+
+
+def _int(v):
+    if v is None or isinstance(v, bool):
         return None
     if isinstance(v, int):
         return v
     if isinstance(v, float) and v.is_integer():
         return int(v)
     if isinstance(v, str):
-        s = v.strip()
         try:
-            return int(s)
+            return int(v.strip())
         except Exception:
-            try:
-                f = float(s)
-                return int(f) if f.is_integer() else None
-            except Exception:
-                return None
+            return None
     return None
 
 
-def _coerce_str(v):
+def _str(v):
     if v is None:
         return None
-    if isinstance(v, str):
-        return v
-    if isinstance(v, bool):
-        return None
-    if isinstance(v, (int, float)):
-        return str(v)
-    return None
-
-
-def _not_found():
-    return {"error": "user_not_found", "status": 404}
-
-
-def _is_not_found_msg(msg):
-    s = str(msg).lower()
-    return "user_not_found" in s or "not_found" in s or "not found" in s
+    return v if isinstance(v, str) else str(v)
 
 
 def _unwrap(result):
     if isinstance(result, (list, tuple)):
-        if not result:
-            return None
-        result = result[0]
+        result = result[0] if result else None
     if isinstance(result, dict):
         for k in ("user", "record", "result", "data", "row"):
             inner = result.get(k)
@@ -57,112 +44,95 @@ def _unwrap(result):
     return result
 
 
-def _record_or_error(result):
+def _record(result):
     result = _unwrap(result)
     if result is None or result == {} or result == []:
-        return None, _not_found()
-    if isinstance(result, dict):
-        err = result.get("error")
-        if err:
-            if _is_not_found_msg(err) or result.get("status") == 404:
-                return None, _not_found()
-            if not any(k in result for k in ("first_name", "last_name", "nickname", "age", "profile_completed", "id")):
-                return None, {"error": "internal_error", "status": 500}
-        return result, None
-    return None, _not_found()
+        raise ApiError("user_not_found", 404)
+    if isinstance(result, dict) and result.get("error"):
+        msg = str(result.get("error")).lower()
+        if "not_found" in msg or "not found" in msg or result.get("status") == 404 or result.get("status_code") == 404:
+            raise ApiError("user_not_found", 404)
+        if not any(k in result for k in ("age", "first_name", "last_name", "nickname", "profile_completed", "id")):
+            raise ApiError(str(result.get("error")), int(result.get("status") or result.get("status_code") or 500))
+    if not isinstance(result, dict):
+        raise ApiError("user_not_found", 404)
+    return result
 
 
-def _out(record, force_completed=False, fallback=None):
-    record = _unwrap(record) if isinstance(record, dict) else {}
-    if not isinstance(record, dict):
-        record = {}
-    fallback = fallback or {}
-
-    def pick(key, coercer):
-        v = record.get(key)
-        if v is None:
-            v = fallback.get(key)
-        return coercer(v)
-
-    if force_completed:
-        completed = True
-    elif record.get("profile_completed") is not None:
-        completed = bool(record.get("profile_completed"))
-    else:
-        completed = bool(fallback.get("profile_completed", False))
+def _out(record, force_completed=False):
+    completed = True if force_completed else bool(record.get("profile_completed", False))
     return {
-        "age": pick("age", _coerce_int),
-        "first_name": pick("first_name", _coerce_str),
-        "last_name": pick("last_name", _coerce_str),
-        "nickname": pick("nickname", _coerce_str),
-        "profile_completed": completed,
+        "age": _int(record.get("age")),
+        "first_name": _str(record.get("first_name")),
+        "last_name": _str(record.get("last_name")),
+        "nickname": _str(record.get("nickname")),
+        "profile_completed": bool(completed),
     }
 
 
-def _call(call_db, action, payload):
+def _call(transport, action, payload):
+    call_db = transport.get("call_db")
+    if not callable(call_db):
+        raise ApiError("db unavailable", 500)
     try:
-        return call_db("users", action, payload), None
+        return call_db("users", action, payload)
+    except ApiError:
+        raise
     except LookupError:
-        return None, _not_found()
+        raise ApiError("user_not_found", 404)
     except Exception as exc:
-        if _is_not_found_msg(exc):
-            return None, _not_found()
-        return None, {"error": "internal_error", "status": 500}
+        msg = str(exc).lower()
+        if "not_found" in msg or "not found" in msg or "user_not_found" in msg:
+            raise ApiError("user_not_found", 404)
+        status = getattr(exc, "status", None) or getattr(exc, "status_code", None)
+        raise ApiError(str(exc) or "internal_error", int(status) if status else 500)
 
 
-def _subject_id(inputs, transport):
+def _user_id(inputs, transport):
+    uid = _int(inputs.get("user_id"))
+    if uid is not None:
+        return uid
     for src in (inputs, transport):
-        if not isinstance(src, dict):
-            continue
-        for k in ("auth_user_id", "token_subject", "authenticated_user_id", "subject", "_auth_user_id"):
-            if src.get(k) is not None:
-                return _coerce_int(src.get(k))
-        auth = src.get("auth")
-        if isinstance(auth, dict):
-            for k in ("user_id", "sub", "id", "subject"):
-                if auth.get(k) is not None:
-                    return _coerce_int(auth.get(k))
+        if isinstance(src, dict):
+            for k in ("auth_user_id", "token_subject", "authenticated_user_id", "subject"):
+                if src.get(k) is not None:
+                    return _int(src.get(k))
+            auth = src.get("auth")
+            if isinstance(auth, dict):
+                for k in ("user_id", "sub", "id", "subject"):
+                    if auth.get(k) is not None:
+                        return _int(auth.get(k))
     return None
 
 
 def handle(inputs, transport):
     inputs = inputs or {}
     transport = transport or {}
-    if transport.get("authenticated") is False or inputs.get("authenticated") is False:
-        return {"error": "unauthorized", "status": 401}
     action = inputs.get("action") or inputs.get("_action") or transport.get("action") or transport.get("_action")
     if not action:
         action = "update_profile" if any(k in inputs for k in ("age", "first_name", "last_name", "nickname")) else "get_profile"
-    user_id = _coerce_int(inputs.get("user_id"))
+    user_id = _user_id(inputs, transport)
     if user_id is None:
-        user_id = _subject_id(inputs, transport)
-    if user_id is None:
-        return {"error": "invalid user_id", "status": 400}
-    call_db = transport.get("call_db")
-    if not callable(call_db):
-        return {"error": "db unavailable", "status": 500}
+        raise ApiError("invalid user_id", 400)
     if action == "get_profile":
-        result, err = _call(call_db, "get_user_by_id", {"id": user_id})
-        if err:
-            return err
-        record, err = _record_or_error(result)
-        if err:
-            return err
+        record = _record(_call(transport, "get_user_by_id", {"id": user_id}))
         return _out(record)
     if action == "update_profile":
-        age = _coerce_int(inputs.get("age"))
-        first_name = inputs.get("first_name")
-        last_name = inputs.get("last_name")
-        nickname = inputs.get("nickname")
-        if age is None or not isinstance(first_name, str) or not first_name.strip() or not isinstance(last_name, str) or not last_name.strip() or not isinstance(nickname, str) or not nickname.strip():
-            return {"error": "invalid profile fields", "status": 400}
-        first_name, last_name, nickname = first_name.strip(), last_name.strip(), nickname.strip()
-        result, err = _call(call_db, "update_profile", {"id": user_id, "first_name": first_name, "last_name": last_name, "nickname": nickname, "age": age, "profile_completed": True})
-        if err:
-            return err
-        record, err = _record_or_error(result)
-        if err:
-            return err
-        fallback = {"age": age, "first_name": first_name, "last_name": last_name, "nickname": nickname}
-        return _out(record, force_completed=True, fallback=fallback)
-    return {"error": "unknown action", "status": 400}
+        age = _int(inputs.get("age"))
+        first_name, last_name, nickname = inputs.get("first_name"), inputs.get("last_name"), inputs.get("nickname")
+        if age is None or not isinstance(first_name, str) or not isinstance(last_name, str) or not isinstance(nickname, str):
+            raise ApiError("invalid profile fields", 400)
+        payload = {"id": user_id, "age": age, "first_name": first_name, "last_name": last_name, "nickname": nickname, "profile_completed": True}
+        record = _record(_call(transport, "update_profile", payload))
+        out = _out(record, force_completed=True)
+        # Fill any missing fields from validated inputs, keep exactly 5 keys
+        if out["age"] is None:
+            out["age"] = age
+        if out["first_name"] is None:
+            out["first_name"] = first_name
+        if out["last_name"] is None:
+            out["last_name"] = last_name
+        if out["nickname"] is None:
+            out["nickname"] = nickname
+        return out
+    raise ApiError("unknown action", 400)

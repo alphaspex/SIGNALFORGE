@@ -2,6 +2,7 @@ import os
 from datetime import datetime, timezone
 
 COLS = ["id", "email", "password_hash", "first_name", "last_name", "age", "nickname", "profile_completed", "created_at", "updated_at"]
+PW_COLS = ["email", "id", "password_hash", "profile_completed", "updated_at"]
 SCHEMA = "CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, profile_completed BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
 RETURNING = "id, email, password_hash, first_name, last_name, age, nickname, profile_completed, COALESCE(created_at, updated_at, NOW()) AS created_at, COALESCE(updated_at, created_at, NOW()) AS updated_at"
 
@@ -30,11 +31,19 @@ def _bool(v):
     return bool(v)
 
 
-def _get(row, key):
+def _get(row, key, cols=COLS):
     if isinstance(row, dict):
         return row.get(key)
-    i = COLS.index(key)
+    i = cols.index(key)
     return row[i] if i < len(row) else None
+
+
+def _s(v):
+    return str(v) if v is not None else ""
+
+
+def _sn(v):
+    return str(v) if v is not None else None
 
 
 def _row_to_user(row):
@@ -46,17 +55,32 @@ def _row_to_user(row):
         created = updated
     if updated is None:
         updated = created
+    uid = _get(row, "id")
+    age = _get(row, "age")
     return {
-        "id": int(_get(row, "id")) if _get(row, "id") is not None else 0,
-        "email": str(_get(row, "email")) if _get(row, "email") is not None else "",
-        "password_hash": str(_get(row, "password_hash")) if _get(row, "password_hash") is not None else "",
-        "first_name": str(_get(row, "first_name")) if _get(row, "first_name") is not None else None,
-        "last_name": str(_get(row, "last_name")) if _get(row, "last_name") is not None else None,
-        "age": int(_get(row, "age")) if _get(row, "age") is not None else None,
-        "nickname": str(_get(row, "nickname")) if _get(row, "nickname") is not None else None,
+        "id": int(uid) if uid is not None else 0,
+        "email": _s(_get(row, "email")),
+        "password_hash": _s(_get(row, "password_hash")),
+        "first_name": _sn(_get(row, "first_name")),
+        "last_name": _sn(_get(row, "last_name")),
+        "age": int(age) if age is not None else None,
+        "nickname": _sn(_get(row, "nickname")),
         "profile_completed": _bool(_get(row, "profile_completed")),
         "created_at": _ts(created),
         "updated_at": _ts(updated),
+    }
+
+
+def _row_to_pw(row):
+    if not row:
+        raise LookupError("user_not_found")
+    uid = _get(row, "id", PW_COLS)
+    return {
+        "email": _s(_get(row, "email", PW_COLS)),
+        "id": int(uid) if uid is not None else 0,
+        "password_hash": _s(_get(row, "password_hash", PW_COLS)),
+        "profile_completed": _bool(_get(row, "profile_completed", PW_COLS)),
+        "updated_at": _ts(_get(row, "updated_at", PW_COLS)),
     }
 
 
@@ -108,13 +132,6 @@ def handle(inputs, transport=None):
     try:
         cur = _cursor(conn)
         cur.execute(SCHEMA)
-        try:
-            cur.execute("UPDATE users SET created_at=COALESCE(created_at, updated_at, NOW()) WHERE created_at IS NULL")
-            cur.execute("UPDATE users SET updated_at=COALESCE(updated_at, created_at, NOW()) WHERE updated_at IS NULL")
-        except Exception:
-            conn.rollback()
-            cur = _cursor(conn)
-            cur.execute(SCHEMA)
         conn.commit()
         if action == "create_user":
             try:
@@ -131,40 +148,31 @@ def handle(inputs, transport=None):
             cur.execute(f"SELECT {RETURNING} FROM users WHERE email=%s", (inputs.get("email"),))
             row = cur.fetchone()
             conn.commit()
-            if not row:
-                raise LookupError("user_not_found")
             return _row_to_user(row)
         if action == "get_user_by_id":
             cur.execute(f"SELECT {RETURNING} FROM users WHERE id=%s", (inputs.get("id"),))
             row = cur.fetchone()
             conn.commit()
-            if not row:
-                raise LookupError("user_not_found")
             return _row_to_user(row)
         if action == "update_profile":
             pc_in = inputs.get("profile_completed")
-            pc = True if pc_in is None else _bool(pc_in)
-            cur.execute(f"UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=%s, created_at=COALESCE(created_at, updated_at, NOW()), updated_at=NOW() WHERE id=%s RETURNING {RETURNING}", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), pc, inputs.get("id")))
+            pc = None if pc_in is None else _bool(pc_in)
+            cur.execute(f"UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=COALESCE(%s,profile_completed), created_at=COALESCE(created_at,updated_at,NOW()), updated_at=NOW() WHERE id=%s RETURNING {RETURNING}", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), pc, inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
-            if not row:
-                raise LookupError("user_not_found")
             return _row_to_user(row)
         if action == "update_password_hash":
-            cur.execute("UPDATE users SET password_hash=%s, updated_at=NOW() WHERE id=%s RETURNING email, id, password_hash, profile_completed, COALESCE(updated_at, created_at, NOW()) AS updated_at", (inputs.get("password_hash"), inputs.get("id")))
+            cur.execute("UPDATE users SET password_hash=%s, updated_at=NOW() WHERE id=%s RETURNING email, id, password_hash, profile_completed, COALESCE(updated_at,created_at,NOW()) AS updated_at", (inputs.get("password_hash"), inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
-            if not row:
-                raise LookupError("user_not_found")
-            if isinstance(row, dict):
-                g = row.get
-                return {"email": str(g("email")) if g("email") is not None else "", "id": int(g("id")) if g("id") is not None else 0, "password_hash": str(g("password_hash")) if g("password_hash") is not None else "", "profile_completed": _bool(g("profile_completed")), "updated_at": _ts(g("updated_at"))}
-            return {"email": str(row[0]) if row[0] is not None else "", "id": int(row[1]) if row[1] is not None else 0, "password_hash": str(row[2]) if row[2] is not None else "", "profile_completed": _bool(row[3]), "updated_at": _ts(row[4])}
+            return _row_to_pw(row)
         if action == "delete_user":
             cur.execute("DELETE FROM users WHERE id=%s RETURNING id", (inputs.get("id"),))
             row = cur.fetchone()
             conn.commit()
-            return {"deleted": bool(row), "id": int(inputs.get("id") or 0)}
+            rid = _get(row, "id") if row else None
+            uid = rid if rid is not None else inputs.get("id")
+            return {"deleted": bool(row), "id": int(uid) if uid is not None else 0}
         raise ValueError(f"unknown_action:{action}")
     except Exception:
         try:
