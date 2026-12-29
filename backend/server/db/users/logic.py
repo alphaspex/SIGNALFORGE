@@ -1,11 +1,46 @@
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 
-COLS = "id,email,password_hash,first_name,last_name,age,nickname,profile_completed,created_at,updated_at"
+COLS = ["id", "email", "password_hash", "first_name", "last_name", "age", "nickname", "profile_completed", "created_at", "updated_at"]
+COLS_SQL = ",".join(COLS)
+SCHEMA = "CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, profile_completed BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
 
 
-def _now():
-    return datetime.now(timezone.utc).isoformat()
+def _not_found_user():
+    return {"id": None, "email": None, "password_hash": None, "first_name": None, "last_name": None, "age": None, "nickname": None, "profile_completed": False, "created_at": None, "updated_at": None}
+
+
+def _ts(v):
+    if v is None:
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def _bool(v):
+    if isinstance(v, str):
+        return v.strip().lower() in ("true", "t", "1", "yes", "y")
+    return bool(v) if v is not None else False
+
+
+def _row_to_user(row):
+    if not row:
+        return _not_found_user()
+    if isinstance(row, dict):
+        g = row.get
+    else:
+        g = lambda k, d=None: row[COLS.index(k)] if COLS.index(k) < len(row) else d
+    return {
+        "id": int(g("id")) if g("id") is not None else None,
+        "email": str(g("email")) if g("email") is not None else None,
+        "password_hash": str(g("password_hash")) if g("password_hash") is not None else None,
+        "first_name": str(g("first_name")) if g("first_name") is not None else None,
+        "last_name": str(g("last_name")) if g("last_name") is not None else None,
+        "age": int(g("age")) if g("age") is not None else None,
+        "nickname": str(g("nickname")) if g("nickname") is not None else None,
+        "profile_completed": _bool(g("profile_completed")),
+        "created_at": _ts(g("created_at")),
+        "updated_at": _ts(g("updated_at")),
+    }
 
 
 def _connect():
@@ -13,23 +48,23 @@ def _connect():
     if not url:
         raise RuntimeError("DATABASE_URL not set")
     try:
-        import psycopg2
+        import psycopg
     except ImportError:
-        import psycopg as psycopg2
-    return psycopg2.connect(url)
+        import psycopg2 as psycopg
+    return psycopg.connect(url)
 
 
-def _init(cur):
-    cur.execute("CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, profile_completed BOOLEAN NOT NULL DEFAULT FALSE, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
-    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)")
-
-
-def _user(row):
-    if not row:
-        return None
-    if isinstance(row, dict):
-        return {"id": int(row["id"]), "email": row["email"], "password_hash": row["password_hash"], "first_name": row.get("first_name"), "last_name": row.get("last_name"), "age": row.get("age"), "nickname": row.get("nickname"), "profile_completed": bool(row["profile_completed"]), "created_at": row["created_at"], "updated_at": row["updated_at"]}
-    return {"id": int(row[0]), "email": row[1], "password_hash": row[2], "first_name": row[3], "last_name": row[4], "age": row[5], "nickname": row[6], "profile_completed": bool(row[7]), "created_at": row[8], "updated_at": row[9]}
+def _cursor(conn):
+    try:
+        from psycopg.rows import dict_row
+        return conn.cursor(row_factory=dict_row)
+    except Exception:
+        pass
+    try:
+        import psycopg2.extras
+        return conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    except Exception:
+        return conn.cursor()
 
 
 def _action(inputs, transport):
@@ -42,78 +77,67 @@ def _action(inputs, transport):
     return None
 
 
+def _is_unique(e):
+    s = (type(e).__name__ + " " + str(e)).lower()
+    return "unique" in s or "duplicate" in s or "integrityerror" in s or "uniqueviolation" in s
+
+
 def handle(inputs, transport=None):
     inputs = inputs or {}
     action = _action(inputs, transport)
     if not action:
-        return {"error": "missing_action"}
+        raise ValueError("missing_action")
+    conn = _connect()
     try:
-        conn = _connect()
-    except Exception as e:
-        return {"error": str(e)}
-    try:
-        cur = conn.cursor()
-        _init(cur)
+        cur = _cursor(conn)
+        cur.execute(SCHEMA)
+        conn.commit()
         if action == "create_user":
-            if not inputs.get("email") or not inputs.get("password_hash"):
-                return {"error": "missing_required_field"}
-            now = _now()
             try:
-                cur.execute(f"INSERT INTO users (email,password_hash,first_name,last_name,age,nickname,profile_completed,created_at,updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING {COLS}", (inputs["email"], inputs["password_hash"], inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), bool(inputs.get("profile_completed", False)), now, now))
+                cur.execute("INSERT INTO users (email,password_hash,first_name,last_name,age,nickname,profile_completed) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *", (inputs.get("email"), inputs.get("password_hash"), inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), _bool(inputs.get("profile_completed", False))))
             except Exception as e:
                 conn.rollback()
-                if "unique" in str(e).lower() or "duplicate" in str(e).lower():
-                    return {"error": "duplicate_email"}
+                if _is_unique(e):
+                    return _not_found_user()
                 raise
             row = cur.fetchone()
             conn.commit()
-            return _user(row)
+            return _row_to_user(row)
         if action == "get_user_by_email":
-            cur.execute(f"SELECT {COLS} FROM users WHERE email=%s", (inputs.get("email"),))
+            cur.execute(f"SELECT {COLS_SQL} FROM users WHERE email=%s", (inputs.get("email"),))
             row = cur.fetchone()
             conn.commit()
-            return _user(row) or {"error": "not_found"}
+            return _row_to_user(row) if row else _not_found_user()
         if action == "get_user_by_id":
-            cur.execute(f"SELECT {COLS} FROM users WHERE id=%s", (inputs.get("id"),))
+            cur.execute(f"SELECT {COLS_SQL} FROM users WHERE id=%s", (inputs.get("id"),))
             row = cur.fetchone()
             conn.commit()
-            return _user(row) or {"error": "not_found"}
+            return _row_to_user(row) if row else _not_found_user()
         if action == "update_profile":
-            if inputs.get("id") is None:
-                return {"error": "missing_required_field"}
-            fields, vals = [], []
-            for k in ("first_name", "last_name", "age", "nickname", "profile_completed"):
-                if k in inputs and inputs[k] is not None:
-                    fields.append(f"{k}=%s")
-                    vals.append(bool(inputs[k]) if k == "profile_completed" else inputs[k])
-            fields.append("updated_at=%s")
-            vals.append(_now())
-            vals.append(inputs["id"])
-            cur.execute(f"UPDATE users SET {','.join(fields)} WHERE id=%s RETURNING {COLS}", tuple(vals))
+            cur.execute("UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=COALESCE(%s,profile_completed), updated_at=NOW() WHERE id=%s RETURNING *", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), inputs.get("profile_completed"), inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
-            return _user(row) or {"error": "not_found"}
+            return _row_to_user(row) if row else _not_found_user()
         if action == "update_password_hash":
-            cur.execute("UPDATE users SET password_hash=%s,updated_at=%s WHERE id=%s RETURNING email,id,password_hash,profile_completed,updated_at", (inputs.get("password_hash"), _now(), inputs.get("id")))
+            cur.execute("UPDATE users SET password_hash=%s, updated_at=NOW() WHERE id=%s RETURNING *", (inputs.get("password_hash"), inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
             if not row:
-                return {"error": "not_found"}
-            if isinstance(row, dict):
-                return {"email": row["email"], "id": int(row["id"]), "password_hash": row["password_hash"], "profile_completed": bool(row["profile_completed"]), "updated_at": row["updated_at"]}
-            return {"email": row[0], "id": int(row[1]), "password_hash": row[2], "profile_completed": bool(row[3]), "updated_at": row[4]}
+                return {"email": None, "id": None, "password_hash": None, "profile_completed": False, "updated_at": None}
+            u = _row_to_user(row)
+            return {"email": u["email"], "id": u["id"], "password_hash": u["password_hash"], "profile_completed": u["profile_completed"], "updated_at": u["updated_at"]}
         if action == "delete_user":
             cur.execute("DELETE FROM users WHERE id=%s RETURNING id", (inputs.get("id"),))
             row = cur.fetchone()
             conn.commit()
             return {"deleted": bool(row), "id": int(inputs.get("id") or 0)}
-        return {"error": "unknown_action"}
-    except Exception as e:
+        raise ValueError(f"unknown_action:{action}")
+    except Exception:
         try:
             conn.rollback()
         except Exception:
             pass
-        return {"error": str(e)}
+        raise
     finally:
         try:
             conn.close()

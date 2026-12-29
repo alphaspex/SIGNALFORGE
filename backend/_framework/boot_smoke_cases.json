@@ -16,17 +16,60 @@
           "updated_at"
         ],
         "inputs": {
-          "action": "create_user",
           "age": 30,
           "email": "smoke@example.com",
           "first_name": "Smoke",
           "last_name": "Test",
-          "nickname": "smokey",
-          "password_hash": "hashed_dummy_value"
+          "nickname": "smoke",
+          "password_hash": "hashed_pw"
         },
         "mock_db": {},
         "mock_services": {},
         "name": "create_user_smoke",
+        "skip_external_network": true
+      },
+      {
+        "action": "get_user_by_email",
+        "expected_keys": [
+          "age",
+          "created_at",
+          "email",
+          "first_name",
+          "id",
+          "last_name",
+          "nickname",
+          "password_hash",
+          "profile_completed",
+          "updated_at"
+        ],
+        "inputs": {
+          "email": "missing_smoke@example.com"
+        },
+        "mock_db": {},
+        "mock_services": {},
+        "name": "get_user_by_email_not_found_sentinel",
+        "skip_external_network": true
+      },
+      {
+        "action": "get_user_by_id",
+        "expected_keys": [
+          "age",
+          "created_at",
+          "email",
+          "first_name",
+          "id",
+          "last_name",
+          "nickname",
+          "password_hash",
+          "profile_completed",
+          "updated_at"
+        ],
+        "inputs": {
+          "id": 1
+        },
+        "mock_db": {},
+        "mock_services": {},
+        "name": "get_user_by_id_smoke",
         "skip_external_network": true
       }
     ],
@@ -191,6 +234,6 @@
       }
     ]
   },
-  "updated_at": "2026-12-29T16:14:18.709Z",
+  "updated_at": "2026-12-29T16:31:37.860Z",
   "version": 1
 }

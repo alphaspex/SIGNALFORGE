@@ -31,7 +31,7 @@ import core
 import smoke_runner
 import test_driver
 from server_engine import ServerEngine
-_TK_BAKED_ALLOWED_ORIGINS = []
+_TK_BAKED_ALLOWED_ORIGINS = ['https://signalforge-vlhd.onrender.com']
 
 def _tk_allowed_origins():
     origins = set(_TK_BAKED_ALLOWED_ORIGINS)
