@@ -4,28 +4,37 @@ from datetime import datetime, timezone
 COLS = ["id", "email", "password_hash", "first_name", "last_name", "age", "nickname", "profile_completed", "created_at", "updated_at"]
 SCHEMA = "CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, profile_completed BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
 RETURNING = "id, email, password_hash, first_name, last_name, age, nickname, profile_completed, COALESCE(created_at, updated_at, NOW()) AS created_at, COALESCE(updated_at, created_at, NOW()) AS updated_at"
-SELECT_COLS = RETURNING
 
 
 def _ts(v):
     if v is None:
         return datetime.now(timezone.utc).isoformat()
-    if hasattr(v, "isoformat"):
+    if isinstance(v, datetime):
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
         return v.isoformat()
+    if hasattr(v, "isoformat"):
+        try:
+            return v.isoformat()
+        except Exception:
+            pass
     s = str(v)
-    return s if s else datetime.now(timezone.utc).isoformat()
+    return s if s.strip() else datetime.now(timezone.utc).isoformat()
 
 
 def _bool(v):
+    if v is None:
+        return False
     if isinstance(v, str):
         return v.strip().lower() in ("true", "t", "1", "yes", "y")
-    return bool(v) if v is not None else False
+    return bool(v)
 
 
 def _get(row, key):
     if isinstance(row, dict):
         return row.get(key)
-    return row[COLS.index(key)] if COLS.index(key) < len(row) else None
+    i = COLS.index(key)
+    return row[i] if i < len(row) else None
 
 
 def _row_to_user(row):
@@ -109,7 +118,7 @@ def handle(inputs, transport=None):
         conn.commit()
         if action == "create_user":
             try:
-                cur.execute(f"INSERT INTO users (email,password_hash,first_name,last_name,age,nickname) VALUES (%s,%s,%s,%s,%s,%s) RETURNING {RETURNING}", (inputs.get("email"), inputs.get("password_hash"), inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname")))
+                cur.execute(f"INSERT INTO users(email,password_hash,first_name,last_name,nickname,age,profile_completed,created_at,updated_at) VALUES(%s,%s,%s,%s,%s,%s,false,NOW(),NOW()) RETURNING {RETURNING}", (inputs.get("email"), inputs.get("password_hash"), inputs.get("first_name"), inputs.get("last_name"), inputs.get("nickname"), inputs.get("age")))
             except Exception as e:
                 conn.rollback()
                 if _is_unique(e):
@@ -119,21 +128,23 @@ def handle(inputs, transport=None):
             conn.commit()
             return _row_to_user(row)
         if action == "get_user_by_email":
-            cur.execute(f"SELECT {SELECT_COLS} FROM users WHERE email=%s", (inputs.get("email"),))
+            cur.execute(f"SELECT {RETURNING} FROM users WHERE email=%s", (inputs.get("email"),))
             row = cur.fetchone()
             conn.commit()
             if not row:
                 raise LookupError("user_not_found")
             return _row_to_user(row)
         if action == "get_user_by_id":
-            cur.execute(f"SELECT {SELECT_COLS} FROM users WHERE id=%s", (inputs.get("id"),))
+            cur.execute(f"SELECT {RETURNING} FROM users WHERE id=%s", (inputs.get("id"),))
             row = cur.fetchone()
             conn.commit()
             if not row:
                 raise LookupError("user_not_found")
             return _row_to_user(row)
         if action == "update_profile":
-            cur.execute(f"UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=COALESCE(%s,profile_completed), created_at=COALESCE(created_at, updated_at, NOW()), updated_at=NOW() WHERE id=%s RETURNING {RETURNING}", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), inputs.get("profile_completed"), inputs.get("id")))
+            pc_in = inputs.get("profile_completed")
+            pc = True if pc_in is None else _bool(pc_in)
+            cur.execute(f"UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=%s, created_at=COALESCE(created_at, updated_at, NOW()), updated_at=NOW() WHERE id=%s RETURNING {RETURNING}", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), pc, inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
             if not row:
