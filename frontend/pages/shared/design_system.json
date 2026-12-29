@@ -81,7 +81,6 @@
       "emits": {}
     }
   },
-  "updated_at": "2026-12-29T19:09:53.296Z",
   "layout_blueprint": {
     "shell_type": "CSS-Grid",
     "shell_tag": "sh-app-shell",
@@ -122,5 +121,6 @@
       "page-main",
       "page-actions"
     ]
-  }
+  },
+  "updated_at": "2026-12-29T19:15:10.011Z"
 }

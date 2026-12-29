@@ -2,7 +2,6 @@ import datetime
 import os
 import sqlite3
 
-
 def _connect():
     url = os.environ.get("DATABASE_URL")
     if url:
@@ -11,7 +10,6 @@ def _connect():
     conn = sqlite3.connect("/tmp/users.db")
     conn.row_factory = sqlite3.Row
     return conn, "lite"
-
 
 def _ensure(conn, kind):
     cur = conn.cursor()
@@ -22,10 +20,8 @@ def _ensure(conn, kind):
     conn.commit()
     cur.close()
 
-
-def _row(d):
-    return {"id": d[0], "email": d[1], "password_hash": d[2], "created_at": d[3]}
-
+def _row(r):
+    return {"id": r[0], "email": r[1], "password_hash": r[2], "created_at": r[3]}
 
 def handle(inputs, transport):
     inputs = inputs or {}
@@ -51,7 +47,7 @@ def handle(inputs, transport):
                 cur.execute("INSERT INTO users (email, password_hash, created_at) VALUES (?, ?, ?)", (email, pw, now))
                 nid = cur.lastrowid
             conn.commit()
-            return {"email": email, "id": nid}
+            return {"id": nid, "email": email}
         if action == "get_by_email":
             cur.execute(f"SELECT id, email, password_hash, created_at FROM users WHERE email = {ph}", (inputs["email"],))
             r = cur.fetchone()

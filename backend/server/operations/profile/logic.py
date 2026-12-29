@@ -1,8 +1,8 @@
 """operations/profile logic: auth-bound get/save via db/profiles."""
 
-def _explicit_auth_uid(transport):
+def _auth_uid(transport):
     t = transport or {}
-    for k in ("auth_user_id", "user_id", "authUserId"):
+    for k in ("auth_user_id", "user_id"):
         if t.get(k) is not None:
             return t[k]
     auth = t.get("auth")
@@ -17,40 +17,31 @@ def _explicit_auth_uid(transport):
                 return token[k]
     return None
 
-def _resolve_uid(inputs, transport):
-    explicit = _explicit_auth_uid(transport)
-    if explicit is not None:
-        try:
-            explicit = int(explicit)
-        except (TypeError, ValueError):
-            return None, {"error": "unauthorized", "status": 401}
-        req_uid = (inputs or {}).get("user_id")
-        if req_uid is not None:
-            try:
-                req_uid = int(req_uid)
-            except (TypeError, ValueError):
-                return None, {"error": "forbidden", "status": 403}
-            if req_uid != explicit:
-                return None, {"error": "forbidden", "status": 403}
-        return explicit, None
-    fallback = (inputs or {}).get("user_id")
-    if fallback is None:
+def _resolve(inputs, transport):
+    a = _auth_uid(transport)
+    if a is None:
         return None, {"error": "unauthorized", "status": 401}
     try:
-        return int(fallback), None
+        a = int(a)
     except (TypeError, ValueError):
         return None, {"error": "unauthorized", "status": 401}
+    r = (inputs or {}).get("user_id")
+    if r is None:
+        return None, {"error": "forbidden", "status": 403}
+    try:
+        r = int(r)
+    except (TypeError, ValueError):
+        return None, {"error": "forbidden", "status": 403}
+    if r != a:
+        return None, {"error": "forbidden", "status": 403}
+    return a, None
 
-def _is_completed(profile):
-    p = profile or {}
-    fn = p.get("first_name")
-    ln = p.get("last_name")
-    nn = p.get("nickname")
-    age = p.get("age")
-    return bool(fn and ln and nn and age is not None and str(age) != "")
+def _is_completed(p):
+    p = p or {}
+    return bool(p.get("first_name") and p.get("last_name") and p.get("nickname") and p.get("age") is not None and str(p.get("age")) != "")
 
 def _profile_get(inputs, transport):
-    uid, err = _resolve_uid(inputs, transport)
+    uid, err = _resolve(inputs, transport)
     if err:
         return err
     call_db = (transport or {}).get("call_db")
@@ -62,24 +53,31 @@ def _profile_get(inputs, transport):
     return {"first_name": p.get("first_name"), "last_name": p.get("last_name"), "age": p.get("age"), "nickname": p.get("nickname"), "is_completed": bool(p.get("is_completed", _is_completed(p)))}
 
 def _profile_save(inputs, transport):
-    uid, err = _resolve_uid(inputs, transport)
+    uid, err = _resolve(inputs, transport)
     if err:
         return err
-    payload = {"user_id": uid, "first_name": (inputs or {}).get("first_name"), "last_name": (inputs or {}).get("last_name"), "age": (inputs or {}).get("age"), "nickname": (inputs or {}).get("nickname")}
+    age = (inputs or {}).get("age")
+    if age is not None and not isinstance(age, int):
+        if isinstance(age, bool):
+            return {"error": "invalid_age", "status": 400}
+        try:
+            age = int(age)
+        except (TypeError, ValueError):
+            return {"error": "invalid_age", "status": 400}
+    payload = {"user_id": uid, "first_name": (inputs or {}).get("first_name"), "last_name": (inputs or {}).get("last_name"), "age": age, "nickname": (inputs or {}).get("nickname")}
     call_db = (transport or {}).get("call_db")
     res = call_db("profiles", "upsert_profile", payload) if call_db else None
     res = res or {}
     profile = res.get("profile") or {k: v for k, v in payload.items() if v is not None}
-    completed = _is_completed(profile)
-    return {"is_completed": completed, "profile": profile}
+    completed = res.get("is_completed", _is_completed(profile))
+    return {"profile": profile, "is_completed": bool(completed)}
 
 def handle(inputs, transport):
     inputs = inputs or {}
     transport = transport or {}
     action = inputs.get("action") or transport.get("action")
     if action not in ("profile_get", "profile_save"):
-        keys = set(inputs.keys())
-        if {"first_name", "last_name", "nickname", "age"} & keys:
+        if {"first_name", "last_name", "nickname", "age"} & set(inputs.keys()):
             action = "profile_save"
         else:
             action = "profile_get"

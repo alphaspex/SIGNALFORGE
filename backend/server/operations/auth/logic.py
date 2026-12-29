@@ -4,17 +4,18 @@ import hmac
 import json
 import os
 import re
+import time
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 def _secret():
-    return os.environ.get("SECRET_KEY") or os.environ.get("JWT_SECRET") or "dev-fallback-secret"
+    return os.environ.get("JWT_SECRET") or os.environ.get("SECRET_KEY") or "dev-fallback-secret"
 
 def _validate(email, password):
     if not email or not EMAIL_RE.match(email):
         raise ValueError("invalid email")
-    if not password or len(password) < 1:
-        raise ValueError("invalid password")
+    if not password or len(password) < 8:
+        raise ValueError("password must be at least 8 characters")
 
 def _hash_password(pw):
     salt = os.urandom(16).hex()
@@ -22,10 +23,10 @@ def _hash_password(pw):
     return f"pbkdf2_sha256$100000${salt}${dk.hex()}"
 
 def _verify_password(pw, stored):
-    if not stored or not pw:
+    if not pw or not stored:
         return False
     if stored.startswith("test-hash:"):
-        return hmac.compare_digest(stored[len("test-hash:"):], pw)
+        return hmac.compare_digest(stored.split(":", 1)[1], pw)
     try:
         parts = stored.split("$")
         if len(parts) != 4:
@@ -36,11 +37,11 @@ def _verify_password(pw, stored):
     except Exception:
         return False
 
-def _issue_token(user_id, email):
-    payload = json.dumps({"uid": user_id, "email": email}, separators=(",", ":"))
-    b64 = base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
-    sig = hmac.new(_secret().encode(), b64.encode(), hashlib.sha256).hexdigest()
-    return f"{b64}.{sig}"
+def _issue_token(user_id):
+    header = base64.urlsafe_b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode()).decode().rstrip("=")
+    body = base64.urlsafe_b64encode(json.dumps({"user_id": user_id, "exp": int(time.time()) + 86400}).encode()).decode().rstrip("=")
+    sig = hmac.new(_secret().encode(), f"{header}.{body}".encode(), hashlib.sha256).hexdigest()
+    return f"{header}.{body}.{sig}"
 
 def _call_db(transport, table, action, payload):
     fn = (transport or {}).get("call_db")
@@ -57,7 +58,9 @@ def _register(inputs, transport):
         raise ValueError("email already registered")
     created = _call_db(transport, "users", "create_user", {"email": email, "password_hash": _hash_password(password)})
     uid = created.get("id")
-    return {"token": _issue_token(uid, email), "user_id": uid}
+    if uid is None:
+        raise ValueError("registration failed")
+    return {"token": _issue_token(uid), "user_id": uid}
 
 def _login(inputs, transport):
     email = (inputs.get("email") or "").strip().lower()
@@ -72,9 +75,9 @@ def _login(inputs, transport):
     uid = user.get("id")
     prof = _call_db(transport, "profiles", "get_profile", {"user_id": uid})
     completed = False
-    if prof.get("found") and prof.get("profile"):
+    if prof.get("found") and isinstance(prof.get("profile"), dict):
         completed = bool(prof["profile"].get("is_completed"))
-    return {"profile_completed": completed, "token": _issue_token(uid, user.get("email") or email), "user_id": uid}
+    return {"token": _issue_token(uid), "user_id": uid, "profile_completed": completed}
 
 def handle(inputs, transport):
     inputs = inputs or {}

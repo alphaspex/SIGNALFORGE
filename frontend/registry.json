@@ -9,15 +9,11 @@
     "signals": {
       "do_logout": {
         "comment": "",
-        "payload": {
-          "local": true
-        }
+        "payload": {}
       },
       "load_profile": {
         "comment": "",
-        "payload": {
-          "endpoint": "profile_get"
-        }
+        "payload": {}
       }
     },
     "title": "home"

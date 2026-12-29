@@ -1,25 +1,27 @@
 (function () {
   "use strict";
-  function goTo(page) {
+  function go(page) {
     if (tk.go) {
       tk.go(page);
     } else if (tk.navigate) {
       tk.navigate(page);
     }
   }
-  async function checkAuthAndLoad() {
-    var userId = null;
+  function getUserId() {
     try {
       if (tk.shared && tk.shared.auth_user_id) {
-        userId = tk.shared.auth_user_id;
-      } else if (tk.shared && typeof tk.shared.get === "function") {
-        userId = tk.shared.get("auth_user_id");
+        return tk.shared.auth_user_id;
       }
-    } catch (e) {
-      userId = null;
-    }
+      if (tk.shared && typeof tk.shared.get === "function") {
+        return tk.shared.get("auth_user_id");
+      }
+    } catch (e) {}
+    return null;
+  }
+  async function loadProfile() {
+    const userId = getUserId();
     if (!userId) {
-      goTo("auth");
+      go("auth");
       return;
     }
     const res = await tk.call("load_profile", { user_id: userId });
@@ -28,7 +30,7 @@
     }
     const data = res.data || {};
     if (data.is_completed === false) {
-      goTo("set-profile");
+      go("set-profile");
     }
   }
   function bindLogout() {
@@ -41,11 +43,11 @@
       if (tk.shared && typeof tk.shared.clearAuth === "function") {
         tk.shared.clearAuth();
       }
-      goTo("auth");
+      go("auth");
     });
   }
   document.addEventListener("DOMContentLoaded", function () {
     bindLogout();
-    checkAuthAndLoad();
+    loadProfile();
   });
 })();
