@@ -262,33 +262,7 @@
           "rules": []
         }
       ],
-      "rules": [
-        {
-          "action": "profile_me",
-          "fn": "require_auth",
-          "route_id": "profile_me"
-        },
-        {
-          "action": "profile_me",
-          "fn": "strip_client_identity",
-          "route_id": "profile_me"
-        },
-        {
-          "action": "profile_save",
-          "fn": "require_auth",
-          "route_id": "profile_save"
-        },
-        {
-          "action": "profile_save",
-          "fn": "strip_client_identity",
-          "route_id": "profile_save"
-        },
-        {
-          "action": "profile_save",
-          "fn": "validate_profile_save",
-          "route_id": "profile_save"
-        }
-      ]
+      "rules": []
     },
     "dir": "server/operations/profile",
     "kind": "operations",
