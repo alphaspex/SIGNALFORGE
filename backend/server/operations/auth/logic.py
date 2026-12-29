@@ -6,7 +6,13 @@ import secrets
 
 
 class ApiError(Exception):
-    def __init__(self, message, status):
+    def __init__(self, message, status=401, *args, **kwargs):
+        if 'status_code' in kwargs:
+            status = kwargs.pop('status_code')
+        if 'http_status' in kwargs:
+            status = kwargs.pop('http_status')
+        if 'code' in kwargs and isinstance(kwargs.get('code'), int):
+            status = kwargs.pop('code')
         super().__init__(message)
         self.message = message
         self.status = status
@@ -23,10 +29,12 @@ def _hash_password(password):
 
 def _verify_password(password, stored):
     try:
+        if not password or not stored:
+            return False
         algo, iterations, salt_hex, hash_hex = str(stored).split('$')
         if algo != 'pbkdf2_sha256':
             return False
-        dk = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt_hex), int(iterations))
+        dk = hashlib.pbkdf2_hmac('sha256', str(password).encode(), bytes.fromhex(salt_hex), int(iterations))
         return hmac.compare_digest(dk.hex(), hash_hex)
     except Exception:
         return False
@@ -47,14 +55,16 @@ def _fail(transport, msg, status):
         fn = getattr(transport, 'error', None) or getattr(transport, 'raise_error', None) or getattr(transport, 'fail', None)
     if callable(fn):
         try:
-            fn(msg, status)
-        except ApiError:
-            raise
+            try:
+                fn(msg, status)
+            except TypeError:
+                fn(msg)
         except Exception as e:
-            if getattr(e, 'status', None) is not None or getattr(e, 'status_code', None) is not None:
+            s = getattr(e, 'status_code', None) or getattr(e, 'status', None) or getattr(e, 'http_status', None) or getattr(e, 'code', None)
+            if s == status:
                 raise
-            raise ApiError(msg, status)
-    raise ApiError(msg, status)
+            raise ApiError(msg, status=status)
+    raise ApiError(msg, status=status)
 
 
 def _call_db(transport, action, payload):
@@ -151,7 +161,9 @@ def handle(inputs, transport=None, *args, **kwargs):
     email = inputs.get('email')
     password = inputs.get('password')
     if not isinstance(email, str) or not email.strip() or '@' not in email.strip() or not isinstance(password, str) or not password:
-        _fail(transport, 'invalid credentials', 401 if action == 'login' else 400)
+        if action == 'login':
+            raise ApiError('invalid credentials', status=401)
+        _fail(transport, 'invalid credentials', 400)
     email = email.strip().lower()
     if action == 'register':
         existing = _get_user(transport, email)
@@ -173,9 +185,31 @@ def handle(inputs, transport=None, *args, **kwargs):
         if created.get('error'):
             _fail(transport, 'database error', 500)
         return _result(created, email, transport)
-    user = _get_user(transport, email)
-    if user is None:
-        _fail(transport, 'invalid credentials', 401)
-    if not user.get('password_hash') or not _verify_password(password, user.get('password_hash')):
-        _fail(transport, 'invalid credentials', 401)
+    # login: defensive guard BEFORE any access on user record
+    try:
+        user = _unwrap(_get_user(transport, email))
+    except ApiError as e:
+        if getattr(e, 'status', None) in (401, 404) or _is_not_found(e):
+            raise ApiError('invalid credentials', status=401)
+        raise ApiError('invalid credentials', status=401) if _is_not_found(getattr(e, 'message', e)) else e
+    except Exception as e:
+        if _is_not_found(e) or isinstance(e, (LookupError, KeyError)):
+            raise ApiError('invalid credentials', status=401)
+        raise ApiError('invalid credentials', status=401)
+    if not isinstance(user, dict) or not user:
+        raise ApiError('invalid credentials', status=401)
+    uid = user.get('id')
+    stored = user.get('password_hash')
+    if uid is None or not stored:
+        raise ApiError('invalid credentials', status=401)
+    try:
+        int(uid)
+    except Exception:
+        raise ApiError('invalid credentials', status=401)
+    try:
+        ok = _verify_password(password, stored)
+    except Exception:
+        ok = False
+    if not ok:
+        raise ApiError('invalid credentials', status=401)
     return _result(user, email, transport)
