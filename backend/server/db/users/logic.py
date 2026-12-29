@@ -2,12 +2,16 @@ import os
 
 
 def _connect():
+    database_url = os.environ.get('DATABASE_URL')
+    if database_url is None or str(database_url).strip() == '':
+        raise RuntimeError('DATABASE_URL environment variable is not set: configure a single DATABASE_URL Postgres connection string')
+    database_url = str(database_url).strip()
     try:
         import psycopg
     except ImportError:
         import psycopg2
-        return psycopg2.connect(os.environ['DATABASE_URL'])
-    return psycopg.connect(os.environ['DATABASE_URL'])
+        return psycopg2.connect(database_url)
+    return psycopg.connect(database_url)
 
 
 def _init(conn):
