@@ -1,1 +1,0 @@
-Verified frontend/config.js uses same-origin API_BASE "" and HEALTH_PATH "/_framework/health" for all-in-one deployment. No content change required.

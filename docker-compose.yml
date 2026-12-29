@@ -1,1 +1,0 @@
-Verified docker-compose.yml defines db (postgres:16-alpine healthy via pg_isready) and app (build ., depends_on db healthy, DATABASE_URL/JWT_SECRET/SECRET_KEY/HOST/PORT wiring, healthcheck GET /_framework/health). No content change required.

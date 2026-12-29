@@ -1,1 +1,0 @@
-Verified requirements.txt contains psycopg2-binary covering declared psycopg2 import used by db/users and db/profiles. No content change required.

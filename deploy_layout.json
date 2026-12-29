@@ -1,1 +1,0 @@
-Verified deploy_layout.json is {"all_in_one": true, "frontends": [{"dir": "frontend", "pages": ["login-register", "set-profile", "home"]}]} for single shared deployment. No content change required.
