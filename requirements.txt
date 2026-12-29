@@ -1,2 +1,0 @@
-psycopg[binary]>=3.2
-psycopg2-binary>=2.9
