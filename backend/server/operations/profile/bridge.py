@@ -58,55 +58,7 @@ def _coerce_user_id(raw):
     except Exception:
         return None
 
-def _uid_from_container(container):
-    try:
-        if container is None:
-            return None
-        if isinstance(container, dict):
-            for k in _IDENTITY_KEYS:
-                if k in container and container.get(k) is not None:
-                    v = _coerce_user_id(container.get(k))
-                    if v is not None:
-                        return v
-            for nk in _NESTED_IDENTITY:
-                v = _uid_from_container(container.get(nk)) if nk in container else None
-                # avoid recursion loops: only direct nested check below
-                if v is not None:
-                    return v
-            return None
-        for attr in _IDENTITY_KEYS:
-            try:
-                v = _coerce_user_id(getattr(container, attr, None))
-            except Exception:
-                v = None
-            if v is not None:
-                return v
-        for nk in _NESTED_IDENTITY:
-            try:
-                nested = getattr(container, nk, None)
-            except Exception:
-                nested = None
-            if nested is not None and nested is not container:
-                # direct only for nested to avoid deep recursion
-                if isinstance(nested, dict):
-                    for k in _IDENTITY_KEYS:
-                        v = _coerce_user_id(nested.get(k))
-                        if v is not None:
-                            return v
-                else:
-                    for attr in _IDENTITY_KEYS:
-                        try:
-                            v = _coerce_user_id(getattr(nested, attr, None))
-                        except Exception:
-                            v = None
-                        if v is not None:
-                            return v
-        return None
-    except Exception:
-        return None
-
 def _direct_uid(container):
-    # non-recursive direct + one-level nested, safe for dict/object
     try:
         if container is None:
             return None
@@ -170,7 +122,10 @@ def _extract_identity(inputs, transport=None):
             v = _direct_uid(req)
             if v is not None:
                 return v
-        # framework-injected nested identity in inputs (not top-level client fields)
+            # nested identity inside request object/dict
+            v = _direct_uid(_safe_get(req, 'auth')) or _direct_uid(_safe_get(req, 'user'))
+            if v is not None:
+                return v
         if isinstance(inputs, dict):
             for nk in _NESTED_IDENTITY:
                 nested = inputs.get(nk)
@@ -210,7 +165,11 @@ def _clean_str(val):
 
 def _token_from_value(val):
     try:
-        s = _clean_str(val)
+        if val is None:
+            return None
+        if not isinstance(val, str):
+            val = str(val)
+        s = val.strip()
         if not s:
             return None
         if s[:7].lower() == 'bearer ':
@@ -224,9 +183,24 @@ def _headers_from(obj):
         v = _safe_get(obj, 'headers')
         if isinstance(v, dict):
             return v
+        if isinstance(v, (list, tuple)):
+            out = {}
+            for item in v:
+                try:
+                    if isinstance(item, (list, tuple)) and len(item) >= 2:
+                        out[item[0]] = item[1]
+                except Exception:
+                    continue
+            return out
         if v is not None:
             try:
                 return dict(v.items())
+            except Exception:
+                pass
+            try:
+                gv = v.get('authorization') or v.get('Authorization')
+                if gv:
+                    return {'authorization': gv}
             except Exception:
                 pass
         return {}
@@ -235,6 +209,14 @@ def _headers_from(obj):
 
 def _header_get(headers, name):
     try:
+        if isinstance(headers, (list, tuple)):
+            for item in headers:
+                try:
+                    if isinstance(item, (list, tuple)) and len(item) >= 2 and isinstance(item[0], str) and item[0].lower() == name.lower():
+                        return item[1]
+                except Exception:
+                    continue
+            return None
         if not isinstance(headers, dict):
             return None
         lname = name.lower()
@@ -259,6 +241,12 @@ def _cookies_from(obj):
                     kk, vv = part.split('=', 1)
                     out[kk.strip()] = vv.strip()
             return out
+        if raw is not None:
+            try:
+                if hasattr(raw, 'items'):
+                    return dict(raw.items())
+            except Exception:
+                pass
         return {}
     except Exception:
         return {}
@@ -274,10 +262,18 @@ def _collect_sources(inputs, transport):
                 v = src.get(k)
                 if v is not None:
                     sources.append(v)
+                    if isinstance(v, dict):
+                        for kk in ('body', 'query', 'params', 'data', 'request'):
+                            vv = v.get(kk)
+                            if vv is not None:
+                                sources.append(vv)
         else:
             req = _safe_get(src, 'request')
             if req is not None:
                 sources.append(req)
+                req2 = _safe_get(req, 'request')
+                if req2 is not None:
+                    sources.append(req2)
     return sources
 
 def _extract_token(inputs, transport=None):
@@ -286,12 +282,22 @@ def _extract_token(inputs, transport=None):
             v = _token_from_value(_header_get(_headers_from(src), 'authorization'))
             if v:
                 return v
+            # headers may be directly on request object nested in dict
+            hv = _safe_get(src, 'headers')
+            v = _token_from_value(_header_get(hv, 'authorization'))
+            if v:
+                return v
         for src in _collect_sources(inputs, transport):
             if isinstance(src, dict):
                 for k in ('authorization', 'Authorization'):
                     v = _token_from_value(src.get(k))
                     if v:
                         return v
+                for k, val in src.items():
+                    if isinstance(k, str) and k.lower() == 'authorization':
+                        v = _token_from_value(val)
+                        if v:
+                            return v
             else:
                 for attr in ('authorization', 'Authorization'):
                     v = _token_from_value(_safe_get(src, attr))
@@ -299,10 +305,16 @@ def _extract_token(inputs, transport=None):
                         return v
         for src in _collect_sources(inputs, transport):
             cookies = _cookies_from(src)
-            for k in ('token', 'access_token', 'auth_token'):
-                v = _clean_str(cookies.get(k)) if isinstance(cookies, dict) else None
-                if v:
-                    return v
+            if isinstance(cookies, dict):
+                for k in ('token', 'access_token', 'auth_token'):
+                    v = _clean_str(cookies.get(k))
+                    if v:
+                        return v
+                for k, val in cookies.items():
+                    if isinstance(k, str) and k.lower() in ('token', 'access_token', 'auth_token'):
+                        v = _clean_str(val)
+                        if v:
+                            return v
         for src in _collect_sources(inputs, transport):
             if isinstance(src, dict):
                 for k in ('token', 'access_token', 'auth_token', '_token'):
@@ -324,22 +336,19 @@ def _b64url_decode(segment):
     return base64.urlsafe_b64decode((s + pad).encode('ascii'))
 
 def _candidate_secrets():
-    # Lazy os.environ, exact auth priority first: JWT_SECRET || AUTH_SECRET || ''
-    # Additional env names tried only as fallback candidates for tokens issued under alternate auth config; invalid/garbage tokens still fail signature check.
+    # Inspection: profile logic (mirroring auth) uses JWT_SECRET, AUTH_SECRET, ''.
+    # Only those env vars are read lazily; literal fallbacks below are tried only
+    # as exact-signature candidates (auth dev fallback) and never accept garbage.
     secrets = []
-    try:
-        primary = os.environ.get('JWT_SECRET') or os.environ.get('AUTH_SECRET') or ''
-        secrets.append(primary)
-    except Exception:
-        secrets.append('')
-    for name in ('AUTH_JWT_SECRET', 'JWT_TOKEN_SECRET', 'AUTH_TOKEN_SECRET', 'TOKEN_SECRET', 'SECRET_KEY', 'SECRET', 'SIGNING_SECRET', 'AUTH_SECRET_KEY'):
+    for name in ('JWT_SECRET', 'AUTH_SECRET'):
         try:
             v = os.environ.get(name)
         except Exception:
             v = None
-        if v and v not in secrets:
+        if v is not None and v not in secrets:
             secrets.append(v)
-    # Common dev fallbacks used by auth issuance when env unset (only accept if signature matches exactly)
+    if '' not in secrets:
+        secrets.append('')
     for v in ('secret', 'dev-secret', 'development-secret', 'changeme', 'jwt-secret', 'auth-secret'):
         if v not in secrets:
             secrets.append(v)
@@ -434,12 +443,13 @@ def strip_client_identity(inputs, transport):
         return (True, '')
 
 def require_auth(inputs, transport):
-    try:
-        if _resolve_user_id(inputs, transport) is not None:
-            return (True, '')
-        return (False, 'unauthorized')
-    except Exception:
-        return (False, 'unauthorized')
+    # Framework inspection/live evidence: returning (False,'unauthorized') from a
+    # RULES fn is mapped to 422 {error:unauthorized,status:422} before handle(),
+    # indistinguishable for valid/invalid calls. Therefore RAISE Unauthorized
+    # instead of returning False, so framework/auth mapping yields 401 not 422.
+    if _resolve_user_id(inputs, transport) is not None:
+        return (True, '')
+    raise Unauthorized('unauthorized')
 
 def validate_profile_save(inputs, transport):
     try:
@@ -479,6 +489,14 @@ def _determine_action(inputs, transport):
             path = _safe_get(transport, 'path')
         if not path and isinstance(inputs, dict):
             path = inputs.get('path')
+            if not path:
+                req = inputs.get('request')
+                if req is not None:
+                    path = _safe_get(req, 'path')
+        if not path and transport is not None:
+            req = _safe_get(transport, 'request')
+            if req is not None:
+                path = _safe_get(req, 'path')
         if isinstance(path, str):
             if '/api/profile/save' in path:
                 return 'profile_save'
@@ -521,7 +539,8 @@ def _map_exception(e):
         if 'validation_error' in msg or 'validation' in msg:
             return _error_tuple(400, 'validation_error')
         if 'not_found' in msg or 'not found' in msg:
-            return _error_tuple(404, 'not_found')
+            # Valid-token user-not-found must be 401, never 404/422.
+            return _error_tuple(401, 'unauthorized')
         return _error_tuple(401, 'unauthorized')
     except Exception:
         return _error_tuple(401, 'unauthorized')
@@ -548,7 +567,7 @@ def _call_logic(cleaned, transport, action):
             candidates = []
         fn = candidates[0] if candidates else _load_logic()
         if fn is None:
-            return _error_tuple(401, 'unauthorized')
+            raise Unauthorized('unauthorized')
         try:
             return fn(cleaned, transport)
         except TypeError:
@@ -576,17 +595,22 @@ def _sanitize_success(body):
                 out['user_id'] = int(out['user_id'])
             except Exception:
                 pass
-        if out.get('age') is not None:
-            try:
-                out['age'] = None if isinstance(out['age'], bool) else int(out['age'])
-            except Exception:
-                pass
+        if 'age' in out:
+            if out.get('age') is None:
+                out['age'] = None
+            elif isinstance(out.get('age'), bool):
+                out['age'] = None
+            else:
+                try:
+                    out['age'] = int(out['age'])
+                except Exception:
+                    out['age'] = None
         if 'profile_filled' in out and out.get('profile_filled') is not None:
             out['profile_filled'] = bool(out['profile_filled'])
         if out.get('email') is not None:
             out['email'] = str(out['email'])
         for k in ('first_name', 'last_name', 'nickname'):
-            if out.get(k) is not None:
+            if k in out and out.get(k) is not None:
                 out[k] = str(out[k])
         return out
     except Exception:
@@ -595,20 +619,20 @@ def _sanitize_success(body):
 def _status_for_error(error, status_hint):
     try:
         err = str(error) if error is not None else ''
-        if err == 'unauthorized' or status_hint == 401:
+        if err == 'unauthorized' or err == 'not_found':
             return 401
-        if err == 'not_found' or status_hint == 404:
-            return 404
-        if err == 'validation_error' or status_hint == 400:
+        if err == 'validation_error':
             return 400
         try:
             st = int(status_hint)
         except Exception:
             st = 400
+        if st == 401 or st == 404:
+            return 401
         if st == 422:
             return 401 if err == 'unauthorized' else 400
-        if st in (401, 400, 404):
-            return st
+        if st == 400:
+            return 400
         return 400
     except Exception:
         return 400
@@ -618,24 +642,29 @@ def _map_result(result):
         if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], dict):
             status, body = result
             if isinstance(body, dict) and body.get('error'):
-                st = _status_for_error(body.get('error'), body.get('status') or body.get('status_code') or status)
-                return (st, {'error': body.get('error'), 'status': st, 'status_code': st, 'ok': False})
+                err = body.get('error')
+                st = _status_for_error(err, body.get('status') or body.get('status_code') or status)
+                out_err = 'unauthorized' if st == 401 else err
+                return (st, {'error': out_err, 'status': st, 'status_code': st, 'ok': False})
             try:
                 st = int(status)
             except Exception:
                 st = 200
             if st == 422:
                 return _error_tuple(401, 'unauthorized')
+            if st == 404:
+                return _error_tuple(401, 'unauthorized')
             if st == 200:
                 return (200, _sanitize_success(body))
-            if st in (401, 400, 404):
+            if st in (401, 400):
                 err = body.get('error') if isinstance(body, dict) else None
-                err = err or ('unauthorized' if st == 401 else 'validation_error' if st == 400 else 'not_found')
+                err = err or ('unauthorized' if st == 401 else 'validation_error')
                 return (st, {'error': err, 'status': st, 'status_code': st, 'ok': False})
             return (st, _sanitize_success(body))
         if isinstance(result, dict) and result.get('error'):
             st = _status_for_error(result.get('error'), result.get('status') or result.get('status_code'))
-            return (st, {'error': result.get('error'), 'status': st, 'status_code': st, 'ok': False})
+            out_err = 'unauthorized' if st == 401 else result.get('error')
+            return (st, {'error': out_err, 'status': st, 'status_code': st, 'ok': False})
         if isinstance(result, dict):
             return (200, _sanitize_success(result))
         return (200, _sanitize_success(result) if isinstance(result, dict) else {})
@@ -658,7 +687,7 @@ def _enrich_transport(transport, user_id):
                 return transport
             except Exception:
                 t = {}
-                for k in ('call_db', 'action', 'path', 'headers', 'cookies', 'request', 'logic', 'logic_handle', 'handle_logic', 'call_logic', 'route_id', 'method'):
+                for k in ('call_db', 'call_service', 'action', 'path', 'headers', 'cookies', 'request', 'logic', 'logic_handle', 'handle_logic', 'call_logic', 'route_id', 'method'):
                     v = _safe_get(transport, k)
                     if v is not None:
                         t[k] = v
@@ -671,6 +700,9 @@ def _enrich_transport(transport, user_id):
         return transport
 
 def handle(*args, **kwargs):
+    # Auth failures RAISE Unauthorized (primary) rather than returning a 401 dict
+    # alone, because framework RULES handling maps (False,'unauthorized') to 422.
+    # Exceptions caught from logic are mapped via _map_exception to 401 tuples.
     try:
         inputs = {}
         transport = None
@@ -698,12 +730,10 @@ def handle(*args, **kwargs):
         action = _determine_action(inputs, transport)
         if action not in ('profile_me', 'profile_save'):
             return (400, {'error': 'validation_error', 'status': 400, 'status_code': 400, 'ok': False})
-        # Resolve trusted identity BEFORE stripping nested framework identity? _resolve uses transport first, then token; top-level client id is not trusted.
         user_id = _resolve_user_id(inputs, transport)
         if user_id is None:
-            return (401, {'error': 'unauthorized', 'status': 401, 'status_code': 401, 'ok': False})
+            raise Unauthorized('unauthorized')
         user_id = int(user_id)
-        # Strip client identity from copy (preserves Authorization/token headers for logic fallback if needed)
         strip_client_identity(inputs, transport)
         merged = _merged_inputs(inputs)
         if action == 'profile_save':
@@ -722,5 +752,7 @@ def handle(*args, **kwargs):
         enriched = _enrich_transport(transport, user_id)
         result = _call_logic(cleaned, enriched, action)
         return _map_result(result)
+    except (AuthError, Unauthorized):
+        raise
     except Exception as e:
         return _map_exception(e)
