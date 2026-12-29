@@ -221,10 +221,71 @@ def handle(*args, **kwargs):
         if not isinstance(inputs, dict):
             inputs = {}
         inputs = {k: v for k, v in inputs.items() if k not in ('password_hash', 'passwordHash', 'hash')}
-        action = explicit_action or inputs.get('action') or inputs.get('route_id')
-        route_map = {'auth_register': 'register', 'auth_login': 'login'}
-        if isinstance(action, str) and action in route_map:
-            action = route_map[action]
+        def _normalize_action(value):
+            if not isinstance(value, str):
+                return None
+            v = value.strip()
+            if not v:
+                return None
+            if v in ('register', 'login'):
+                return v
+            if v == 'auth_register':
+                return 'register'
+            if v == 'auth_login':
+                return 'login'
+            # Path handling: strip query/fragment and trailing slash, then exact match; also prefix match
+            p = v.split('?', 1)[0].split('#', 1)[0].strip()
+            if p.rstrip('/') == '/api/auth/register':
+                return 'register'
+            if p.rstrip('/') == '/api/auth/login':
+                return 'login'
+            if p.startswith('/api/auth/register'):
+                return 'register'
+            if p.startswith('/api/auth/login'):
+                return 'login'
+            return None
+        def _get_val(obj, key):
+            if obj is None:
+                return None
+            if isinstance(obj, dict):
+                return obj.get(key)
+            return getattr(obj, key, None)
+        # Build transport sources: primary transport plus nested dicts if present
+        _transport_sources = []
+        if transport is not None:
+            _transport_sources.append(transport)
+            for _nk in ('transport_ctx', 'ctx', 'context', 'request'):
+                _nested = _get_val(transport, _nk)
+                if isinstance(_nested, dict):
+                    _transport_sources.append(_nested)
+                elif _nested is not None and not callable(_nested):
+                    _transport_sources.append(_nested)
+        _candidates = []
+        # (1) explicit positional/kwarg action
+        if isinstance(explicit_action, str):
+            _candidates.append(explicit_action)
+        # (2) inputs action
+        _candidates.append(inputs.get('action'))
+        # (3) transport action (primary + nested)
+        for _src in _transport_sources:
+            _candidates.append(_get_val(_src, 'action'))
+        # (4) inputs route_id before transport route_id
+        _candidates.append(inputs.get('route_id'))
+        for _src in _transport_sources:
+            _candidates.append(_get_val(_src, 'route_id'))
+        # (5) transport route / operation
+        for _src in _transport_sources:
+            _candidates.append(_get_val(_src, 'route'))
+            _candidates.append(_get_val(_src, 'operation'))
+        # (6) transport path
+        for _src in _transport_sources:
+            _candidates.append(_get_val(_src, 'path'))
+        action = None
+        for _cand in _candidates:
+            _norm = _normalize_action(_cand)
+            if _norm is not None:
+                action = _norm
+                break
         if action not in ('register', 'login'):
             raise AuthError('Unknown action', 400)
         email_raw = inputs.get('email')

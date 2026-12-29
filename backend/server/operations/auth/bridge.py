@@ -117,23 +117,103 @@ def handle(*args, **kwargs):
     if not isinstance(inputs, dict):
         inputs = {}
     inputs = {k: v for k, v in inputs.items() if k not in ('password_hash', 'passwordHash', 'hash')}
-    if not action:
-        action = inputs.get('action') or inputs.get('route_id')
-    route_map = {'auth_register': 'register', 'auth_login': 'login'}
-    if isinstance(action, str) and action in route_map:
-        action = route_map[action]
+    def _normalize_action(value):
+        if not isinstance(value, str):
+            return None
+        v = value.strip()
+        if not v:
+            return None
+        if v in ('register', 'login'):
+            return v
+        if v == 'auth_register':
+            return 'register'
+        if v == 'auth_login':
+            return 'login'
+        p = v.split('?', 1)[0].split('#', 1)[0].strip()
+        if p.rstrip('/') == '/api/auth/register':
+            return 'register'
+        if p.rstrip('/') == '/api/auth/login':
+            return 'login'
+        if p.startswith('/api/auth/register'):
+            return 'register'
+        if p.startswith('/api/auth/login'):
+            return 'login'
+        return None
+    def _get_val(obj, key):
+        if obj is None:
+            return None
+        if isinstance(obj, dict):
+            return obj.get(key)
+        return getattr(obj, key, None)
+    _sources = []
+    def _add_source(src):
+        if src is None:
+            return
+        if any(src is s for s in _sources):
+            return
+        _sources.append(src)
+        for _nk in ('transport_ctx', 'ctx', 'context', 'request'):
+            _nested = _get_val(src, _nk)
+            if _nested is not None and not callable(_nested):
+                if not any(_nested is s for s in _sources):
+                    _sources.append(_nested)
+    _add_source(transport)
+    for _kwk in ('transport_ctx', 'ctx', 'context', 'request', 'transport'):
+        if _kwk in kwargs:
+            _add_source(kwargs.get(_kwk))
+    _candidates = []
+    _candidates.append(action)
+    _candidates.append(inputs.get('action'))
+    _candidates.append(inputs.get('route_id'))
+    for _src in _sources:
+        _candidates.append(_get_val(_src, 'action'))
+    for _src in _sources:
+        _candidates.append(_get_val(_src, 'route_id'))
+    for _src in _sources:
+        _candidates.append(_get_val(_src, 'route'))
+        _candidates.append(_get_val(_src, 'operation'))
+    for _src in _sources:
+        _candidates.append(_get_val(_src, 'path'))
+    resolved_action = None
+    for _cand in _candidates:
+        _norm = _normalize_action(_cand)
+        if _norm is not None:
+            resolved_action = _norm
+            break
     # Raises BridgeError(400) on failure; never returns an error dict.
     ok, err = validate_credentials(inputs, transport)
     if not ok:
         raise BridgeError(400, err or 'email and password are required')
+    if resolved_action is None:
+        raise BridgeError(400, 'Unknown action')
     try:
         logic_handle = _load_logic_handle()
     except BridgeError:
         raise
     except Exception as e:
         raise BridgeError(500, str(e) or 'Internal server error') from e
+    logic_transport = transport
+    if isinstance(transport, dict):
+        logic_transport = dict(transport)
+        logic_transport['action'] = resolved_action
+    elif transport is None:
+        _found = None
+        for _kwk in ('transport_ctx', 'ctx', 'context', 'request', 'transport'):
+            if isinstance(kwargs.get(_kwk), dict):
+                _found = kwargs.get(_kwk)
+                break
+        if isinstance(_found, dict):
+            logic_transport = dict(_found)
+            logic_transport['action'] = resolved_action
+        else:
+            logic_transport = {'action': resolved_action}
+    else:
+        try:
+            setattr(transport, 'action', resolved_action)
+        except Exception:
+            pass
     try:
-        result = logic_handle(action, inputs, transport)
+        result = logic_handle(resolved_action, inputs, logic_transport)
     except BridgeError:
         raise
     except Exception as e:
