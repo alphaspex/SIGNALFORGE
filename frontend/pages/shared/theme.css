@@ -1,0 +1,24 @@
+:root {
+  --sh-color-bg: #f6f7fb;
+  --sh-color-surface: #ffffff;
+  --sh-color-primary: #2563eb;
+  --sh-color-primary-hover: #1d4ed8;
+  --sh-color-text: #111827;
+  --sh-color-muted: #6b7280;
+  --sh-color-border: #d1d5db;
+  --sh-color-error: #b91c1c;
+  --sh-color-error-bg: #fef2f2;
+  --sh-font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --sh-font-size-base: 100%;
+  --sh-font-size-title: 150%;
+  --sh-font-size-small: 87.5%;
+  --sh-z-nav: 100;
+  --sh-shell-width: 100%;
+  --sh-content-width: 92%;
+  --sh-card-width: 92%;
+  --sh-field-width: 100%;
+  --sh-page-padding: 4%;
+  --sh-card-padding: 6%;
+  --sh-gap: 3%;
+  --sh-radius-card: 3%;
+}

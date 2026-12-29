@@ -1,0 +1,30 @@
+<style>
+.sp-main{width:var(--sh-content-width);margin:0 auto;padding:var(--sh-page-padding);box-sizing:border-box;font-family:var(--sh-font-family);color:var(--sh-color-text);font-size:var(--sh-font-size-base);}
+.sp-main *{box-sizing:border-box;}
+.sp-title{font-size:var(--sh-font-size-title);margin:0;}
+.sp-form{display:flex;flex-direction:column;gap:var(--sh-gap);width:100%;}
+.sp-field{display:flex;flex-direction:column;gap:1%;width:var(--sh-field-width);}
+.sp-field label{font-size:var(--sh-font-size-base);color:var(--sh-color-text);}
+.sp-field input{width:var(--sh-field-width);padding:2%;border:1px solid var(--sh-color-border);border-radius:var(--sh-radius-card);background:var(--sh-color-surface);color:var(--sh-color-text);font-family:var(--sh-font-family);font-size:var(--sh-font-size-base);}
+.sp-field input:focus{outline:2px solid var(--sh-color-primary);outline-offset:1%;}
+.sp-save{width:var(--sh-field-width);padding:2%;border:0;border-radius:var(--sh-radius-card);background:var(--sh-color-primary);color:var(--sh-color-surface);font-family:var(--sh-font-family);font-size:var(--sh-font-size-base);cursor:pointer;}
+.sp-save:hover{background:var(--sh-color-primary-hover);}
+.sp-note{font-size:var(--sh-font-size-small);color:var(--sh-color-muted);}
+</style>
+<sh-app-shell>
+<sh-topbar brand="Test" slot="topbar"></sh-topbar>
+<main class="sp-main">
+<sh-auth-card>
+<h1 slot="title" class="sp-title">Set profile</h1>
+<div class="sp-form">
+<div class="sp-field"><label for="profile-first-name">First name</label><input id="profile-first-name" type="text" name="first_name"></div>
+<div class="sp-field"><label for="profile-last-name">Last name</label><input id="profile-last-name" type="text" name="last_name"></div>
+<div class="sp-field"><label for="profile-age">Age</label><input id="profile-age" type="number" name="age"></div>
+<div class="sp-field"><label for="profile-nickname">Nickname</label><input id="profile-nickname" type="text" name="nickname"></div>
+<button id="profile-save-btn" class="sp-save" type="button">Save profile</button>
+<sh-status-message id="profile-error" kind="error" hidden></sh-status-message>
+<sh-status-message id="profile-loading" kind="info">Loading profile</sh-status-message>
+</div>
+</sh-auth-card>
+</main>
+</sh-app-shell>

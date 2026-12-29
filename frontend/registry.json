@@ -1,0 +1,179 @@
+{
+  "home": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "home-status"
+    ],
+    "listens": [
+      "auth-changed"
+    ],
+    "page": "home",
+    "shared_tags": [
+      "sh-app-shell",
+      "sh-status-message",
+      "sh-topbar"
+    ],
+    "signals": {
+      "profile-incomplete": {
+        "comment": "",
+        "payload": {}
+      },
+      "profile-verified": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "profile_filled": "bool",
+          "user_id": "int"
+        }
+      },
+      "profile_me": {
+        "comment": "",
+        "payload": {}
+      },
+      "unauthenticated": {
+        "comment": "",
+        "payload": {}
+      }
+    },
+    "title": "home"
+  },
+  "login-register": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "auth-email",
+      "auth-password",
+      "login-submit-btn",
+      "register-submit-btn",
+      "auth-error"
+    ],
+    "listens": [],
+    "page": "login-register",
+    "shared_tags": [
+      "sh-app-shell",
+      "sh-auth-card",
+      "sh-status-message",
+      "sh-topbar"
+    ],
+    "signals": {
+      "login_submit": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "register_submit": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      }
+    },
+    "title": "login-register"
+  },
+  "set-profile": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "profile-first-name",
+      "profile-last-name",
+      "profile-age",
+      "profile-nickname",
+      "profile-save-btn",
+      "profile-error",
+      "profile-loading"
+    ],
+    "listens": [
+      "auth-changed"
+    ],
+    "page": "set-profile",
+    "shared_tags": [
+      "sh-app-shell",
+      "sh-auth-card",
+      "sh-status-message",
+      "sh-topbar"
+    ],
+    "signals": {
+      "load-profile": {
+        "comment": "",
+        "payload": {}
+      },
+      "profile-load-error": {
+        "comment": "",
+        "payload": {
+          "message": "string"
+        }
+      },
+      "profile-loaded": {
+        "comment": "",
+        "payload": {
+          "age": "int?",
+          "email": "string",
+          "first_name": "string?",
+          "last_name": "string?",
+          "nickname": "string?",
+          "profile_filled": "bool",
+          "user_id": "int"
+        }
+      },
+      "profile-save-error": {
+        "comment": "",
+        "payload": {
+          "message": "string"
+        }
+      },
+      "profile-saved": {
+        "comment": "",
+        "payload": {
+          "age": "int",
+          "email": "string",
+          "first_name": "string",
+          "last_name": "string",
+          "nickname": "string",
+          "profile_filled": "bool",
+          "user_id": "int"
+        }
+      },
+      "redirect-home": {
+        "comment": "",
+        "payload": {}
+      },
+      "redirect-login-register": {
+        "comment": "",
+        "payload": {}
+      },
+      "save-profile": {
+        "comment": "",
+        "payload": {
+          "age": "int",
+          "first_name": "string",
+          "last_name": "string",
+          "nickname": "string"
+        }
+      }
+    },
+    "title": "set-profile"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {
+      "getSharedState": true,
+      "hideStatus": true,
+      "redirectByProfileFilled": true,
+      "redirectToPage": true,
+      "setProfileFilledState": true,
+      "setSharedState": true,
+      "showStatus": true,
+      "validateAuthForm": true,
+      "validateProfileForm": true
+    },
+    "elements": [],
+    "listens": [],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {}
+  }
+}
