@@ -125,7 +125,6 @@ def handle(inputs, transport):
         payload = {"id": user_id, "age": age, "first_name": first_name, "last_name": last_name, "nickname": nickname, "profile_completed": True}
         record = _record(_call(transport, "update_profile", payload))
         out = _out(record, force_completed=True)
-        # Fill any missing fields from validated inputs, keep exactly 5 keys
         if out["age"] is None:
             out["age"] = age
         if out["first_name"] is None:

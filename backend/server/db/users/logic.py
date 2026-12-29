@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 COLS = ["id", "email", "password_hash", "first_name", "last_name", "age", "nickname", "profile_completed", "created_at", "updated_at"]
 PW_COLS = ["email", "id", "password_hash", "profile_completed", "updated_at"]
 SCHEMA = "CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, first_name TEXT, last_name TEXT, age INTEGER, nickname TEXT, profile_completed BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
-RETURNING = "id, email, password_hash, first_name, last_name, age, nickname, profile_completed, COALESCE(created_at, updated_at, NOW()) AS created_at, COALESCE(updated_at, created_at, NOW()) AS updated_at"
+RETURNING = "id, email, password_hash, first_name, last_name, age, nickname, profile_completed, COALESCE(created_at::text, updated_at::text, NOW()::text) AS created_at, COALESCE(updated_at::text, created_at::text, NOW()::text) AS updated_at"
 
 
 def _ts(v):
@@ -51,9 +51,9 @@ def _row_to_user(row):
         raise LookupError("user_not_found")
     created = _get(row, "created_at")
     updated = _get(row, "updated_at")
-    if created is None:
+    if created is None or (isinstance(created, str) and not created.strip()):
         created = updated
-    if updated is None:
+    if updated is None or (isinstance(updated, str) and not updated.strip()):
         updated = created
     uid = _get(row, "id")
     age = _get(row, "age")
@@ -135,7 +135,7 @@ def handle(inputs, transport=None):
         conn.commit()
         if action == "create_user":
             try:
-                cur.execute(f"INSERT INTO users(email,password_hash,first_name,last_name,nickname,age,profile_completed,created_at,updated_at) VALUES(%s,%s,%s,%s,%s,%s,false,NOW(),NOW()) RETURNING {RETURNING}", (inputs.get("email"), inputs.get("password_hash"), inputs.get("first_name"), inputs.get("last_name"), inputs.get("nickname"), inputs.get("age")))
+                cur.execute(f"INSERT INTO users(email,password_hash,first_name,last_name,nickname,age,profile_completed,created_at,updated_at) VALUES(%s,%s,%s,%s,%s,%s,false,NOW()::text,NOW()::text) RETURNING {RETURNING}", (inputs.get("email"), inputs.get("password_hash"), inputs.get("first_name"), inputs.get("last_name"), inputs.get("nickname"), inputs.get("age")))
             except Exception as e:
                 conn.rollback()
                 if _is_unique(e):
@@ -157,12 +157,12 @@ def handle(inputs, transport=None):
         if action == "update_profile":
             pc_in = inputs.get("profile_completed")
             pc = None if pc_in is None else _bool(pc_in)
-            cur.execute(f"UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=COALESCE(%s,profile_completed), created_at=COALESCE(created_at,updated_at,NOW()), updated_at=NOW() WHERE id=%s RETURNING {RETURNING}", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), pc, inputs.get("id")))
+            cur.execute(f"UPDATE users SET first_name=COALESCE(%s,first_name), last_name=COALESCE(%s,last_name), age=COALESCE(%s,age), nickname=COALESCE(%s,nickname), profile_completed=COALESCE(%s,profile_completed), created_at=COALESCE(created_at::text,updated_at::text,NOW()::text), updated_at=NOW()::text WHERE id=%s RETURNING {RETURNING}", (inputs.get("first_name"), inputs.get("last_name"), inputs.get("age"), inputs.get("nickname"), pc, inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
             return _row_to_user(row)
         if action == "update_password_hash":
-            cur.execute("UPDATE users SET password_hash=%s, updated_at=NOW() WHERE id=%s RETURNING email, id, password_hash, profile_completed, COALESCE(updated_at,created_at,NOW()) AS updated_at", (inputs.get("password_hash"), inputs.get("id")))
+            cur.execute("UPDATE users SET password_hash=%s, updated_at=NOW()::text WHERE id=%s RETURNING email, id, password_hash, profile_completed, COALESCE(updated_at::text,created_at::text,NOW()::text) AS updated_at", (inputs.get("password_hash"), inputs.get("id")))
             row = cur.fetchone()
             conn.commit()
             return _row_to_pw(row)

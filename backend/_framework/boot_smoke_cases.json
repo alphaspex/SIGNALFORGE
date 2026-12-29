@@ -16,12 +16,13 @@
           "updated_at"
         ],
         "inputs": {
+          "action": "create_user",
           "age": 30,
-          "email": "smoke_create_user@example.com",
+          "email": "smoke@example.com",
           "first_name": "Smoke",
-          "last_name": "Tester",
+          "last_name": "Test",
           "nickname": "smoke",
-          "password_hash": "smoke_hash_123"
+          "password_hash": "hashed_smoke_password"
         },
         "mock_db": {},
         "mock_services": {},
@@ -39,23 +40,21 @@
           "token"
         ],
         "inputs": {
-          "email": "a@example.com",
-          "password": "password"
+          "email": "new@example.com",
+          "password": "password123"
         },
         "mock_db": {
           "db/users.create_user": {
-            "age": 30,
-            "created_at": "2024-01-01T00:00:00Z",
-            "email": "a@example.com",
-            "first_name": "A",
-            "id": 7,
-            "last_name": "B",
-            "nickname": "ab",
-            "password_hash": "pbkdf2_sha256$100000$abcd$efgh",
+            "created_at": "2026-01-01T00:00:00Z",
+            "email": "new@example.com",
+            "id": 1,
+            "password_hash": "pbkdf2_sha256$100000$00$00",
             "profile_completed": false,
-            "updated_at": "2024-01-01T00:00:00Z"
+            "updated_at": "2026-01-01T00:00:00Z"
           },
-          "db/users.get_user_by_email": {}
+          "db/users.get_user_by_email": {
+            "error": "user not found"
+          }
         },
         "mock_services": {},
         "name": "register_success",
@@ -70,21 +69,17 @@
           "token"
         ],
         "inputs": {
-          "email": "a@example.com",
+          "email": "new@example.com",
           "password": "password"
         },
         "mock_db": {
           "db/users.get_user_by_email": {
-            "age": 30,
-            "created_at": "2024-01-01T00:00:00Z",
-            "email": "a@example.com",
-            "first_name": "A",
-            "id": "3",
-            "last_name": "B",
-            "nickname": "ab",
+            "created_at": "2026-01-01T00:00:00Z",
+            "email": "new@example.com",
+            "id": 1,
             "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
-            "profile_completed": true,
-            "updated_at": "2024-01-01T00:00:00Z"
+            "profile_completed": false,
+            "updated_at": "2026-01-01T00:00:00Z"
           }
         },
         "mock_services": {},
@@ -103,25 +98,24 @@
           "profile_completed"
         ],
         "inputs": {
-          "action": "get_profile",
           "user_id": 1
         },
         "mock_db": {
           "db/users.get_user_by_id": {
             "age": 30,
-            "created_at": "2024-01-01",
-            "email": "a@example.com",
+            "created_at": "2026-01-01T00:00:00Z",
+            "email": "ada@example.com",
             "first_name": "Ada",
             "id": 1,
             "last_name": "Lovelace",
             "nickname": "ada",
             "password_hash": "x",
             "profile_completed": true,
-            "updated_at": "2024-01-01"
+            "updated_at": "2026-01-01T00:00:00Z"
           }
         },
         "mock_services": {},
-        "name": "get_profile_success",
+        "name": "get_profile_ok",
         "skip_external_network": true
       },
       {
@@ -134,33 +128,32 @@
           "profile_completed"
         ],
         "inputs": {
-          "action": "update_profile",
           "age": 31,
           "first_name": "Ada",
-          "last_name": "Lovelace",
-          "nickname": "ada2",
+          "last_name": "Byron",
+          "nickname": "ada31",
           "user_id": 1
         },
         "mock_db": {
           "db/users.update_profile": {
             "age": 31,
-            "created_at": "2024-01-01",
-            "email": "a@example.com",
+            "created_at": "2026-01-01T00:00:00Z",
+            "email": "ada@example.com",
             "first_name": "Ada",
             "id": 1,
-            "last_name": "Lovelace",
-            "nickname": "ada2",
+            "last_name": "Byron",
+            "nickname": "ada31",
             "password_hash": "x",
             "profile_completed": true,
-            "updated_at": "2024-01-01"
+            "updated_at": "2026-01-01T00:00:00Z"
           }
         },
         "mock_services": {},
-        "name": "update_profile_success",
+        "name": "update_profile_ok",
         "skip_external_network": true
       }
     ]
   },
-  "updated_at": "2026-12-29T16:42:21.540Z",
+  "updated_at": "2026-12-29T16:45:25.271Z",
   "version": 1
 }
