@@ -12,6 +12,15 @@ RULES = [
     {'route_id': 'profile_save', 'action': 'profile_save', 'fn': 'validate_profile_save'},
 ]
 
+
+class AuthError(Exception):
+    pass
+
+
+class Unauthorized(AuthError):
+    pass
+
+
 _logic_cache = None
 
 
@@ -54,7 +63,6 @@ def _extract_token(inputs, transport=None):
         for k in ('body', 'query', 'params', 'data', 'request'):
             if isinstance(transport.get(k), dict):
                 sources.append(transport.get(k))
-    # Authorization header (Bearer ...) from inputs/transport headers first
     for src in (inputs, transport):
         hdrs = _headers_from(src)
         for hk in ('Authorization', 'authorization'):
@@ -64,7 +72,6 @@ def _extract_token(inputs, transport=None):
                 if v[:7].lower() == 'bearer ':
                     return v[7:].strip()
                 return v
-    # Direct authorization keys in sources
     for src in sources:
         for k in ('authorization', 'Authorization'):
             val = src.get(k) if isinstance(src, dict) else None
@@ -73,7 +80,6 @@ def _extract_token(inputs, transport=None):
                 if v[:7].lower() == 'bearer ':
                     return v[7:].strip()
                 return v
-    # Cookies
     for src in (inputs, transport):
         cookies = _cookies_from(src)
         for k in ('token', 'access_token', 'auth_token'):
@@ -89,7 +95,6 @@ def _extract_token(inputs, transport=None):
                             kk, vv = part.split('=', 1)
                             if kk.strip() in ('token', 'access_token', 'auth_token') and vv.strip():
                                 return vv.strip()
-    # token/access_token in body/query/inputs
     for src in sources:
         for k in ('token', 'access_token', 'auth_token', '_token'):
             val = src.get(k) if isinstance(src, dict) else None
@@ -125,14 +130,13 @@ def _merged_inputs(inputs):
         if isinstance(inputs.get(k), dict):
             merged.update(inputs.get(k))
     merged.update(inputs)
-    # nested body/query should not override top-level explicit fields already handled; keep merged simple
     return merged
 
 
 def require_auth(inputs, transport):
     token = _extract_token(inputs, transport)
     if not token:
-        return (False, 'unauthorized')
+        raise AuthError('unauthorized')
     return (True, '')
 
 
@@ -168,7 +172,6 @@ def _determine_action(inputs, transport):
                     break
     if isinstance(action, str) and action.strip() in ('profile_me', 'profile_save'):
         return action.strip()
-    # Infer from path/method if available
     path = None
     if isinstance(transport, dict):
         path = transport.get('path')
@@ -205,7 +208,6 @@ def _load_logic():
 
 
 def _call_logic(cleaned, transport, action):
-    # Prefer logic callable supplied via transport, else load sibling logic.py by path
     candidates = []
     if isinstance(transport, dict):
         for k in ('logic', 'logic_handle', 'handle_logic', 'call_logic'):
@@ -223,39 +225,81 @@ def _call_logic(cleaned, transport, action):
                 candidates.append(getattr(v, 'handle'))
     fn = candidates[0] if candidates else _load_logic()
     if fn is None:
-        return {'error': 'unauthorized', 'status': 401, 'status_code': 401}
+        raise AuthError('unauthorized')
     try:
         return fn(cleaned, transport)
+    except AuthError:
+        raise
     except TypeError:
         return fn(cleaned)
+
+
+_ALLOWED_OUTPUT_KEYS = ('user_id', 'email', 'first_name', 'last_name', 'nickname', 'age', 'profile_filled')
+
+
+def _sanitize_success(body):
+    if not isinstance(body, dict):
+        return {}
+    out = {}
+    for k in _ALLOWED_OUTPUT_KEYS:
+        if k in body:
+            out[k] = body.get(k)
+    if out.get('user_id') is not None:
+        try:
+            out['user_id'] = int(out['user_id'])
+        except Exception:
+            pass
+    if out.get('age') is not None:
+        try:
+            out['age'] = int(out['age'])
+        except Exception:
+            pass
+    if 'profile_filled' in out and out.get('profile_filled') is not None:
+        out['profile_filled'] = bool(out['profile_filled'])
+    if out.get('email') is not None:
+        out['email'] = str(out['email'])
+    return out
 
 
 def _map_result(result):
     if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], dict):
         status, body = result
-        if isinstance(body, dict):
-            body = {k: v for k, v in body.items() if k != 'password_hash'}
-        return (status, body)
+        if isinstance(body, dict) and body.get('error'):
+            try:
+                st = int(body.get('status') or body.get('status_code') or status or 400)
+            except Exception:
+                st = 400
+            if st == 401 or body.get('error') == 'unauthorized':
+                st = 401
+            else:
+                st = 400
+            return (st, {'error': body.get('error'), 'status': st, 'status_code': st})
+        try:
+            st = int(status)
+        except Exception:
+            st = 200
+        if st == 200:
+            return (200, _sanitize_success(body))
+        return (st, body)
     if isinstance(result, dict) and result.get('error'):
         status = result.get('status') or result.get('status_code') or 400
         try:
             status = int(status)
         except Exception:
             status = 400
-        if status not in (400, 401):
-            status = 401 if status == 401 else 400
-        body = {k: v for k, v in result.items() if k != 'password_hash'}
-        return (status, body)
+        if status == 401 or result.get('error') == 'unauthorized':
+            status = 401
+        else:
+            status = 400
+        return (status, {'error': result.get('error'), 'status': status, 'status_code': status})
     if isinstance(result, dict):
-        body = {k: v for k, v in result.items() if k != 'password_hash'}
-        return (200, body)
-    return (200, result if isinstance(result, dict) else {'result': result})
+        return (200, _sanitize_success(result))
+    return (200, _sanitize_success(result) if isinstance(result, dict) else {'result': result})
 
 
 def handle(*args, **kwargs):
     inputs = {}
     transport = None
-    # Flexible signatures: handle(inputs, transport), handle(route_id, inputs, transport), handle(inputs=..., transport=...)
     if args:
         if len(args) == 1:
             inputs = args[0]
@@ -297,8 +341,12 @@ def handle(*args, **kwargs):
     if authz:
         cleaned['authorization'] = authz
         cleaned['Authorization'] = authz
-    # Strip client-supplied identity keys (already excluded above)
     for k in ('user_id', 'id', 'email'):
         cleaned.pop(k, None)
-    result = _call_logic(cleaned, transport, action)
+    try:
+        result = _call_logic(cleaned, transport, action)
+    except Exception as e:
+        if type(e).__name__ in ('AuthError', 'Unauthorized') or 'unauthorized' in str(e).lower() or 'AuthError' in str(e):
+            return (401, {'error': 'unauthorized', 'status': 401, 'status_code': 401})
+        return (500, {'error': str(e)})
     return _map_result(result)
