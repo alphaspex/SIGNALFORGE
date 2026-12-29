@@ -32,6 +32,31 @@
     ],
     "operations/auth": [
       {
+        "action": "register",
+        "expected_keys": [
+          "email",
+          "id",
+          "profile_completed",
+          "token"
+        ],
+        "inputs": {
+          "email": "alice@example.com",
+          "password": "password"
+        },
+        "mock_db": {
+          "db/users.create_user": {
+            "email": "alice@example.com",
+            "id": 1,
+            "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
+            "profile_completed": false
+          },
+          "db/users.get_user_by_email": {}
+        },
+        "mock_services": {},
+        "name": "register_success",
+        "skip_external_network": true
+      },
+      {
         "action": "login",
         "expected_keys": [
           "email",
@@ -48,36 +73,52 @@
             "email": "alice@example.com",
             "id": 1,
             "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
-            "profile_completed": true
+            "profile_completed": false
           }
         },
         "mock_services": {},
-        "name": "login_positive",
+        "name": "login_success",
         "skip_external_network": true
       },
       {
-        "action": "register",
+        "action": "login",
         "expected_keys": [
-          "email",
-          "id",
-          "profile_completed",
-          "token"
+          "error",
+          "ok",
+          "status"
         ],
         "inputs": {
-          "email": "bob@example.com",
+          "email": "ghost@example.com",
           "password": "password"
         },
         "mock_db": {
-          "db/users.create_user": {
-            "email": "bob@example.com",
-            "id": 2,
-            "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
-            "profile_completed": false
-          },
-          "db/users.get_user_by_email": null
+          "db/users.get_user_by_email": {}
         },
         "mock_services": {},
-        "name": "register_positive",
+        "name": "login_user_not_found_401",
+        "skip_external_network": true
+      },
+      {
+        "action": "login",
+        "expected_keys": [
+          "error",
+          "ok",
+          "status"
+        ],
+        "inputs": {
+          "email": "alice@example.com",
+          "password": "wrongpass"
+        },
+        "mock_db": {
+          "db/users.get_user_by_email": {
+            "email": "alice@example.com",
+            "id": 1,
+            "password_hash": "pbkdf2_sha256$1$73616c74$120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
+            "profile_completed": false
+          }
+        },
+        "mock_services": {},
+        "name": "login_wrong_password_401",
         "skip_external_network": true
       }
     ],
@@ -148,6 +189,6 @@
       }
     ]
   },
-  "updated_at": "2026-12-29T16:49:30.711Z",
+  "updated_at": "2026-12-29T16:52:20.871Z",
   "version": 1
 }
