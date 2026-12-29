@@ -1,0 +1,262 @@
+{
+  "db/users": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/profile"
+      ],
+      "feeds": "db/users",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/users",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_user": {
+          "inputs": {
+            "age": "int?",
+            "email": "string",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "age": "int?",
+            "created_at": "string",
+            "email": "string",
+            "first_name": "string?",
+            "id": "int",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string",
+            "profile_completed": "bool",
+            "updated_at": "string"
+          }
+        },
+        "delete_user": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "int"
+          }
+        },
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "age": "int?",
+            "created_at": "string",
+            "email": "string",
+            "first_name": "string?",
+            "id": "int",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string",
+            "profile_completed": "bool",
+            "updated_at": "string"
+          }
+        },
+        "get_user_by_id": {
+          "inputs": {
+            "id": "int"
+          },
+          "outputs": {
+            "age": "int?",
+            "created_at": "string",
+            "email": "string",
+            "first_name": "string?",
+            "id": "int",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string",
+            "profile_completed": "bool",
+            "updated_at": "string"
+          }
+        },
+        "update_password_hash": {
+          "inputs": {
+            "id": "int",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int",
+            "password_hash": "string",
+            "profile_completed": "bool",
+            "updated_at": "string"
+          }
+        },
+        "update_profile": {
+          "inputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "id": "int",
+            "last_name": "string?",
+            "nickname": "string?",
+            "profile_completed": "bool?"
+          },
+          "outputs": {
+            "age": "int?",
+            "created_at": "string",
+            "email": "string",
+            "first_name": "string?",
+            "id": "int",
+            "last_name": "string?",
+            "nickname": "string?",
+            "password_hash": "string",
+            "profile_completed": "bool",
+            "updated_at": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "users"
+  },
+  "operations/auth": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "register",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "route_id": "auth_register",
+          "rules": []
+        },
+        {
+          "action": "login",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "route_id": "auth_login",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int",
+            "profile_completed": "bool",
+            "token": "string"
+          }
+        },
+        "register": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "email": "string",
+            "id": "int",
+            "profile_completed": "bool",
+            "token": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth"
+  },
+  "operations/profile": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/profile",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "get_profile",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/profile",
+          "route_id": "profile_get",
+          "rules": []
+        },
+        {
+          "action": "update_profile",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/profile",
+          "route_id": "profile_update",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/profile",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "get_profile": {
+          "inputs": {
+            "user_id": "int"
+          },
+          "outputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "profile_completed": "bool"
+          }
+        },
+        "update_profile": {
+          "inputs": {
+            "age": "int",
+            "first_name": "string",
+            "last_name": "string",
+            "nickname": "string",
+            "user_id": "int"
+          },
+          "outputs": {
+            "age": "int?",
+            "first_name": "string?",
+            "last_name": "string?",
+            "nickname": "string?",
+            "profile_completed": "bool"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "profile"
+  }
+}

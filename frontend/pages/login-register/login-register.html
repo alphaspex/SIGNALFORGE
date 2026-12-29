@@ -1,0 +1,27 @@
+<style>
+.auth-wrap{width:var(--sh-page-width);padding:var(--sh-page-padding);box-sizing:border-box;display:flex;justify-content:center;color:var(--sh-color-text);font-size:var(--sh-font-size-base);}
+.auth-card{width:var(--sh-card-width);background:var(--sh-color-surface);border:thin solid var(--sh-color-border);border-radius:var(--sh-radius-card);padding:var(--sh-card-padding);box-sizing:border-box;}
+.brand{font-size:var(--sh-font-size-title);text-align:center;margin:0 0 4%;}
+.mode-title{font-size:120%;text-align:center;margin:0 0 4%;}
+.field{margin-bottom:var(--sh-field-gap);}
+.field label{display:block;margin-bottom:2%;}
+.field input{width:100%;box-sizing:border-box;padding:3%;border:thin solid var(--sh-color-border);border-radius:2%;font-size:100%;color:var(--sh-color-text);background:var(--sh-color-surface);}
+.error-msg{color:var(--sh-color-error);margin:0 0 4%;}
+.submit-btn{width:100%;padding:3%;border:thin solid var(--sh-color-primary);border-radius:2%;background:var(--sh-color-primary);color:var(--sh-color-primary-text);font-size:100%;cursor:pointer;}
+.submit-btn:disabled{opacity:60%;cursor:wait;}
+.toggle-btn{width:100%;padding:3%;margin-top:4%;border:thin solid var(--sh-color-border);border-radius:2%;background:var(--sh-color-surface);color:var(--sh-color-primary);font-size:100%;cursor:pointer;}
+.hint{color:var(--sh-color-muted);text-align:center;margin:4% 0 0;}
+@media (max-width:40rem){.auth-card{width:100%;padding:5%;}.auth-wrap{padding:4%;}}
+</style>
+<div class='auth-wrap'><main class='auth-card'>
+<h1 class='brand'>Test</h1>
+<h2 id='modeTitle' class='mode-title'>Login</h2>
+<form id='loginForm'>
+<div class='field'><label for='email'>Email</label><input id='email' name='email' type='email' required autocomplete='email' placeholder='Email'></div>
+<div class='field'><label for='password'>Password</label><input id='password' name='password' type='password' required autocomplete='current-password' placeholder='Password'></div>
+<p id='errorMsg' class='error-msg' role='alert' hidden></p>
+<button id='submitBtn' class='submit-btn' type='submit'>Login</button>
+</form>
+<button id='toggleBtn' class='toggle-btn' type='button'>Register</button>
+<p id='toggleText' class='hint'>Need an account?</p>
+</main></div>
