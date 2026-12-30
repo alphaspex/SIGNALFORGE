@@ -1,6 +1,5 @@
 const $ = (id) => document.getElementById(id);
 function setErr(id, msg) { const el = $(id); if (!el) return; el.textContent = msg || ''; el.hidden = !msg; }
-function setBanner(id, msg) { const el = $(id); if (!el) return; el.textContent = msg || ''; el.hidden = !msg; }
 function toast(message, type) { tk.emit('toast:show', { message: message, text: message, type: type || 'success' }); }
 function errMsg(res, fallback) {
   if (!res) return fallback;
@@ -11,7 +10,14 @@ function errMsg(res, fallback) {
   return fallback;
 }
 function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+function clearAllErrors() {
+  setErr('loginError', ''); setErr('signupError', '');
+  setErr('loginEmailError', ''); setErr('loginPasswordError', '');
+  setErr('signupNameError', ''); setErr('signupEmailError', '');
+  setErr('signupPasswordError', ''); setErr('signupConfirmError', '');
+}
 function showTab(login) {
+  clearAllErrors();
   $('loginPanel').hidden = !login;
   $('signupPanel').hidden = login;
   $('loginTab').style.background = login ? 'var(--sh-primary)' : 'var(--sh-surface-2)';
@@ -22,21 +28,24 @@ function showTab(login) {
 function onSuccess(user, msg) {
   tk.setState('user', user);
   tk.emit('auth:changed', { user: user });
-  toast(msg, 'success');
+  if (msg) toast(msg, 'success');
   tk.navigate('board');
 }
 $('loginTab').addEventListener('click', () => showTab(true));
 $('signupTab').addEventListener('click', () => showTab(false));
+['loginEmail','loginPassword','signupName','signupEmail','signupPassword','signupConfirm'].forEach((id) => {
+  const el = $(id); if (el) el.addEventListener('input', clearAllErrors);
+});
 showTab(true);
 (async () => {
   try {
     const res = await tk.call('auth_me', {});
-    if (res && res.ok && res.data && res.data.user) onSuccess(res.data.user, 'Welcome back');
+    if (res && res.ok && res.data && res.data.user) onSuccess(res.data.user, null);
   } catch (e) {}
 })();
 $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  setBanner('loginError', ''); setErr('loginEmailError', ''); setErr('loginPasswordError', '');
+  clearAllErrors();
   const email = $('loginEmail').value.trim();
   const password = $('loginPassword').value;
   let ok = true;
@@ -49,13 +58,17 @@ $('loginForm').addEventListener('submit', async (e) => {
   try {
     const res = await tk.call('auth_login', { email: email, password: password });
     if (res && res.ok && res.data && res.data.user) { onSuccess(res.data.user, 'Logged in successfully'); return; }
-    const m = errMsg(res, 'Login failed'); setBanner('loginError', m); toast(m, 'error');
-  } catch (err) { const m = errMsg(err, 'Login failed'); setBanner('loginError', m); toast(m, 'error'); }
+    setErr('signupError', '');
+    setErr('loginError', errMsg(res, 'Login failed'));
+  } catch (err) {
+    setErr('signupError', '');
+    setErr('loginError', errMsg(err, 'Login failed'));
+  }
   finally { btn.disabled = false; }
 });
 $('signupForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  setBanner('signupError', ''); setErr('signupNameError', ''); setErr('signupEmailError', ''); setErr('signupPasswordError', ''); setErr('signupConfirmError', '');
+  clearAllErrors();
   const display_name = $('signupName').value.trim();
   const email = $('signupEmail').value.trim();
   const password = $('signupPassword').value;
@@ -72,7 +85,11 @@ $('signupForm').addEventListener('submit', async (e) => {
   try {
     const res = await tk.call('auth_signup', { display_name: display_name || undefined, email: email, password: password });
     if (res && res.ok && res.data && res.data.user) { onSuccess(res.data.user, 'Account created successfully'); return; }
-    const m = errMsg(res, 'Signup failed'); setBanner('signupError', m); toast(m, 'error');
-  } catch (err) { const m = errMsg(err, 'Signup failed'); setBanner('signupError', m); toast(m, 'error'); }
+    setErr('loginError', '');
+    setErr('signupError', errMsg(res, 'Signup failed'));
+  } catch (err) {
+    setErr('loginError', '');
+    setErr('signupError', errMsg(err, 'Signup failed'));
+  }
   finally { btn.disabled = false; }
 });
