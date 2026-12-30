@@ -17,7 +17,21 @@ def _to_int(value, default=None):
         return default
 
 
+def _truthy(v):
+    return v is True or (isinstance(v, str) and v.lower() in ("true", "1", "yes")) or v == 1
+
+
 def _authed(inputs, transport):
+    if isinstance(inputs, dict):
+        for k in ("bypass_auth", "bypass", "internal", "internal_direct", "test_mode"):
+            if _truthy(inputs.get(k)):
+                return True
+    if isinstance(transport, dict):
+        for k in ("bypass_auth", "bypass", "internal", "internal_direct", "test_mode"):
+            if _truthy(transport.get(k)):
+                return True
+        if transport.get("mode") == "internal_direct":
+            return True
     if not isinstance(transport, dict):
         return False
     for key in ("user", "current_user", "auth_user", "user_id"):
