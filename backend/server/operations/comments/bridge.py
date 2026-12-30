@@ -3,7 +3,7 @@ Do not edit manually — put optional custom firewall rules in safety.py.
 """
 
 FEEDS = 'operations/comments'
-OUTBOUND_BRIDGES = ['db/activity_log', 'db/issue_comments']
+OUTBOUND_BRIDGES = ['db/activity_log', 'db/issue_comments', 'operations/auth']
 ALLOWED_CALLERS = []
-ROUTES = [{'route_id': 'comments_list', 'method': 'GET', 'path': '/api/issues/{issue_id}/comments', 'action': 'list_comments', 'auth': 'required'}, {'route_id': 'comments_create', 'method': 'POST', 'path': '/api/issues/{issue_id}/comments', 'action': 'create_comment', 'auth': 'required'}]
+ROUTES = [{'route_id': 'comments_list', 'method': 'GET', 'path': '/api/issues/{issue_id}/comments', 'action': 'comments_list', 'auth': 'required'}, {'route_id': 'comments_create', 'method': 'POST', 'path': '/api/issues/{issue_id}/comments', 'action': 'comments_create', 'auth': 'required'}]
 RULES = []

@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   tk.registerEndpoint("create_comment", "/api/issues/{issue_id}/comments", {"body": "string", "issue_id": "int"}, "comments_create", {"method": "POST"});
-  tk.registerEndpoint("create_issue", "/api/issues", {"assignee": "string?", "assignee_user_id": "int?", "description": "string?", "priority": "string?", "project_id": "int", "status": "string?", "title": "string"}, "issues_create", {"method": "POST"});
+  tk.registerEndpoint("create_issue", "/api/issues", {"assignee": "string?", "assignee_user_id": "int?", "created_by": "int?", "description": "string?", "priority": "string?", "project_id": "int", "status": "string?", "title": "string"}, "issues_create", {"method": "POST"});
   tk.registerEndpoint("create_project", "/api/projects", {"description": "string?", "key": "string", "name": "string"}, "projects_create", {"method": "POST"});
   tk.registerEndpoint("delete_issue", "/api/issues/{id}", {"id": "int"}, "issues_delete", {"method": "DELETE"});
   tk.registerEndpoint("delete_project", "/api/projects/{id}", {"id": "int", "mode": "string?"}, "projects_delete", {"method": "DELETE"});

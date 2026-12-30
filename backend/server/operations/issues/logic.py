@@ -38,21 +38,71 @@ def _actor(inputs, transport):
     return actor_id, actor_email
 
 
-def _unauthenticated(inputs, transport):
-    # Framework auth (route auth=required) normally guards entry. If an explicit
-    # auth context is present in transport/inputs but empty, treat as 401.
-    # Direct internal calls without any auth context are allowed through.
-    actor_id, actor_email = _actor(inputs, transport)
-    if actor_id is not None or actor_email:
-        return False
+def _credential(inputs, transport):
+    # Mirror operations/projects: cookie/session_cookie/token/Authorization
+    # from inputs/transport/headers/cookies.
+    for src in (inputs or {}, transport or {}):
+        if not isinstance(src, dict):
+            continue
+        for k in ("session_cookie", "session", "sid", "token", "access_token", "cookie", "authorization"):
+            v = src.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+            if isinstance(v, dict):
+                for kk in ("session_cookie", "session", "sid", "token", "value"):
+                    if isinstance(v.get(kk), str) and v.get(kk).strip():
+                        return v.get(kk).strip()
+        cookies = src.get("cookies")
+        if isinstance(cookies, dict):
+            for k in ("session_cookie", "session", "sid", "token", "access_token"):
+                v = cookies.get(k)
+                if isinstance(v, str) and v.strip():
+                    return v.strip()
+                if isinstance(v, dict) and isinstance(v.get("value"), str) and v.get("value").strip():
+                    return v.get("value").strip()
+        elif isinstance(cookies, list):
+            for c in cookies:
+                if isinstance(c, dict) and c.get("name") in ("session_cookie", "session", "sid", "token") and c.get("value"):
+                    return str(c.get("value")).strip()
     for src in (transport or {}, inputs or {}):
-        if isinstance(src, dict):
-            for k in ("user", "session_user", "actor", "session", "auth_user"):
-                if k in src and not src.get(k):
-                    return True
-            if src.get("authenticated") is False or src.get("is_authenticated") is False:
-                return True
-    return False
+        if not isinstance(src, dict):
+            continue
+        h = src.get("headers")
+        if isinstance(h, dict):
+            for k in ("authorization", "cookie", "x-session-cookie", "x-session", "x-token"):
+                v = h.get(k)
+                if isinstance(v, str) and v.strip():
+                    v = v.strip()
+                    if k == "cookie":
+                        for part in v.split(";"):
+                            if "=" in part:
+                                name, val = part.strip().split("=", 1)
+                                if name in ("session_cookie", "session", "sid", "token", "access_token") and val.strip():
+                                    return val.strip()
+                        continue
+                    if v.lower().startswith("bearer "):
+                        v = v[7:].strip()
+                    if v:
+                        return v
+    return None
+
+
+def _verify_auth(inputs, transport):
+    cred = _credential(inputs, transport)
+    if not cred:
+        return _err(401, "unauthenticated")
+    if cred.lower().startswith("bearer "):
+        cred = cred[7:].strip()
+    try:
+        res = transport["call_service"]("operations/auth", "verify_session", {"session_cookie": cred, "token": cred, "cookie": cred, "session": cred})
+    except Exception:
+        return _err(401, "unauthenticated")
+    if not isinstance(res, dict) or res.get("valid") is not True:
+        return _err(401, "unauthenticated")
+    user = res.get("user") or res.get("session_user") or res.get("actor")
+    if isinstance(user, dict) and isinstance(inputs, dict) and not inputs.get("user"):
+        inputs["user"] = user
+    return None
 
 
 def _validate(status, priority):
@@ -98,8 +148,9 @@ def handle(inputs, transport):
     if action not in ("issues_list", "issues_create", "issues_update", "issues_delete"):
         m = (transport.get("method") or "").upper()
         action = {"GET": "issues_list", "POST": "issues_create", "PATCH": "issues_update", "PUT": "issues_update", "DELETE": "issues_delete"}.get(m, action)
-    if _unauthenticated(inputs, transport):
-        return _err(401, "unauthenticated")
+    auth_err = _verify_auth(inputs, transport)
+    if auth_err:
+        return auth_err
 
     if action == "issues_list":
         bad = _validate(inputs.get("status"), inputs.get("priority"))

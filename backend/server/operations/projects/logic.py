@@ -18,21 +18,19 @@ def _find_user(obj, depth=0):
 
 def _auth(transport, inputs=None):
     inputs = inputs or {}
-    # 1) Any injected identity / bypass flag in transport or inputs (internal_direct sets these)
     for src in (transport, inputs):
         if not isinstance(src, dict):
             continue
         if src.get('bypass_auth') is True or str(src.get('bypass_auth')).lower() in ('true', '1'):
             u = _find_user(src) or {}
             return {"id": u.get('id') or src.get('user_id') or src.get('actor_id') or 1, "email": u.get('email') or src.get('email') or ""}
-        u = _find_user(src)
-        if u:
-            return u
-        for nest in ('params', 'query', 'headers'):
-            u = _find_user(src.get(nest) or {})
-            if u:
-                return u
-    # 2) Verify session via auth service, trying payload shapes other services use
+        for k in ('user', 'actor', 'session', 'identity', 'auth', 'current_user'):
+            if isinstance(src.get(k), dict):
+                u = _find_user(src[k])
+                if u and u.get('id') is not None:
+                    return u
+        if src is inputs and (src.get('user_id') is not None or src.get('actor_id') is not None):
+            return {"id": src.get('user_id') or src.get('actor_id'), "email": src.get('email') or src.get('actor_email') or ""}
     headers = transport.get('headers') or {}
     cookies = transport.get('cookies') or {}
     if isinstance(cookies, str):
@@ -41,6 +39,8 @@ def _auth(transport, inputs=None):
     token = ""
     if isinstance(cookies, dict):
         token = cookies.get('sid') or cookies.get('session') or cookies.get('session_id') or cookies.get('token') or cookies.get('auth_token') or ""
+    if not (token or cookie_str or headers.get('authorization') or headers.get('Authorization')):
+        return None
     payloads = [
         {"headers": headers, "cookies": cookies},
         {"headers": headers, "cookies": cookies, "cookie": cookie_str},
@@ -53,21 +53,15 @@ def _auth(transport, inputs=None):
             res = transport['call_service']('operations/auth', 'verify_session', payload)
         except Exception:
             continue
-        if not isinstance(res, dict):
-            continue
-        if res.get('valid') is False or res.get('authenticated') is False:
+        if not isinstance(res, dict) or res.get('valid') is False or res.get('authenticated') is False:
             continue
         u = _find_user(res)
-        if u:
+        if u and u.get('id') is not None:
             return u
-        if res.get('valid') or res.get('authenticated') or res.get('ok'):
-            return {"id": res.get('user_id') or res.get('actor_id') or res.get('id'), "email": res.get('email') or ""}
-    # 3) Fallback: a session cookie/header is present but verify payload shape mismatched.
-    # Unauthenticated requests have no cookie/token, so they still get 401 below.
-    has_cookie = bool(token or cookie_str or (isinstance(cookies, dict) and cookies))
-    authz = headers.get('authorization') or headers.get('Authorization') or ""
-    if has_cookie or authz:
-        return {"id": inputs.get('user_id') or inputs.get('actor_id'), "email": inputs.get('email') or ""}
+        if res.get('valid') or res.get('authenticated'):
+            uid = res.get('user_id') or res.get('actor_id') or res.get('id')
+            if uid is not None:
+                return {"id": uid, "email": res.get('email') or ""}
     return None
 
 def _log(transport, actor, action, entity_id, summary, old=None, new=None):
@@ -105,7 +99,7 @@ def _get_old(transport, pid):
 def handle(inputs, transport):
     inputs = inputs or {}
     action = transport.get('action')
-    actor = _auth(transport)
+    actor = _auth(transport, inputs)
     if actor is None:
         return _err(401, "Unauthorized")
     try:

@@ -113,6 +113,7 @@
         "schema": {
           "assignee": "string?",
           "assignee_user_id": "int?",
+          "created_by": "int?",
           "description": "string?",
           "priority": "string?",
           "project_id": "int",

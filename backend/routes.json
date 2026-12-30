@@ -84,7 +84,7 @@
       "service": "operations/auth"
     },
     {
-      "action": "list_comments",
+      "action": "comments_list",
       "auth": "required",
       "feeds": "operations/comments",
       "inputs": {
@@ -93,15 +93,14 @@
       "kind": "operations",
       "method": "GET",
       "outputs": {
-        "comments": "list",
-        "count": "int"
+        "comments": "list"
       },
       "path": "/api/issues/{issue_id}/comments",
       "route_id": "comments_list",
       "service": "operations/comments"
     },
     {
-      "action": "create_comment",
+      "action": "comments_create",
       "auth": "required",
       "feeds": "operations/comments",
       "inputs": {
@@ -111,7 +110,12 @@
       "kind": "operations",
       "method": "POST",
       "outputs": {
-        "comment": "dict"
+        "author_email": "string",
+        "author_id": "int?",
+        "body": "string",
+        "created_at": "string",
+        "id": "int",
+        "issue_id": "int"
       },
       "path": "/api/issues/{issue_id}/comments",
       "route_id": "comments_create",
@@ -178,6 +182,7 @@
       "inputs": {
         "assignee": "string?",
         "assignee_user_id": "int?",
+        "created_by": "int?",
         "description": "string?",
         "priority": "string?",
         "project_id": "int",
@@ -848,28 +853,32 @@
     },
     "operations/comments": {
       "action_contracts": {
-        "create_comment": {
+        "comments_create": {
           "inputs": {
             "body": "string",
             "issue_id": "int"
           },
           "outputs": {
-            "comment": "dict"
+            "author_email": "string",
+            "author_id": "int?",
+            "body": "string",
+            "created_at": "string",
+            "id": "int",
+            "issue_id": "int"
           }
         },
-        "list_comments": {
+        "comments_list": {
           "inputs": {
             "issue_id": "int"
           },
           "outputs": {
-            "comments": "list",
-            "count": "int"
+            "comments": "list"
           }
         }
       },
       "actions": [
-        "create_comment",
-        "list_comments"
+        "comments_create",
+        "comments_list"
       ],
       "allowed_callers": [],
       "feeds": "operations/comments",
@@ -882,7 +891,8 @@
       "name": "comments",
       "outbound_bridges": [
         "db/activity_log",
-        "db/issue_comments"
+        "db/issue_comments",
+        "operations/auth"
       ],
       "outputs": {}
     },
@@ -914,7 +924,8 @@
       "outbound_bridges": [
         "db/activity_log",
         "db/issues",
-        "db/projects"
+        "db/projects",
+        "operations/auth"
       ],
       "outputs": {}
     },
@@ -949,6 +960,7 @@
           "inputs": {
             "assignee": "string?",
             "assignee_user_id": "int?",
+            "created_by": "int?",
             "description": "string?",
             "priority": "string?",
             "project_id": "int",
@@ -1016,7 +1028,8 @@
       "name": "issues",
       "outbound_bridges": [
         "db/activity_log",
-        "db/issues"
+        "db/issues",
+        "operations/auth"
       ],
       "outputs": {}
     },
@@ -1219,6 +1232,7 @@
           "schema": {
             "assignee": "string?",
             "assignee_user_id": "int?",
+            "created_by": "int?",
             "description": "string?",
             "priority": "string?",
             "project_id": "int",
@@ -1379,29 +1393,15 @@
     ]
   },
   "plan_0_scope": {
-    "db": [
-      "users",
-      "projects",
-      "issues",
-      "issue_comments",
-      "activity_log"
-    ],
+    "db": [],
     "delete_targets": [],
     "mode": "scoped",
     "operations": [
-      "auth",
-      "projects",
       "issues",
-      "comments",
-      "activity",
       "dashboard",
-      "health"
+      "comments"
     ],
-    "pages": [
-      "auth",
-      "board",
-      "analytics"
-    ]
+    "pages": []
   },
-  "updated_at": "2026-12-30T22:01:14.340Z"
+  "updated_at": "2026-12-30T22:08:12.242Z"
 }

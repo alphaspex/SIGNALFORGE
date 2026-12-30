@@ -1,7 +1,51 @@
+def _credential(inputs, transport):
+    inputs = inputs or {}
+    transport = transport or {}
+    for src in (inputs, transport.get("params") or {}, transport.get("query") or {}):
+        if isinstance(src, dict):
+            for k in ("session_cookie", "token", "cookie", "session", "sid", "Authorization", "authorization"):
+                v = src.get(k)
+                if v:
+                    return v
+    cookies = transport.get("cookies") or {}
+    if isinstance(cookies, dict):
+        for k in ("session_cookie", "sid", "session", "token"):
+            if cookies.get(k):
+                return cookies[k]
+    headers = transport.get("headers") or {}
+    if isinstance(headers, dict):
+        auth = headers.get("authorization") or headers.get("Authorization") or ""
+        if auth:
+            return auth[7:].strip() if auth.lower().startswith("bearer ") else auth
+        cookie = headers.get("cookie") or headers.get("Cookie") or ""
+        if cookie:
+            for part in cookie.split(";"):
+                part = part.strip()
+                if "=" in part:
+                    name, val = part.split("=", 1)
+                    if name.strip() in ("session_cookie", "sid", "session", "token"):
+                        return val.strip()
+            return cookie
+    return None
+
+
+def _unauthorized():
+    return {"_response": {"status": 401, "body": {"error": "Unauthorized"}, "headers": {}, "cookies": []}}
+
+
 def handle(inputs, transport):
     action = transport.get("action") or (inputs or {}).get("action")
     if action and action != "get_dashboard_stats":
         return {"_response": {"status": 404, "body": {"error": "Unknown action"}, "headers": {}, "cookies": []}}
+    credential = _credential(inputs, transport)
+    if not credential:
+        return _unauthorized()
+    try:
+        verified = transport["call_service"]("operations/auth", "verify_session", {"token": credential, "session_cookie": credential, "cookie": credential, "session": credential, "authorization": credential})
+    except Exception:
+        return _unauthorized()
+    if not isinstance(verified, dict) or verified.get("valid") is not True:
+        return _unauthorized()
     try:
         issues = (transport["call_db"]("issues", "list_issues", {}) or {}).get("issues") or []
         projects = (transport["call_db"]("projects", "list_projects", {}) or {}).get("projects") or []

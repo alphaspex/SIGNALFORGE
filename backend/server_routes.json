@@ -583,12 +583,13 @@
       "feeds": "operations/comments",
       "outbound_bridges": [
         "db/activity_log",
-        "db/issue_comments"
+        "db/issue_comments",
+        "operations/auth"
       ],
       "response_format": "json",
       "routes": [
         {
-          "action": "list_comments",
+          "action": "comments_list",
           "auth": "required",
           "method": "GET",
           "path": "/api/issues/{issue_id}/comments",
@@ -596,7 +597,7 @@
           "rules": []
         },
         {
-          "action": "create_comment",
+          "action": "comments_create",
           "auth": "required",
           "method": "POST",
           "path": "/api/issues/{issue_id}/comments",
@@ -610,31 +611,33 @@
     "kind": "operations",
     "logic": {
       "actions": {
-        "create_comment": {
+        "comments_create": {
           "inputs": {
             "body": "string",
             "issue_id": "int"
           },
           "outputs": {
-            "comment": "dict"
+            "author_email": "string",
+            "author_id": "int?",
+            "body": "string",
+            "created_at": "string",
+            "id": "int",
+            "issue_id": "int"
           }
         },
-        "list_comments": {
+        "comments_list": {
           "inputs": {
             "issue_id": "int"
           },
           "outputs": {
-            "comments": "list",
-            "count": "int"
+            "comments": "list"
           }
         }
       },
       "data": [],
       "db_calls": [
-        "activity_log.log_activity",
-        "issue_comments.create_comment",
-        "issue_comments.list_comments_by_issue",
-        "operations/auth.verify_session"
+        "activity_log",
+        "issue_comments"
       ],
       "inputs": {},
       "outputs": {}
@@ -648,7 +651,8 @@
       "outbound_bridges": [
         "db/activity_log",
         "db/issues",
-        "db/projects"
+        "db/projects",
+        "operations/auth"
       ],
       "response_format": "json",
       "routes": [
@@ -736,7 +740,8 @@
       "feeds": "operations/issues",
       "outbound_bridges": [
         "db/activity_log",
-        "db/issues"
+        "db/issues",
+        "operations/auth"
       ],
       "response_format": "json",
       "routes": [
@@ -783,6 +788,7 @@
           "inputs": {
             "assignee": "string?",
             "assignee_user_id": "int?",
+            "created_by": "int?",
             "description": "string?",
             "priority": "string?",
             "project_id": "int",
@@ -833,12 +839,8 @@
       },
       "data": [],
       "db_calls": [
-        "activity_log.log_activity",
-        "issues.create_issue",
-        "issues.delete_issue",
-        "issues.get_issue",
-        "issues.list_issues",
-        "issues.update_issue"
+        "activity_log",
+        "issues"
       ],
       "inputs": {},
       "outputs": {}
