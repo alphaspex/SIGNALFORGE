@@ -1,0 +1,291 @@
+{
+  "analytics": {
+    "endpoints": {
+      "auth_logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {
+          "token_hash": "string"
+        },
+        "url": "/auth/logout"
+      },
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/auth/me"
+      },
+      "dashboard_stats": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "dashboard_stats",
+        "schema": {},
+        "url": "/dashboard/stats"
+      },
+      "issues_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "issues_list",
+        "schema": {
+          "limit": "int?",
+          "offset": "int?",
+          "priority": "string?",
+          "project_id": "string?",
+          "search": "string?",
+          "status": "string?"
+        },
+        "url": "/issues"
+      },
+      "projects_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "projects_list",
+        "schema": {},
+        "url": "/projects"
+      }
+    },
+    "routes": [
+      {
+        "from": "analytics",
+        "to": "board"
+      },
+      {
+        "from": "analytics",
+        "to": "auth"
+      }
+    ],
+    "rules": []
+  },
+  "auth": {
+    "endpoints": {
+      "auth_login": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_login",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/auth/login"
+      },
+      "auth_logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {},
+        "url": "/auth/logout"
+      },
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me_get",
+        "schema": {},
+        "url": "/auth/me"
+      },
+      "auth_signup": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_signup",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/auth/signup"
+      }
+    },
+    "routes": [
+      {
+        "from": "nav",
+        "to": "auth"
+      }
+    ],
+    "rules": []
+  },
+  "board": {
+    "endpoints": {
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/auth/me"
+      },
+      "issues_activity_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "issues_activity_list",
+        "schema": {
+          "issue_id": "int"
+        },
+        "url": "/issues/{id}/activity"
+      },
+      "issues_comments_create": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "issues_comments_create",
+        "schema": {
+          "body": "string",
+          "issue_id": "string",
+          "user_id": "string"
+        },
+        "url": "/issues/{id}/comments"
+      },
+      "issues_comments_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "issues_comments_list",
+        "schema": {
+          "issue_id": "string"
+        },
+        "url": "/issues/{id}/comments"
+      },
+      "issues_create": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "issues_create",
+        "schema": {
+          "assignee_id": "string?",
+          "description": "string?",
+          "priority": "string?",
+          "project_id": "string",
+          "status": "string?",
+          "title": "string"
+        },
+        "url": "/issues"
+      },
+      "issues_delete": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "issues_delete",
+        "schema": {
+          "actor_id": "string?",
+          "id": "string"
+        },
+        "url": "/issues/{id}"
+      },
+      "issues_get": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "issues_get",
+        "schema": {
+          "id": "string"
+        },
+        "url": "/issues/{id}"
+      },
+      "issues_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "issues_list",
+        "schema": {
+          "limit": "int?",
+          "offset": "int?",
+          "priority": "string?",
+          "project_id": "string?",
+          "search": "string?",
+          "status": "string?"
+        },
+        "url": "/issues"
+      },
+      "issues_update": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "issues_update",
+        "schema": {
+          "assignee_id": "string?",
+          "description": "string?",
+          "id": "string",
+          "priority": "string?",
+          "status": "string?",
+          "title": "string?"
+        },
+        "url": "/issues/{id}"
+      },
+      "projects_archive": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "projects_archive",
+        "schema": {
+          "id": "int",
+          "user_id": "int"
+        },
+        "url": "/projects/{id}"
+      },
+      "projects_create": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "projects_create",
+        "schema": {
+          "description": "string?",
+          "key": "string",
+          "name": "string",
+          "owner_id": "int"
+        },
+        "url": "/projects"
+      },
+      "projects_get": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "projects_get",
+        "schema": {
+          "id": "int"
+        },
+        "url": "/projects/{id}"
+      },
+      "projects_list": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "projects_list",
+        "schema": {},
+        "url": "/projects"
+      },
+      "projects_update": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "projects_update",
+        "schema": {
+          "description": "string?",
+          "id": "int",
+          "name": "string?",
+          "owner_id": "int?"
+        },
+        "url": "/projects/{id}"
+      }
+    },
+    "routes": [
+      {
+        "from": "board",
+        "to": "auth"
+      },
+      {
+        "from": "board",
+        "to": "analytics"
+      }
+    ],
+    "rules": []
+  }
+}

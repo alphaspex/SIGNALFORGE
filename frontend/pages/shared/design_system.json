@@ -1,0 +1,41 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {},
+  "components": {},
+  "layout_blueprint": {
+    "shell_type": "CSS-Grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-nav",
+      "sh-toast"
+    ],
+    "chrome_exempt_pages": [
+      "auth"
+    ],
+    "page_chrome": {
+      "auth": [],
+      "board": [],
+      "analytics": []
+    },
+    "layout_tokens": {
+      "--sh-z-nav": "60",
+      "--sh-z-toast": "100",
+      "--sh-z-modal": "90",
+      "--sh-shell-grid": "grid",
+      "--sh-shell-rows": "auto 1fr",
+      "--sh-shell-cols": "1fr",
+      "--sh-shell-gap": "0",
+      "--sh-shell-min-h": "100vh",
+      "--sh-main-overflow": "auto"
+    },
+    "immutable_zones": [
+      "nav",
+      "toast"
+    ],
+    "mutable_zones": [
+      "main"
+    ]
+  },
+  "updated_at": "2026-12-30T20:36:00.268Z"
+}
