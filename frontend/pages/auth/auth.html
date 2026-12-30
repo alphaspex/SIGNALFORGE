@@ -1,0 +1,47 @@
+<sh-toast></sh-toast>
+<div style="min-height:100vh;background:var(--sh-bg);display:flex;align-items:center;justify-content:center;padding:var(--sh-gap);box-sizing:border-box;font-family:var(--sh-font);color:var(--sh-text);">
+  <div style="background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);box-shadow:var(--sh-shadow);width:100%;max-width:420px;padding:32px;box-sizing:border-box;">
+    <h1 style="margin:0 0 8px;font-size:24px;text-align:center;">Welcome</h1>
+    <p style="margin:0 0 24px;text-align:center;color:var(--sh-text-muted);">Sign in or create an account</p>
+    <div style="display:flex;gap:8px;margin-bottom:24px;">
+      <button id="loginTab" type="button" style="flex:1;padding:10px;border-radius:var(--sh-radius-sm);border:1px solid var(--sh-border);background:var(--sh-primary);color:var(--sh-primary-text);cursor:pointer;font-weight:600;">Login</button>
+      <button id="signupTab" type="button" style="flex:1;padding:10px;border-radius:var(--sh-radius-sm);border:1px solid var(--sh-border);background:var(--sh-surface-2);color:var(--sh-text);cursor:pointer;font-weight:600;">Sign Up</button>
+    </div>
+    <div id="loginPanel">
+      <div id="loginError" hidden style="background:var(--sh-danger);color:#fff;padding:10px 12px;border-radius:var(--sh-radius-sm);margin-bottom:16px;font-size:14px;"></div>
+      <form id="loginForm" novalidate>
+        <label style="display:block;margin-bottom:12px;font-size:14px;font-weight:600;">Email
+          <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-input-bg);color:var(--sh-text);box-sizing:border-box;">
+          <span id="loginEmailError" hidden style="display:block;color:var(--sh-danger);font-weight:400;margin-top:4px;"></span>
+        </label>
+        <label style="display:block;margin-bottom:20px;font-size:14px;font-weight:600;">Password
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-input-bg);color:var(--sh-text);box-sizing:border-box;">
+          <span id="loginPasswordError" hidden style="display:block;color:var(--sh-danger);font-weight:400;margin-top:4px;"></span>
+        </label>
+        <button id="loginSubmit" type="submit" style="width:100%;padding:12px;border:none;border-radius:var(--sh-radius-sm);background:var(--sh-primary);color:var(--sh-primary-text);cursor:pointer;font-weight:600;">Login</button>
+      </form>
+    </div>
+    <div id="signupPanel" hidden>
+      <div id="signupError" hidden style="background:var(--sh-danger);color:#fff;padding:10px 12px;border-radius:var(--sh-radius-sm);margin-bottom:16px;font-size:14px;"></div>
+      <form id="signupForm" novalidate>
+        <label style="display:block;margin-bottom:12px;font-size:14px;font-weight:600;">Display Name (optional)
+          <input id="signupName" type="text" autocomplete="name" placeholder="Your name" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-input-bg);color:var(--sh-text);box-sizing:border-box;">
+          <span id="signupNameError" hidden style="display:block;color:var(--sh-danger);font-weight:400;margin-top:4px;"></span>
+        </label>
+        <label style="display:block;margin-bottom:12px;font-size:14px;font-weight:600;">Email
+          <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-input-bg);color:var(--sh-text);box-sizing:border-box;">
+          <span id="signupEmailError" hidden style="display:block;color:var(--sh-danger);font-weight:400;margin-top:4px;"></span>
+        </label>
+        <label style="display:block;margin-bottom:12px;font-size:14px;font-weight:600;">Password
+          <input id="signupPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-input-bg);color:var(--sh-text);box-sizing:border-box;">
+          <span id="signupPasswordError" hidden style="display:block;color:var(--sh-danger);font-weight:400;margin-top:4px;"></span>
+        </label>
+        <label style="display:block;margin-bottom:20px;font-size:14px;font-weight:600;">Confirm Password
+          <input id="signupConfirm" type="password" autocomplete="new-password" placeholder="Confirm password" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--sh-border);border-radius:var(--sh-radius-sm);background:var(--sh-input-bg);color:var(--sh-text);box-sizing:border-box;">
+          <span id="signupConfirmError" hidden style="display:block;color:var(--sh-danger);font-weight:400;margin-top:4px;"></span>
+        </label>
+        <button id="signupSubmit" type="submit" style="width:100%;padding:12px;border:none;border-radius:var(--sh-radius-sm);background:var(--sh-primary);color:var(--sh-primary-text);cursor:pointer;font-weight:600;">Sign Up</button>
+      </form>
+    </div>
+  </div>
+</div>

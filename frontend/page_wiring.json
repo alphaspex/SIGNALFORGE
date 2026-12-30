@@ -1,0 +1,251 @@
+{
+  "analytics": {
+    "endpoints": {
+      "load_activity": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "activity_list",
+        "schema": {
+          "issue_id": "int?",
+          "limit": "int?",
+          "project_id": "int?"
+        },
+        "url": "/api/activity"
+      },
+      "load_dashboard": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "dashboard_stats",
+        "schema": {},
+        "url": "/api/dashboard/stats"
+      },
+      "load_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/auth/me"
+      },
+      "logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {},
+        "url": "/api/auth/logout"
+      }
+    },
+    "routes": [
+      {
+        "from": "analytics",
+        "to": "board"
+      },
+      {
+        "from": "analytics",
+        "to": "auth"
+      }
+    ],
+    "rules": []
+  },
+  "auth": {
+    "endpoints": {
+      "auth_login": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_login",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/login"
+      },
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/auth/me"
+      },
+      "auth_signup": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_signup",
+        "schema": {
+          "display_name": "string?",
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/signup"
+      }
+    },
+    "routes": [
+      {
+        "from": "auth",
+        "to": "board"
+      }
+    ],
+    "rules": []
+  },
+  "board": {
+    "endpoints": {
+      "create_comment": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "comments_create",
+        "schema": {
+          "body": "string",
+          "issue_id": "int"
+        },
+        "url": "/api/issues/{issue_id}/comments"
+      },
+      "create_issue": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "issues_create",
+        "schema": {
+          "assignee": "string?",
+          "assignee_user_id": "int?",
+          "description": "string?",
+          "priority": "string?",
+          "project_id": "int",
+          "status": "string?",
+          "title": "string"
+        },
+        "url": "/api/issues"
+      },
+      "create_project": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "projects_create",
+        "schema": {
+          "description": "string?",
+          "key": "string",
+          "name": "string"
+        },
+        "url": "/api/projects"
+      },
+      "delete_issue": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "issues_delete",
+        "schema": {
+          "id": "int"
+        },
+        "url": "/api/issues/{id}"
+      },
+      "delete_project": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "projects_delete",
+        "schema": {
+          "id": "int",
+          "mode": "string?"
+        },
+        "url": "/api/projects/{id}"
+      },
+      "get_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/auth/me"
+      },
+      "list_comments": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "comments_list",
+        "schema": {
+          "issue_id": "int"
+        },
+        "url": "/api/issues/{issue_id}/comments"
+      },
+      "list_issues": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "issues_list",
+        "schema": {
+          "assignee_user_id": "int?",
+          "priority": "string?",
+          "project_id": "int?",
+          "search": "string?",
+          "status": "string?"
+        },
+        "url": "/api/issues"
+      },
+      "list_projects": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "projects_list",
+        "schema": {
+          "archived": "bool?",
+          "include_archived": "string?",
+          "search": "string?"
+        },
+        "url": "/api/projects"
+      },
+      "logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {},
+        "url": "/api/auth/logout"
+      },
+      "update_issue": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "issues_update",
+        "schema": {
+          "assignee": "string?",
+          "assignee_user_id": "int?",
+          "description": "string?",
+          "id": "int",
+          "priority": "string?",
+          "status": "string?",
+          "title": "string?"
+        },
+        "url": "/api/issues/{id}"
+      },
+      "update_project": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "projects_update",
+        "schema": {
+          "description": "string?",
+          "id": "int",
+          "key": "string?",
+          "name": "string?"
+        },
+        "url": "/api/projects/{id}"
+      }
+    },
+    "routes": [
+      {
+        "from": "board",
+        "to": "auth"
+      },
+      {
+        "from": "board",
+        "to": "analytics"
+      }
+    ],
+    "rules": []
+  }
+}

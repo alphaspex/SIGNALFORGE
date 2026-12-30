@@ -1,0 +1,180 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {
+    "--sh-bg": {
+      "value": "#f6f7f9"
+    },
+    "--sh-surface": {
+      "value": "#ffffff"
+    },
+    "--sh-text": {
+      "value": "#111827"
+    },
+    "--sh-primary": {
+      "value": "#4f46e5"
+    },
+    "--sh-success": {
+      "value": "#059669"
+    },
+    "--sh-warning": {
+      "value": "#d97706"
+    },
+    "--sh-danger": {
+      "value": "#dc2626"
+    },
+    "--sh-radius": {
+      "value": "10px"
+    },
+    "--sh-gap": {
+      "value": "16px"
+    },
+    "--sh-nav-height": {
+      "value": "56px"
+    },
+    "--sh-content-max": {
+      "value": "1280px"
+    },
+    "--sh-z-nav": {
+      "value": "50"
+    },
+    "--sh-z-modal": {
+      "value": "100"
+    },
+    "--sh-z-toast": {
+      "value": "120"
+    },
+    "--sh-border": {
+      "value": ""
+    },
+    "--sh-font": {
+      "value": ""
+    },
+    "--sh-info": {
+      "value": ""
+    },
+    "--sh-input-bg": {
+      "value": ""
+    },
+    "--sh-overlay": {
+      "value": ""
+    },
+    "--sh-primary-hover": {
+      "value": ""
+    },
+    "--sh-primary-text": {
+      "value": ""
+    },
+    "--sh-radius-sm": {
+      "value": ""
+    },
+    "--sh-shadow": {
+      "value": ""
+    },
+    "--sh-surface-2": {
+      "value": ""
+    },
+    "--sh-text-muted": {
+      "value": ""
+    },
+    "--sh-sidebar-width": {
+      "value": ""
+    }
+  },
+  "components": {
+    "sh-app-shell": {
+      "file": "pages/shared/shared.js",
+      "description": "CSS grid shell with nav and main slots",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "project:changed": {},
+        "issue:changed": {},
+        "comment:changed": {}
+      }
+    },
+    "sh-top-nav": {
+      "file": "pages/shared/shared.js",
+      "description": "Top navigation with current user and logout",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "auth:changed": {}
+      }
+    },
+    "sh-status-badge": {
+      "file": "pages/shared/shared.js",
+      "description": "Status badge",
+      "attributes": [],
+      "slots": [],
+      "emits": {}
+    },
+    "sh-priority-badge": {
+      "file": "pages/shared/shared.js",
+      "description": "Priority badge",
+      "attributes": [],
+      "slots": [],
+      "emits": {}
+    },
+    "sh-modal": {
+      "file": "pages/shared/shared.js",
+      "description": "Modal dialog",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "modal:open": {},
+        "modal:close": {}
+      }
+    },
+    "sh-toast": {
+      "file": "pages/shared/shared.js",
+      "description": "Toast region",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "toast:show": {}
+      }
+    }
+  },
+  "updated_at": "2026-12-30T21:27:52.829Z",
+  "layout_blueprint": {
+    "shell_type": "css-grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-toast",
+      "sh-top-nav"
+    ],
+    "chrome_exempt_pages": [
+      "auth"
+    ],
+    "page_chrome": {
+      "analytics": [
+        "sh-toast",
+        "sh-top-nav"
+      ],
+      "auth": [
+        "sh-toast"
+      ],
+      "board": [
+        "sh-modal",
+        "sh-toast",
+        "sh-top-nav"
+      ]
+    },
+    "layout_tokens": {
+      "--sh-content-max": "1280px",
+      "--sh-gap": "16px",
+      "--sh-nav-height": "56px",
+      "--sh-radius": "10px",
+      "--sh-sidebar-width": "280px"
+    },
+    "immutable_zones": [
+      "top navigation bar with current user and logout",
+      "toast region"
+    ],
+    "mutable_zones": [
+      "main content area",
+      "modals and drawers inside main"
+    ]
+  }
+}
