@@ -1,44 +1,54 @@
-import os, hashlib, hmac, base64, secrets, time, json
+import os, re, hashlib, hmac, time
 
 def _secret():
-    return (os.environ.get("SESSION_SECRET") or "dev-secret-change-me").encode()
+    return (os.environ.get("SESSION_SECRET") or "dev-secret-change-me-stable-fallback").encode()
 
 def _hash(pw):
-    salt = secrets.token_hex(16)
-    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 200000).hex()
-    return f"{salt}${h}"
+    salt = os.urandom(16)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 200000)
+    return f"pbkdf2_sha256$200000${salt.hex()}${h.hex()}"
 
 def _check(pw, stored):
     try:
-        salt, h = str(stored).split("$", 1)
-        calc = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 200000).hex()
-        return hmac.compare_digest(calc, h)
+        s = str(stored or "")
+        if s.startswith("pbkdf2_sha256$"):
+            _, it, salt_hex, hash_hex = s.split("$", 3)
+            calc = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt_hex), int(it)).hex()
+            return hmac.compare_digest(calc, hash_hex)
+        if "$" in s:  # legacy salt$hash from prior rows
+            salt, h = s.split("$", 1)
+            calc = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 200000).hex()
+            return hmac.compare_digest(calc, h)
+        return hmac.compare_digest(str(pw), s) if s else False
     except Exception:
         return False
 
 def _token(uid):
-    exp = int(time.time()) + 7 * 86400
-    payload = base64.urlsafe_b64encode(json.dumps({"user_id": uid, "exp": exp}).encode()).decode().rstrip("=")
-    sig = hmac.new(_secret(), payload.encode(), hashlib.sha256).hexdigest()
-    return f"{payload}.{sig}"
+    issued = int(time.time())
+    msg = f"{uid}.{issued}"
+    sig = hmac.new(_secret(), msg.encode(), hashlib.sha256).hexdigest()
+    return f"{msg}.{sig}"
 
 def _verify_token(tok):
     try:
-        payload, sig = str(tok).rsplit(".", 1)
-        expected = hmac.new(_secret(), payload.encode(), hashlib.sha256).hexdigest()
+        uid_s, issued_s, sig = str(tok).strip().split(".", 2)
+        expected = hmac.new(_secret(), f"{uid_s}.{issued_s}".encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, expected):
             return None
-        data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-        if int(data.get("exp", 0)) < int(time.time()):
+        issued = int(issued_s)
+        now = int(time.time())
+        if issued > now + 60 or now - issued > 30 * 86400:
             return None
-        return int(data["user_id"])
+        return int(uid_s)
     except Exception:
         return None
 
 def _from_cookie_str(s):
     if not s:
         return None
-    s = str(s)
+    s = str(s).strip()
+    if s.lower().startswith("bearer "):
+        return s[7:].strip()
     for part in s.split(";"):
         part = part.strip()
         if part.startswith("session="):
@@ -49,42 +59,59 @@ def _extract(inputs, transport):
     inputs = inputs or {}
     for k in ("token", "session_cookie", "cookie"):
         if inputs.get(k):
-            v = _from_cookie_str(inputs[k]) if k != "token" else inputs[k]
+            v = _from_cookie_str(inputs[k])
             if v:
                 return v
-    cookies = transport.get("cookies") or {}
+    cookies = (transport or {}).get("cookies") or {}
     if isinstance(cookies, dict) and cookies.get("session"):
-        return cookies["session"]
-    headers = transport.get("headers") or {}
+        return _from_cookie_str(cookies["session"])
+    headers = (transport or {}).get("headers") or {}
     if isinstance(headers, dict):
         low = {str(k).lower(): v for k, v in headers.items()}
         if low.get("authorization"):
-            a = str(low["authorization"])
-            return a[7:].strip() if a.lower().startswith("bearer ") else a
+            return _from_cookie_str(low["authorization"])
         if low.get("cookie"):
             return _from_cookie_str(low["cookie"])
     return None
 
 def _sanitize(u):
-    if not u:
+    if not u or not isinstance(u, dict):
         return None
     return {k: u[k] for k in ("id", "email", "display_name", "created_at") if k in u}
 
-def _err(status, msg):
-    return {"_response": {"status": status, "body": {"error": msg}, "headers": {}, "cookies": []}}
+def _err(status, error, message):
+    body = {"error": error, "message": message, "status": status, "status_code": status}
+    return {**body, "_response": {"status": status, "body": body, "headers": {}, "cookies": []}}
 
-def _with_cookie(body, token):
-    return {**body, "_response": {"status": 200, "body": body, "headers": {}, "cookies": [{"name": "session", "value": token, "http_only": True, "path": "/", "same_site": "Lax"}]}}
+def _ok(body, status=200, token=None, clear=False):
+    cookie_val = "" if clear else (token or "")
+    set_cookie = "session=; HttpOnly; Path=/; Max-Age=0" if clear else f"session={token}; HttpOnly; Path=/; SameSite=Lax"
+    out = {**body, "set_cookie": set_cookie, "headers": {"Set-Cookie": set_cookie}}
+    out["_response"] = {"status": status, "body": body, "headers": {"Set-Cookie": set_cookie},
+        "cookies": [{"name": "session", "value": cookie_val, "http_only": True, "path": "/", "same_site": "Lax", **({"max_age": 0} if clear else {})}]}
+    return out
 
 def _session_user(inputs, transport):
-    uid = _verify_token(_extract(inputs, transport) or "")
-    if not uid:
-        return None, None
     try:
+        uid = _verify_token(_extract(inputs, transport) or "")
+        if not uid:
+            return None, None
         user = transport["call_db"]("users", "get_user_by_id", {"id": uid})
+        if not user or (isinstance(user, dict) and user.get("error")):
+            return None, None
+        safe = _sanitize(user)
+        return (uid, safe) if safe else (None, None)
     except Exception:
-        return uid, None
-    return uid, _sanitize(user) if user else None
+        return None, None
+
+def _db_error_result(res):
+    if isinstance(res, dict) and res.get("error"):
+        err = str(res["error"]); msg = str(res.get("message") or err)
+        status = 409 if err == "duplicate_email" else 400 if err == "validation_error" else int(res.get("status") or res.get("status_code") or 500)
+        if err == "duplicate_email":
+            msg = "An account with this email already exists"
+        return _err(status, err, msg)
+    return None
 
 def handle(inputs, transport):
     inputs = inputs or {}
@@ -92,45 +119,58 @@ def handle(inputs, transport):
     call_db = transport["call_db"]
     if action == "verify_session":
         uid, user = _session_user(inputs, transport)
-        if not uid:
-            return {"valid": False, "user": None, "user_id": None}
-        return {"valid": True, "user": user, "user_id": uid}
+        return {"valid": True, "user_id": uid, "user": user} if uid and user else {"valid": False}
     if action == "signup":
         email = str(inputs.get("email") or "").strip().lower()
-        password = str(inputs.get("password") or "")
-        if "@" not in email or not password:
-            return _err(400, "Valid email and password required")
+        password = inputs.get("password")
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            return _err(400, "validation_error", "valid email is required")
+        if not isinstance(password, str) or not password:
+            return _err(400, "validation_error", "password is required")
+        display_name = str(inputs.get("display_name") or "").strip() or None
         try:
             existing = call_db("users", "get_user_by_email", {"email": email})
-            if existing and existing.get("id"):
-                return _err(409, "Email already registered")
-        except Exception:
-            pass
-        try:
-            user = call_db("users", "create_user", {"display_name": inputs.get("display_name") or email.split("@")[0], "email": email, "password_hash": _hash(password)})
         except Exception as e:
-            return _err(400, str(e) or "Signup failed")
+            return _err(500, "database_error", str(e) or "database error")
+        mapped = _db_error_result(existing)
+        if mapped:
+            return mapped
+        if isinstance(existing, dict) and existing.get("id"):
+            return _err(409, "duplicate_email", "An account with this email already exists")
+        try:
+            user = call_db("users", "create_user", {"email": email, "password_hash": _hash(password), "display_name": display_name})
+        except Exception as e:
+            return _err(500, "database_error", str(e) or "database error")
+        mapped = _db_error_result(user)
+        if mapped:
+            return mapped
+        if not isinstance(user, dict) or not user.get("id"):
+            return _err(500, "database_error", "database error")
         token = _token(user["id"])
-        return _with_cookie({"token": token, "user": _sanitize(user)}, token)
+        return _ok({"user": _sanitize(user), "token": token}, status=201, token=token)
     if action == "login":
         email = str(inputs.get("email") or "").strip().lower()
-        password = str(inputs.get("password") or "")
-        if not email or not password:
-            return _err(401, "Invalid email or password")
+        password = inputs.get("password")
+        if not email:
+            return _err(400, "validation_error", "valid email is required")
+        if not isinstance(password, str) or not password:
+            return _err(400, "validation_error", "password is required")
         try:
             user = call_db("users", "get_user_by_email", {"email": email})
-        except Exception:
-            return _err(401, "Invalid email or password")
-        if not user or not _check(password, user.get("password_hash", "")):
-            return _err(401, "Invalid email or password")
+        except Exception as e:
+            return _err(500, "database_error", str(e) or "database error")
+        mapped = _db_error_result(user)
+        if mapped and user.get("error") not in ("not_found",):
+            return mapped
+        if not user or not isinstance(user, dict) or not user.get("id") or not _check(password, user.get("password_hash", "")):
+            return _err(401, "invalid_credentials", "Invalid email or password")
         token = _token(user["id"])
-        return _with_cookie({"user": _sanitize(user)}, token)
+        return _ok({"user": _sanitize(user), "token": token}, token=token)
     if action == "me":
         uid, user = _session_user(inputs, transport)
         if not uid or not user:
-            return _err(401, "Unauthorized")
+            return _err(401, "unauthorized", "Authentication required")
         return {"user": user}
     if action == "logout":
-        body = {"ok": True}
-        return {**body, "_response": {"status": 200, "body": body, "headers": {}, "cookies": [{"name": "session", "value": "", "http_only": True, "path": "/", "same_site": "Lax", "max_age": 0}]}}
-    return _err(400, f"Unknown action: {action}")
+        return _ok({"ok": True}, clear=True)
+    return _err(400, "validation_error", f"Unknown action: {action}")
