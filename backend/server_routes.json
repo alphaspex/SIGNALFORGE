@@ -633,7 +633,8 @@
       "db_calls": [
         "activity_log.log_activity",
         "issue_comments.create_comment",
-        "issue_comments.list_comments_by_issue"
+        "issue_comments.list_comments_by_issue",
+        "operations/auth.verify_session"
       ],
       "inputs": {},
       "outputs": {}
