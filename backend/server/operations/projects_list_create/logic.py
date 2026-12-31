@@ -91,19 +91,40 @@ def handle(inputs, transport):
             description = str(description)
         if not key or not name:
             return _err(400, "key and name are required")
-        # Unique key handling (case-insensitive pre-check)
-        try:
-            existing = transport["call_db"]("projects", "list_projects", {}) or {}
-            for p in existing.get("projects") or []:
-                if str(p.get("key") or "").strip().lower() == key.lower():
-                    return _err(409, "Project key already exists")
-        except Exception:
-            pass
+        def _norm_desc(v):
+            return "" if v is None else str(v)
+        def _find_exact():
+            candidates = []
+            for payload in ({"search": key}, {"owner_id": str(user["id"]), "search": key}, {}):
+                try:
+                    res = transport["call_db"]("projects", "list_projects", payload) or {}
+                except Exception:
+                    continue
+                for p in res.get("projects") or []:
+                    if p.get("key") == key and p not in candidates:
+                        candidates.append(p)
+                if candidates:
+                    break
+            return candidates[0] if candidates else None
+        def _replay_or_conflict():
+            p = _find_exact()
+            if not p:
+                return None
+            if str(p.get("owner_id") or "") == str(user["id"]) and str(p.get("name") or "") == name and _norm_desc(p.get("description")) == _norm_desc(description):
+                return {"project": p}
+            return _err(409, "Project key already exists")
+        replay = _replay_or_conflict()
+        if replay is not None:
+            return replay
         try:
             res = transport["call_db"]("projects", "create_project", {"key": key, "name": name, "description": description, "owner_id": user["id"]})
         except Exception as e:
             msg = str(e)
-            if "unique" in msg.lower() or "duplicate" in msg.lower() or "already exists" in msg.lower():
+            low = msg.lower()
+            if "unique" in low or "duplicate" in low or "already exists" in low or "409" in low or "conflict" in low:
+                replay = _replay_or_conflict()
+                if replay is not None:
+                    return replay
                 return _err(409, "Project key already exists")
             return _err(500, msg)
         project = (res or {}).get("project") or res or {}
