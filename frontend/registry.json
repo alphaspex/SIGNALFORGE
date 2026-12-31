@@ -12,21 +12,35 @@
     "shared_tags": [],
     "signals": {
       "analytics:load": {
-        "comment": "Load analytics summary for the current user and render KPI cards, language breakdown, and recent activity",
+        "comment": "",
         "payload": {
           "user_id": "string"
         }
       },
       "analytics:logout": {
-        "comment": "Call auth_logout, clear auth state, and navigate to auth",
+        "comment": "",
         "payload": {}
       }
-    }
+    },
+    "title": "analytics"
   },
   "auth": {
     "assets": [],
     "capabilities": {},
-    "elements": [],
+    "elements": [
+      "auth-demo",
+      "auth-email",
+      "auth-error",
+      "auth-form",
+      "auth-name",
+      "auth-password",
+      "auth-submit",
+      "auth-subtitle",
+      "auth-title",
+      "field-name",
+      "tab-login",
+      "tab-register"
+    ],
     "listens": [
       "auth:changed"
     ],
@@ -38,8 +52,32 @@
         "payload": {
           "user": "object|null"
         }
+      },
+      "auth_login": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "auth_logout": {
+        "comment": "",
+        "payload": {}
+      },
+      "auth_me": {
+        "comment": "",
+        "payload": {}
+      },
+      "auth_register": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "name": "string",
+          "password": "string"
+        }
       }
-    }
+    },
+    "title": "auth"
   },
   "vault": {
     "assets": [],
@@ -54,10 +92,6 @@
     "page": "vault",
     "shared_tags": [],
     "signals": {
-      "auth:changed": {
-        "comment": "",
-        "payload": {}
-      },
       "collections:changed": {
         "comment": "",
         "payload": {}
@@ -68,8 +102,11 @@
       },
       "toast:show": {
         "comment": "",
-        "payload": {}
+        "payload": {
+          "message": "string"
+        }
       }
-    }
+    },
+    "title": "vault"
   }
 }

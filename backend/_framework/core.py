@@ -926,8 +926,8 @@ import queue as _tk_queue
 import time as _tk_time
 import urllib.request as _tk_urlreq
 _TK_DEFAULT_LOG_INGEST_URL = 'https://titankron-platform-production.up.railway.app/api/projects/a68d0870-a643-4d01-9450-c756d05a2c86/runtime-logs'
-_TK_DEFAULT_BUILD_ROUND = 1
-_TK_DEFAULT_BUILD_ID = 'r1-98db5f84ee'
+_TK_DEFAULT_BUILD_ROUND = 2
+_TK_DEFAULT_BUILD_ID = 'r2-a9f0cf1a93'
 _TK_BOOT_PASSTHROUGH_EVENTS = frozenset(("boot_error", "boot_contract_mismatch"))
 _tk_log_q = _tk_queue.Queue(maxsize=256)
 _tk_worker_started = False

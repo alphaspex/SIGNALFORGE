@@ -1,8 +1,122 @@
 {
   "theme_file": "pages/shared/theme.css",
   "components_file": "pages/shared/shared.js",
-  "tokens": {},
-  "components": {},
+  "tokens": {
+    "--sh-bg": {
+      "value": "#0f172a"
+    },
+    "--sh-surface": {
+      "value": "#1e293b"
+    },
+    "--sh-accent": {
+      "value": "#6366f1"
+    },
+    "--sh-accent2": {
+      "value": "#06b6d4"
+    },
+    "--sh-text": {
+      "value": "#e2e8f0"
+    },
+    "--sh-muted": {
+      "value": "#94a3b8"
+    },
+    "--sh-border": {
+      "value": "#334155"
+    },
+    "--sh-radius": {
+      "value": "12px"
+    },
+    "--sh-gap": {
+      "value": "20px"
+    },
+    "--sh-nav-height": {
+      "value": "60px"
+    },
+    "--sh-sidebar-width": {
+      "value": "260px"
+    },
+    "--sh-content-max": {
+      "value": "1280px"
+    },
+    "--sh-z-nav": {
+      "value": "100"
+    },
+    "--sh-z-modal": {
+      "value": "200"
+    },
+    "--sh-z-toast": {
+      "value": "300"
+    },
+    "--sh-accent-hover": {
+      "value": ""
+    },
+    "--sh-bg2": {
+      "value": ""
+    },
+    "--sh-danger": {
+      "value": ""
+    },
+    "--sh-font": {
+      "value": ""
+    },
+    "--sh-shadow": {
+      "value": ""
+    },
+    "--sh-success": {
+      "value": ""
+    },
+    "--sh-surface2": {
+      "value": ""
+    },
+    "--sh-warning": {
+      "value": ""
+    }
+  },
+  "components": {
+    "sh-app-shell": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [],
+      "slots": [],
+      "emits": {}
+    },
+    "sh-navbar": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "sh-logout": {},
+        "sh-navigate": {}
+      }
+    },
+    "sh-modal": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "sh-modal-close": {}
+      }
+    },
+    "sh-toast": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "sh-toast-dismiss": {}
+      }
+    },
+    "sh-badge": {
+      "file": "pages/shared/shared.js",
+      "description": "",
+      "attributes": [],
+      "slots": [],
+      "emits": {}
+    }
+  },
+  "updated_at": "2026-12-31T12:53:06.188Z",
   "layout_blueprint": {
     "shell_type": "css-grid",
     "shell_tag": "sh-app-shell",
@@ -26,11 +140,11 @@
       ]
     },
     "layout_tokens": {
-      "--sh-nav-height": "60px",
-      "--sh-sidebar-width": "260px",
       "--sh-content-max": "1280px",
+      "--sh-gap": "20px",
+      "--sh-nav-height": "60px",
       "--sh-radius": "12px",
-      "--sh-gap": "20px"
+      "--sh-sidebar-width": "260px"
     },
     "immutable_zones": [
       "top navbar row",
@@ -42,6 +156,5 @@
       "snippet grid",
       "analytics KPI/chart/feed"
     ]
-  },
-  "updated_at": "2026-12-31T12:51:10.229Z"
+  }
 }
