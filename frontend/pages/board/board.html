@@ -1,0 +1,56 @@
+<sh-app-shell>
+  <sh-top-nav></sh-top-nav>
+  <main style="padding:var(--sh-gap);max-width:var(--sh-content-max);margin:0 auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+      <h1 style="margin:0;">Board</h1>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="#" id="linkAnalytics">Analytics</a>
+        <button id="btnLogout" type="button">Logout</button>
+      </div>
+    </div>
+    <section style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:16px;background:var(--sh-surface);padding:12px;border-radius:var(--sh-radius);border:1px solid var(--sh-border);">
+      <label>Project<br><select id="projectSelect"></select></label>
+      <button id="btnNewProject" type="button">New Project</button>
+      <button id="btnEditProject" type="button">Edit Project</button>
+      <button id="btnDeleteProject" type="button">Delete Project</button>
+      <label>Status<br><select id="filterStatus"><option value="">All</option><option value="backlog">Backlog</option><option value="in_progress">In Progress</option><option value="review">Review</option><option value="done">Done</option></select></label>
+      <label>Priority<br><select id="filterPriority"><option value="">All</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+      <label>Search<br><input id="searchInput" type="search" placeholder="Search issues"></label>
+      <button id="btnNewIssue" type="button">New Issue</button>
+    </section>
+    <p id="loadingMsg">Loading…</p>
+    <p id="emptyMsg" hidden>No issues yet. Create an issue to get started.</p>
+    <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--sh-gap);align-items:start;">
+      <div><h2>Backlog <span id="count-backlog">0</span></h2><div id="col-backlog"></div></div>
+      <div><h2>In Progress <span id="count-in_progress">0</span></h2><div id="col-in_progress"></div></div>
+      <div><h2>Review <span id="count-review">0</span></h2><div id="col-review"></div></div>
+      <div><h2>Done <span id="count-done">0</span></h2><div id="col-done"></div></div>
+    </section>
+    <aside id="detailDrawer" hidden style="margin-top:16px;background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:16px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><h2 id="detailTitle" style="margin:0;"></h2><div style="display:flex;gap:8px;"><button id="btnEditIssueDetail" type="button">Edit</button><button id="btnDeleteIssueDetail" type="button">Delete</button><button id="btnCloseDetail" type="button">Close</button></div></div>
+      <p id="detailMeta"></p><p id="detailDesc"></p>
+      <h3>Comments</h3><div id="detailComments"></div>
+      <form id="commentForm" style="display:flex;gap:8px;margin-top:8px;"><input id="commentBody" placeholder="Add a comment" style="flex:1;"><button id="btnAddComment" type="submit">Add Comment</button></form>
+    </aside>
+  </main>
+</sh-app-shell>
+<sh-toast></sh-toast>
+<div id="projectModalWrap" hidden><sh-modal><h2 slot="title">Project</h2>
+  <form id="projectForm"><input id="projIdHidden" type="hidden">
+    <label>Name<br><input id="projName" required></label><br>
+    <label>Key<br><input id="projKey" required></label><br>
+    <label>Description<br><textarea id="projDesc"></textarea></label><br>
+    <button type="submit">Save Project</button> <button id="btnCloseProjectModal" type="button">Cancel</button>
+  </form></sh-modal></div>
+<div id="issueModalWrap" hidden><sh-modal><h2 slot="title">Issue</h2>
+  <form id="issueForm"><input id="issueIdHidden" type="hidden">
+    <label>Title<br><input id="issueTitle" required></label><br>
+    <label>Project<br><select id="issueProject"></select></label><br>
+    <label>Description<br><textarea id="issueDesc"></textarea></label><br>
+    <label>Status<br><select id="issueStatus"><option value="backlog">Backlog</option><option value="in_progress">In Progress</option><option value="review">Review</option><option value="done">Done</option></select></label>
+    <label>Priority<br><select id="issuePriority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></label><br>
+    <label>Assignee<br><input id="issueAssignee"></label><br>
+    <button type="submit">Save Issue</button> <button id="btnCloseIssueModal" type="button">Cancel</button>
+  </form></sh-modal></div>
+<div id="confirmModalWrap" hidden><sh-modal><h2 slot="title">Confirm</h2><p id="confirmText"></p><button id="btnConfirmYes" type="button">Confirm</button> <button id="btnConfirmNo" type="button">Cancel</button></sh-modal></div>
+<style>.card{background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:var(--sh-radius);padding:12px;margin-bottom:12px;} .card h3{margin:4px 0;}</style>

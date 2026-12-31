@@ -1,0 +1,327 @@
+{
+  "analytics": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "activityList",
+      "boardBtn",
+      "completionRate",
+      "priorityBars",
+      "projectsBody",
+      "refreshBtn",
+      "statusBars",
+      "summaryError",
+      "totalIssues"
+    ],
+    "listens": [
+      "activity:refresh",
+      "issues:refresh"
+    ],
+    "page": "analytics",
+    "shared_tags": [
+      "sh-app-shell",
+      "sh-badge",
+      "sh-toast",
+      "sh-top-nav"
+    ],
+    "signals": {
+      "get_summary": {
+        "comment": "",
+        "payload": {}
+      },
+      "me": {
+        "comment": "",
+        "payload": {}
+      },
+      "toast:show": {
+        "comment": "",
+        "payload": {}
+      }
+    },
+    "title": "analytics"
+  },
+  "auth": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "login-btn",
+      "login-email",
+      "login-email-error",
+      "login-error",
+      "login-form",
+      "login-password",
+      "login-password-error",
+      "signup-btn",
+      "signup-email",
+      "signup-email-error",
+      "signup-error",
+      "signup-form",
+      "signup-name",
+      "signup-name-error",
+      "signup-password",
+      "signup-password-error",
+      "tab-login",
+      "tab-signup"
+    ],
+    "listens": [],
+    "page": "auth",
+    "shared_tags": [
+      "sh-toast"
+    ],
+    "signals": {
+      "auth:changed": {
+        "comment": "",
+        "payload": {}
+      },
+      "check_session": {
+        "comment": "",
+        "payload": {}
+      },
+      "login": {
+        "comment": "",
+        "payload": {
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "signup": {
+        "comment": "",
+        "payload": {
+          "display_name": "string?",
+          "email": "string",
+          "password": "string"
+        }
+      },
+      "toast:show": {
+        "comment": "",
+        "payload": {}
+      },
+      "user:loaded": {
+        "comment": "",
+        "payload": {}
+      }
+    },
+    "title": "auth"
+  },
+  "board": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "btnAddComment",
+      "btnCloseDetail",
+      "btnCloseIssueModal",
+      "btnCloseProjectModal",
+      "btnConfirmNo",
+      "btnConfirmYes",
+      "btnDeleteIssueDetail",
+      "btnDeleteProject",
+      "btnEditIssueDetail",
+      "btnEditProject",
+      "btnLogout",
+      "btnNewIssue",
+      "btnNewProject",
+      "col-backlog",
+      "col-done",
+      "col-in_progress",
+      "col-review",
+      "commentBody",
+      "commentForm",
+      "confirmModalWrap",
+      "confirmText",
+      "count-backlog",
+      "count-done",
+      "count-in_progress",
+      "count-review",
+      "detailComments",
+      "detailDesc",
+      "detailDrawer",
+      "detailMeta",
+      "detailTitle",
+      "emptyMsg",
+      "filterPriority",
+      "filterStatus",
+      "issueAssignee",
+      "issueDesc",
+      "issueForm",
+      "issueIdHidden",
+      "issueModalWrap",
+      "issuePriority",
+      "issueProject",
+      "issueStatus",
+      "issueTitle",
+      "linkAnalytics",
+      "loadingMsg",
+      "projDesc",
+      "projIdHidden",
+      "projKey",
+      "projName",
+      "projectForm",
+      "projectModalWrap",
+      "projectSelect",
+      "searchInput"
+    ],
+    "listens": [
+      "auth:changed",
+      "issues:refresh",
+      "project:selected",
+      "toast:show",
+      "user:loaded"
+    ],
+    "page": "board",
+    "shared_tags": [
+      "sh-app-shell",
+      "sh-modal",
+      "sh-toast",
+      "sh-top-nav"
+    ],
+    "signals": {
+      "activity:refresh": {
+        "comment": "",
+        "payload": {}
+      },
+      "createComment": {
+        "comment": "",
+        "payload": {
+          "body": "string",
+          "issue_id": "string"
+        }
+      },
+      "createIssue": {
+        "comment": "",
+        "payload": {
+          "assignee": "string?",
+          "description": "string?",
+          "priority": "string?",
+          "project_id": "string",
+          "status": "string?",
+          "title": "string"
+        }
+      },
+      "createProject": {
+        "comment": "",
+        "payload": {
+          "description": "string?",
+          "key": "string",
+          "name": "string"
+        }
+      },
+      "deleteIssue": {
+        "comment": "",
+        "payload": {
+          "id": "string"
+        }
+      },
+      "deleteProject": {
+        "comment": "",
+        "payload": {
+          "id": "string"
+        }
+      },
+      "getCurrentUser": {
+        "comment": "",
+        "payload": {}
+      },
+      "issues:refresh": {
+        "comment": "",
+        "payload": {}
+      },
+      "listComments": {
+        "comment": "",
+        "payload": {
+          "issue_id": "string"
+        }
+      },
+      "listIssues": {
+        "comment": "",
+        "payload": {
+          "priority": "string?",
+          "project_id": "string?",
+          "search": "string?",
+          "status": "string?"
+        }
+      },
+      "listProjects": {
+        "comment": "",
+        "payload": {
+          "include_archived": "bool?"
+        }
+      },
+      "logout": {
+        "comment": "",
+        "payload": {}
+      },
+      "modal:close": {
+        "comment": "",
+        "payload": {
+          "modal": "string?"
+        }
+      },
+      "modal:open": {
+        "comment": "",
+        "payload": {
+          "modal": "string?"
+        }
+      },
+      "project:selected": {
+        "comment": "",
+        "payload": {
+          "project_id": "string"
+        }
+      },
+      "toast:show": {
+        "comment": "Show toast notification",
+        "payload": {
+          "message": "string",
+          "type": "string?"
+        }
+      },
+      "updateIssue": {
+        "comment": "",
+        "payload": {
+          "assignee?": "string",
+          "description?": "string",
+          "id": "string",
+          "priority?": "string",
+          "project_id?": "string",
+          "status?": "string",
+          "title?": "string"
+        }
+      },
+      "updateProject": {
+        "comment": "",
+        "payload": {
+          "description": "string?",
+          "id": "string",
+          "key": "string?",
+          "name": "string?"
+        }
+      }
+    },
+    "title": "board"
+  },
+  "shared": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [
+      "auth:changed",
+      "modal:close",
+      "modal:open",
+      "project:selected",
+      "toast:show",
+      "user:loaded"
+    ],
+    "page": "shared",
+    "shared_tags": [],
+    "signals": {
+      "events": {
+        "comment": "",
+        "payload": {}
+      },
+      "state": {
+        "comment": "",
+        "payload": {}
+      }
+    }
+  }
+}

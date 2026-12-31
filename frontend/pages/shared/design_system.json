@@ -1,0 +1,163 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {
+    "--sh-bg": {
+      "value": "#0f1115"
+    },
+    "--sh-surface": {
+      "value": "#171a21"
+    },
+    "--sh-surface-2": {
+      "value": "#1e232e"
+    },
+    "--sh-text": {
+      "value": "#e8eaf0"
+    },
+    "--sh-muted": {
+      "value": "#9aa3b2"
+    },
+    "--sh-border": {
+      "value": "#2a3040"
+    },
+    "--sh-accent": {
+      "value": "#5b8cff"
+    },
+    "--sh-accent-text": {
+      "value": "#ffffff"
+    },
+    "--sh-success": {
+      "value": "#2fbf71"
+    },
+    "--sh-warning": {
+      "value": "#f5a623"
+    },
+    "--sh-danger": {
+      "value": "#e5484d"
+    },
+    "--sh-info": {
+      "value": "#3ab8d8"
+    },
+    "--sh-radius": {
+      "value": "10px"
+    },
+    "--sh-gap": {
+      "value": "16px"
+    },
+    "--sh-nav-height": {
+      "value": "56px"
+    },
+    "--sh-content-max": {
+      "value": "1280px"
+    },
+    "--sh-sidebar-width": {
+      "value": "280px"
+    },
+    "--sh-z-nav": {
+      "value": "100"
+    },
+    "--sh-z-modal": {
+      "value": "200"
+    },
+    "--sh-z-toast": {
+      "value": "300"
+    },
+    "--sh-font": {
+      "value": "system-ui,-apple-system,Segoe UI,Roboto,sans-serif"
+    },
+    "--sh-shadow": {
+      "value": ""
+    }
+  },
+  "components": {
+    "sh-app-shell": {
+      "file": "pages/shared/shared.js",
+      "description": "CSS-Grid app shell with nav slot and main slot",
+      "attributes": [],
+      "slots": [],
+      "emits": {}
+    },
+    "sh-top-nav": {
+      "file": "pages/shared/shared.js",
+      "description": "Top navigation showing current user and logout",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "auth:changed": {},
+        "user:loaded": {}
+      }
+    },
+    "sh-badge": {
+      "file": "pages/shared/shared.js",
+      "description": "Status/priority badge via kind and label attributes",
+      "attributes": [],
+      "slots": [],
+      "emits": {}
+    },
+    "sh-modal": {
+      "file": "pages/shared/shared.js",
+      "description": "Modal dialog with title slot and close handling",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "modal:open": {},
+        "modal:close": {}
+      }
+    },
+    "sh-toast": {
+      "file": "pages/shared/shared.js",
+      "description": "Toast notifications, listens for toast:show",
+      "attributes": [],
+      "slots": [],
+      "emits": {
+        "toast:show": {}
+      }
+    }
+  },
+  "updated_at": "2026-12-31T08:30:18.571Z",
+  "layout_blueprint": {
+    "shell_type": "css-grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-toast",
+      "sh-top-nav"
+    ],
+    "chrome_exempt_pages": [
+      "auth"
+    ],
+    "page_chrome": {
+      "auth": [
+        "sh-toast"
+      ],
+      "board": [
+        "sh-app-shell",
+        "sh-modal",
+        "sh-toast",
+        "sh-top-nav"
+      ],
+      "analytics": [
+        "sh-app-shell",
+        "sh-toast",
+        "sh-top-nav"
+      ]
+    },
+    "layout_tokens": {
+      "--sh-nav-height": "56px",
+      "--sh-sidebar-width": "280px",
+      "--sh-content-max": "1280px",
+      "--sh-gap": "16px",
+      "--sh-radius": "10px"
+    },
+    "immutable_zones": [
+      "sh-top-nav",
+      "sh-toast",
+      "sh-modal"
+    ],
+    "mutable_zones": [
+      "main content",
+      "kanban columns",
+      "analytics cards",
+      "auth card"
+    ]
+  }
+}
