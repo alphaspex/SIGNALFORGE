@@ -554,7 +554,7 @@ class ServerEngine:
         in_schema = action_spec.get("inputs") if isinstance(action_spec.get("inputs"), dict) else target["inputs"]
         out_schema = action_spec.get("outputs") if isinstance(action_spec.get("outputs"), dict) else target["outputs"]
 
-        if action and isinstance(in_schema, dict) and "action" in in_schema:
+        if action:
             call_inputs.setdefault("action", action)
 
         in_err = _validate_dict_against_schema(call_inputs, in_schema, "inputs")
@@ -628,7 +628,7 @@ class ServerEngine:
         in_schema = action_spec.get("inputs") if isinstance(action_spec.get("inputs"), dict) else target["inputs"]
         out_schema = action_spec.get("outputs") if isinstance(action_spec.get("outputs"), dict) else target["outputs"]
 
-        if action and isinstance(in_schema, dict) and "action" in in_schema:
+        if action:
             call_inputs.setdefault("action", action)
 
         in_err = _validate_dict_against_schema(call_inputs, in_schema, "inputs")
@@ -903,7 +903,7 @@ class ServerEngine:
                     ):
                         continue
                     client_inputs[qk] = _coerce_path_param(qv, qspec) if (isinstance(qv, str) and qk in rt_in_schema) else qv
-        if isinstance(client_inputs, dict) and route.get("action") and "action" in route["inputs"] and "action" not in client_inputs:
+        if isinstance(client_inputs, dict) and route.get("action") and "action" not in client_inputs:
             client_inputs["action"] = route["action"]
 
         err = _validate_dict_against_schema(client_inputs, route["inputs"], "inputs")

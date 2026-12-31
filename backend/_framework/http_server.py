@@ -187,13 +187,17 @@ def _build_handler_class(project_root, engine):
             cookies = {}
             raw_cookie = self.headers.get("Cookie")
             if raw_cookie:
-                jar = http.cookies.SimpleCookie()
-                try:
-                    jar.load(raw_cookie)
-                    for cname, morsel in jar.items():
-                        cookies[cname] = morsel.value
-                except Exception:
-                    pass
+                for chunk in str(raw_cookie).split(";"):
+                    part = chunk.strip()
+                    if not part or "=" not in part:
+                        continue
+                    cname, cval = part.split("=", 1)
+                    cname = cname.strip()
+                    cval = cval.strip()
+                    if len(cval) >= 2 and cval.startswith('"') and cval.endswith('"'):
+                        cval = cval[1:-1]
+                    if cname:
+                        cookies[cname] = cval
             query = {}
             for qk, qvals in urllib.parse.parse_qs(parsed_url.query, keep_blank_values=True).items():
                 query[qk] = qvals[0] if len(qvals) == 1 else list(qvals)
@@ -214,12 +218,16 @@ def _build_handler_class(project_root, engine):
             has_stream = "stream" in result and result["stream"] is not None
             has_bytes = "body_bytes" in result
             has_custom_envelope = bool(custom_headers or cookies or redirect_url or has_stream)
+            json_payload = {
+                k: v for k, v in result.items()
+                if k not in ("cookies", "headers", "redirect", "content_type", "body_bytes", "stream")
+            }
 
             if has_bytes and not has_custom_envelope:
                 self._send_bytes(status, result["body_bytes"], result.get("content_type", "application/octet-stream"))
                 return
-            if not has_bytes and not has_custom_envelope:
-                self._send_json(status, result)
+            if not has_bytes and not has_custom_envelope and status not in (204, 304):
+                self._send_json(status, json_payload)
                 return
 
             lower_custom = {str(k).lower() for k in custom_headers.keys()}
@@ -264,7 +272,7 @@ def _build_handler_class(project_root, engine):
                 body = b""
                 content_type = None
             else:
-                body = json.dumps(result, ensure_ascii=False).encode("utf-8")
+                body = json.dumps(json_payload, ensure_ascii=False).encode("utf-8")
                 content_type = result.get("content_type", "application/json; charset=utf-8")
 
             self.send_response(status)
@@ -358,6 +366,13 @@ def _build_handler_class(project_root, engine):
             norm_path = core.normalize_url_path(raw_path)
             if norm_path is None:
                 self._send_json(400, {"ok": False, "error": "Path must start with '/'."})
+                return
+
+            if method == "GET" and norm_path == "/favicon.ico" and ("/favicon.ico", "GET") not in engine.routes:
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
                 return
 
             if method == "GET" and norm_path == "/config.js":

@@ -172,8 +172,36 @@
     const routes = [];            // [{ owner, from, to }]
     const validators = [];        // [{ owner, rule }]
     const listeners = {};         // eventName -> [fn]
+    const STATE_STORAGE_KEY = "__titankron_shared_state__";
     const sharedState = {};       // key -> value
     const stateListeners = {};    // key -> [fn]
+
+    function loadPersistedState() {
+      try {
+        if (typeof root.sessionStorage !== "undefined" && root.sessionStorage) {
+          const raw = root.sessionStorage.getItem(STATE_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              const keys = Object.keys(parsed);
+              for (let i = 0; i < keys.length; i += 1) {
+                sharedState[keys[i]] = parsed[keys[i]];
+              }
+            }
+          }
+        }
+      } catch (_e) {}
+    }
+
+    function persistSharedState() {
+      try {
+        if (typeof root.sessionStorage !== "undefined" && root.sessionStorage) {
+          root.sessionStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(sharedState));
+        }
+      } catch (_e) {}
+    }
+
+    loadPersistedState();
 
     function registerEndpoint(owner, name, url, schema, routeId, cfg) {
       const norm = Core.normalizeUrlPath(url);
@@ -278,7 +306,12 @@
     }
 
     function setState(key, value) {
-      sharedState[key] = value;
+      if (value === undefined) {
+        delete sharedState[key];
+      } else {
+        sharedState[key] = value;
+      }
+      persistSharedState();
       const subs = stateListeners[key] ? stateListeners[key].slice() : [];
       for (let i = 0; i < subs.length; i += 1) {
         try {
@@ -372,13 +405,22 @@
         const resp = await fetchImpl(targetUrl, fetchInit);
         let body = null;
         try {
-          body = await resp.json();
-        } catch (_e) {
-          try {
-            body = typeof resp.text === "function" ? await resp.text() : null;
-          } catch (_e2) {
-            body = null;
+          if (typeof resp.text === "function") {
+            const rawText = await resp.text();
+            if (rawText !== "") {
+              try {
+                body = JSON.parse(rawText);
+              } catch (_j) {
+                body = rawText;
+              }
+            } else {
+              body = null;
+            }
+          } else if (typeof resp.json === "function") {
+            body = await resp.json();
           }
+        } catch (_e) {
+          body = null;
         }
         logBuffer.append({
           event: "endpoint_response",
@@ -419,7 +461,7 @@
         logBuffer.append({ event: "blocked", source: owner, endpoint: endpointName, reason: reason });
         return { ok: false, blocked: true, error: reason };
       }
-      return await invokeEndpoint(owner, endpointName, ep, payload === undefined ? {} : payload);
+      return await invokeEndpoint(owner, endpointName, ep, (payload === undefined || payload === null) ? {} : payload);
     }
 
     function warnBus(msg) {
@@ -438,7 +480,7 @@
       }
 
       const declaredPayload = sig.spec.payload || {};
-      const safePayload = payload === undefined ? {} : payload;
+      const safePayload = (payload === undefined || payload === null) ? {} : payload;
       const allowRaw = isRawBodyValue(safePayload) && Object.keys(declaredPayload).length === 0;
       const keyCheck = allowRaw ? { ok: true, missing: [], extra: [] } : sameKeySet(safePayload, declaredPayload);
       if (!keyCheck.ok) {

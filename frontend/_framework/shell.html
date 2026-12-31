@@ -30,6 +30,9 @@
     (function () {
       "use strict";
 
+      let loadedPagesManifest = null;
+      let activePageName = null;
+
       function collectDeclaredPages(pagesManifest) {
         if (!pagesManifest || typeof pagesManifest !== "object" || !pagesManifest.pages) {
           return [];
@@ -40,6 +43,10 @@
       }
 
       function resolvePageName(pagesManifest) {
+        if (!pagesManifest && activePageName) {
+          return activePageName;
+        }
+        const manifest = pagesManifest || loadedPagesManifest;
         const params = new URLSearchParams(window.location.search || "");
         const fromQuery = params.get("page");
         if (fromQuery && fromQuery.trim() !== "") {
@@ -47,20 +54,25 @@
         }
         const path = window.location.pathname || "/";
         if (path.startsWith("/page/")) {
-          const rest = path.slice("/page/".length).split("/")[0].trim();
+          let rest = path.slice("/page/".length).split("/")[0].trim();
+          try { rest = decodeURIComponent(rest).trim(); } catch (_e) {}
           if (rest !== "") {
             return rest;
           }
         }
-        const declared = collectDeclaredPages(pagesManifest);
+        const declared = collectDeclaredPages(manifest);
         if (path !== "/" && path.startsWith("/")) {
           const segs = path.split("/").filter(function (s) { return s !== ""; });
-          if (segs.length === 1 && declared.indexOf(segs[0]) !== -1) {
-            return segs[0];
+          if (segs.length === 1) {
+            let seg0 = segs[0];
+            try { seg0 = decodeURIComponent(seg0).trim(); } catch (_e) {}
+            if (declared.indexOf(seg0) !== -1) {
+              return seg0;
+            }
           }
         }
-        if (pagesManifest && typeof pagesManifest.default_page === "string" && pagesManifest.default_page.trim() !== "") {
-          return pagesManifest.default_page.trim();
+        if (manifest && typeof manifest.default_page === "string" && manifest.default_page.trim() !== "") {
+          return manifest.default_page.trim();
         }
         if (declared.length > 0 && declared.indexOf("home") === -1) {
           return declared[0];
@@ -71,7 +83,7 @@
       const pendingLogPosts = [];
 
       const TK_VERIFIER_STORAGE_KEY = "titankron_verifier_session";
-      const TK_BUILD_ROUND = 6;
+      const TK_BUILD_ROUND = 7;
       const TK_ORIG_FETCH = window.fetch ? window.fetch.bind(window) : null;
 
       function normalizeApiBase(raw) {
@@ -708,7 +720,13 @@
         const pagesManifest = manifestFetch.resp.ok ? await manifestFetch.resp.json() : { default_page: "home", pages: {} };
         const registry = registryFetch.resp.ok ? await registryFetch.resp.json() : {};
         const pageWiring = wiringFetch.resp.ok ? await wiringFetch.resp.json() : {};
+        loadedPagesManifest = pagesManifest;
         const pageName = resolvePageName(pagesManifest);
+        activePageName = pageName;
+        const pillLabelEl = document.getElementById("titankron-verifier-label");
+        if (pillLabelEl && typeof pillLabelEl.textContent === "string" && pillLabelEl.textContent.endsWith(" · home") && pageName !== "home") {
+          pillLabelEl.textContent = pillLabelEl.textContent.slice(0, -(" · home".length)) + " · " + pageName;
+        }
 
         const engine = window.IsolatedFrameworkEngine.createEngine({
           logSink: sendLogToFramework,

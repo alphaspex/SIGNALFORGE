@@ -73,18 +73,43 @@
     }
 
     function navigateToPage(targetPage) {
-      const slug = String(targetPage || "").trim();
-      if (!slug || typeof window === "undefined" || !window.location) {
+      let raw = String(targetPage || "").trim();
+      if (!raw || typeof window === "undefined" || !window.location) {
+        return;
+      }
+      let hash = "";
+      const hashIdx = raw.indexOf("#");
+      if (hashIdx !== -1) {
+        hash = raw.slice(hashIdx);
+        raw = raw.slice(0, hashIdx);
+      }
+      let query = "";
+      const qIdx = raw.indexOf("?");
+      if (qIdx !== -1) {
+        query = raw.slice(qIdx + 1);
+        raw = raw.slice(0, qIdx);
+      }
+      while (raw.startsWith("/")) {
+        raw = raw.slice(1);
+      }
+      if (raw.startsWith("page/")) {
+        raw = raw.slice(5);
+      }
+      while (raw.endsWith("/")) {
+        raw = raw.slice(0, -1);
+      }
+      const slug = raw.trim();
+      if (!slug) {
         return;
       }
       const bootPrefix = typeof window.__TITANKRON_BOOT_PREFIX__ === "string"
         ? window.__TITANKRON_BOOT_PREFIX__.trim()
         : "";
       if (bootPrefix === "/") {
-        window.location.href = "/?page=" + encodeURIComponent(slug);
+        window.location.href = "/?page=" + encodeURIComponent(slug) + (query ? "&" + query : "") + hash;
         return;
       }
-      window.location.href = "/page/" + encodeURIComponent(slug);
+      window.location.href = "/page/" + encodeURIComponent(slug) + (query ? "?" + query : "") + hash;
     }
 
     function makeBridgeTkApi(owner, pageName, bus, pagesManifest) {
