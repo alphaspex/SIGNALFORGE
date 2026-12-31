@@ -2,35 +2,23 @@
   "theme_file": "pages/shared/theme.css",
   "components_file": "pages/shared/shared.js",
   "tokens": {
-    "--sh-bg": {
-      "value": "color"
-    },
-    "--sh-surface": {
-      "value": "color"
-    },
-    "--sh-text": {
-      "value": "color"
-    },
-    "--sh-muted": {
-      "value": "color"
-    },
-    "--sh-border": {
-      "value": "color"
-    },
     "--sh-accent": {
       "value": "color"
     },
     "--sh-accent-text": {
       "value": "color"
     },
+    "--sh-bg": {
+      "value": "color"
+    },
+    "--sh-border": {
+      "value": "color"
+    },
     "--sh-danger": {
       "value": "color"
     },
-    "--sh-success": {
-      "value": "color"
-    },
-    "--sh-radius": {
-      "value": "length"
+    "--sh-font": {
+      "value": "font-family"
     },
     "--sh-gap": {
       "value": "length"
@@ -38,12 +26,24 @@
     "--sh-max-width": {
       "value": "length"
     },
-    "--sh-font": {
-      "value": "font-family"
+    "--sh-muted": {
+      "value": "color"
+    },
+    "--sh-radius": {
+      "value": "length"
+    },
+    "--sh-success": {
+      "value": "color"
+    },
+    "--sh-surface": {
+      "value": "color"
+    },
+    "--sh-text": {
+      "value": "color"
     }
   },
   "components": {},
-  "updated_at": "2026-12-31T10:13:36.019Z",
+  "updated_at": "2026-12-31T10:22:02.459Z",
   "layout_blueprint": {
     "shell_type": "css-grid",
     "shell_tag": "sh-app-shell",
