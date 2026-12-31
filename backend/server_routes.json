@@ -326,7 +326,8 @@
       },
       "data": [],
       "db_calls": [
-        "users"
+        "users.create_user",
+        "users.get_user_by_email"
       ],
       "inputs": {},
       "outputs": {}
@@ -380,7 +381,7 @@
       },
       "data": [],
       "db_calls": [
-        "users"
+        "users.get_user_by_id"
       ],
       "inputs": {},
       "outputs": {}

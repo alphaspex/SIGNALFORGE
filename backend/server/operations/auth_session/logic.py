@@ -29,7 +29,6 @@ def _user_id_from_token(tok):
     if not tok or not isinstance(tok, str):
         return None
     tok = tok.strip()
-    # JWT-like a.b.c
     parts = tok.split(".")
     payload_b64 = None
     if len(parts) == 3:
@@ -41,11 +40,9 @@ def _user_id_from_token(tok):
             return None
         payload_b64 = parts[0]
     elif len(parts) == 1:
-        # Unsigned fallback: treat as b64 payload or raw id (only if it decodes/looks like id)
         payload_b64 = parts[0]
     else:
         return None
-    # payload may be raw user_id or b64 json / b64 raw id
     obj = None
     try:
         raw = _b64d(payload_b64)
@@ -53,7 +50,6 @@ def _user_id_from_token(tok):
             obj = json.loads(raw.decode())
         except Exception:
             text = raw.decode().strip()
-            # if raw text is plausible id and original wasn't plain json, use it when signed; for unsigned single-part, accept raw text only if no dots/spaces
             if len(parts) in (2, 3):
                 return text or None
             obj = text
@@ -80,7 +76,6 @@ def _user_id_from_token(tok):
 def _tokens(inputs, transport):
     toks = []
     headers = transport.get("headers") or {}
-    # headers keys lowercase/raw per spec; try variants
     auth = headers.get("authorization") or headers.get("Authorization") or ""
     if auth.lower().startswith("bearer "):
         toks.append(auth[7:].strip())
