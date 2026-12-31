@@ -1,0 +1,23 @@
+{
+  "default_page": "auth",
+  "pages": {
+    "analytics": {
+      "actions": "pages/analytics/actions.js",
+      "bridge": "pages/analytics/bridge.js",
+      "html": "pages/analytics/analytics.html",
+      "title": "Analytics"
+    },
+    "auth": {
+      "actions": "pages/auth/actions.js",
+      "bridge": "pages/auth/bridge.js",
+      "html": "pages/auth/auth.html",
+      "title": "PulseBoard Auth"
+    },
+    "board": {
+      "actions": "pages/board/actions.js",
+      "bridge": "pages/board/bridge.js",
+      "html": "pages/board/board.html",
+      "title": "PulseBoard Board"
+    }
+  }
+}

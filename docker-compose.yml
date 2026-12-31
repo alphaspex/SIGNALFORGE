@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pulseboard
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: pulseboard
+    volumes:
+      - pulseboard_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulseboard -d pulseboard"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pulseboard:change-me@db:5432/pulseboard
+      PORT: "8000"
+      HOST: "0.0.0.0"
+      AUTH_SECRET: change-me-to-a-long-random-secret
+      JWT_SECRET: change-me-to-a-long-random-secret
+      SECRET_KEY: change-me-to-a-long-random-secret
+      SESSION_SECRET: change-me-to-a-long-random-secret
+    ports:
+      - "8000:8000"
+
+volumes:
+  pulseboard_pgdata:

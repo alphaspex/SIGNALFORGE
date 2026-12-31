@@ -1,0 +1,1058 @@
+{
+  "db/activity_log": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/activity_list",
+        "operations/comments_list_create",
+        "operations/dashboard_summary",
+        "operations/issues_list_create",
+        "operations/issues_update_delete",
+        "operations/projects_list_create",
+        "operations/projects_update_delete"
+      ],
+      "feeds": "db/activity_log",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/activity_log",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_activity": {
+          "inputs": {
+            "action": "string",
+            "actor_id": "string?",
+            "details": "string?",
+            "entity_id": "string?",
+            "entity_type": "string",
+            "issue_id": "string?",
+            "new_values": "dict?",
+            "old_values": "dict?",
+            "project_id": "string?"
+          },
+          "outputs": {
+            "action": "string",
+            "actor_id": "string?",
+            "created_at": "string",
+            "details": "string",
+            "entity_id": "string?",
+            "entity_type": "string",
+            "id": "string",
+            "issue_id": "string?",
+            "new_values": "dict",
+            "old_values": "dict",
+            "project_id": "string?"
+          }
+        },
+        "get_activity": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "action": "string",
+            "actor_id": "string?",
+            "created_at": "string",
+            "details": "string",
+            "entity_id": "string?",
+            "entity_type": "string",
+            "id": "string",
+            "issue_id": "string?",
+            "new_values": "dict",
+            "old_values": "dict",
+            "project_id": "string?"
+          }
+        },
+        "list_activity": {
+          "inputs": {
+            "action": "string?",
+            "actor_id": "string?",
+            "entity_id": "string?",
+            "entity_type": "string?",
+            "issue_id": "string?",
+            "limit": "int?",
+            "offset": "int?",
+            "project_id": "string?"
+          },
+          "outputs": {
+            "activities": "list",
+            "total": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "activity_log"
+  },
+  "db/comments": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/comments_list_create"
+      ],
+      "feeds": "db/comments",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/comments",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_comment": {
+          "inputs": {
+            "author_id?": "string",
+            "body": "string",
+            "issue_id": "string"
+          },
+          "outputs": {
+            "comment": "dict"
+          }
+        },
+        "delete_comment": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "success": "bool"
+          }
+        },
+        "get_comment": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "comment": "dict"
+          }
+        },
+        "list_comments": {
+          "inputs": {
+            "issue_id": "string",
+            "limit?": "int",
+            "offset?": "int"
+          },
+          "outputs": {
+            "comments": "list"
+          }
+        },
+        "update_comment": {
+          "inputs": {
+            "body": "string",
+            "id": "string"
+          },
+          "outputs": {
+            "comment": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "comments"
+  },
+  "db/issues": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/activity_list",
+        "operations/comments_list_create",
+        "operations/dashboard_summary",
+        "operations/issues_list_create",
+        "operations/issues_update_delete",
+        "operations/projects_list_create"
+      ],
+      "feeds": "db/issues",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/issues",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "issues_create": {
+          "inputs": {
+            "assignee_id?": "string",
+            "created_by?": "string",
+            "description?": "string",
+            "priority?": "string",
+            "project_id": "string",
+            "status?": "string",
+            "title": "string"
+          },
+          "outputs": {
+            "issue": "dict"
+          }
+        },
+        "issues_delete": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        },
+        "issues_get": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "issue": "dict"
+          }
+        },
+        "issues_list": {
+          "inputs": {
+            "assignee_id?": "string",
+            "priority?": "string",
+            "project_id?": "string",
+            "search?": "string",
+            "status?": "string"
+          },
+          "outputs": {
+            "count": "int",
+            "issues": "list"
+          }
+        },
+        "issues_update": {
+          "inputs": {
+            "assignee_id?": "string",
+            "description?": "string",
+            "id": "string",
+            "priority?": "string",
+            "project_id?": "string",
+            "status?": "string",
+            "title?": "string"
+          },
+          "outputs": {
+            "issue": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "issues"
+  },
+  "db/projects": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/activity_list",
+        "operations/dashboard_summary",
+        "operations/issues_list_create",
+        "operations/projects_list_create",
+        "operations/projects_update_delete"
+      ],
+      "feeds": "db/projects",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/projects",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": {
+          "inputs": {
+            "created_by": "string?",
+            "description": "string?",
+            "key": "string",
+            "name": "string"
+          },
+          "outputs": {
+            "project": "dict"
+          }
+        },
+        "delete": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "success": "bool"
+          }
+        },
+        "get": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "project": "dict"
+          }
+        },
+        "list": {
+          "inputs": {
+            "archived": "bool?",
+            "search": "string?"
+          },
+          "outputs": {
+            "count": "int",
+            "projects": "list"
+          }
+        },
+        "update": {
+          "inputs": {
+            "archived": "bool?",
+            "description": "string?",
+            "id": "string",
+            "key": "string?",
+            "name": "string?"
+          },
+          "outputs": {
+            "project": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "projects"
+  },
+  "db/users": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/activity_list",
+        "operations/auth_login",
+        "operations/auth_me",
+        "operations/auth_register",
+        "operations/comments_list_create",
+        "operations/issues_list_create"
+      ],
+      "feeds": "db/users",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/users",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_user": {
+          "inputs": {
+            "display_name": "string?",
+            "email": "string",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "created_at": "string",
+            "display_name": "string",
+            "email": "string",
+            "id": "string"
+          }
+        },
+        "delete_user": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "deleted": "bool"
+          }
+        },
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "created_at": "string?",
+            "display_name": "string?",
+            "email": "string?",
+            "found": "bool",
+            "id": "string?",
+            "password_hash": "string?"
+          }
+        },
+        "get_user_by_id": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "created_at": "string?",
+            "display_name": "string?",
+            "email": "string?",
+            "found": "bool",
+            "id": "string?"
+          }
+        },
+        "update_user": {
+          "inputs": {
+            "display_name": "string",
+            "id": "string"
+          },
+          "outputs": {
+            "created_at": "string?",
+            "display_name": "string?",
+            "email": "string?",
+            "found": "bool",
+            "id": "string?"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "users"
+  },
+  "operations/activity_list": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/activity_list",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/issues",
+        "db/projects",
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_activity",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/activity",
+          "route_id": "activity_list",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/activity_list",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "list_activity": {
+          "inputs": {
+            "issue_id": "string?",
+            "limit": "int?",
+            "offset": "int?",
+            "project_id": "string?"
+          },
+          "outputs": {
+            "activities": "list",
+            "total": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "activity_list"
+  },
+  "operations/auth_login": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth_login",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "login",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "route_id": "auth_login",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth_login",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "created_at": "string?",
+            "display_name": "string?",
+            "email": "string?",
+            "found": "bool",
+            "id": "string?",
+            "password_hash": "string?"
+          }
+        },
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "session_cookie": "string?",
+            "user": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth_login"
+  },
+  "operations/auth_logout": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth_logout",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "logout",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/auth/logout",
+          "route_id": "auth_logout",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth_logout",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "logout": {
+          "inputs": {},
+          "outputs": {
+            "success": "bool"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth_logout"
+  },
+  "operations/auth_me": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth_me",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "get_me",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/auth/me",
+          "route_id": "auth_me",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth_me",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "get_me": {
+          "inputs": {},
+          "outputs": {
+            "current_user": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {
+        "current_user": "dict"
+      }
+    },
+    "name": "auth_me"
+  },
+  "operations/auth_register": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth_register",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "register",
+          "auth": "public",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "route_id": "auth_register",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth_register",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "register": {
+          "inputs": {
+            "display_name": "string?",
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "session": "dict",
+            "user": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth_register"
+  },
+  "operations/comments_list_create": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/comments_list_create",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/comments",
+        "db/issues",
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "comments_list",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/issues/{issue_id}/comments",
+          "route_id": "comments_list",
+          "rules": []
+        },
+        {
+          "action": "comments_create",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/issues/{issue_id}/comments",
+          "route_id": "comments_create",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/comments_list_create",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "comments_create": {
+          "inputs": {
+            "body": "string",
+            "issue_id": "string"
+          },
+          "outputs": {
+            "comment": "dict"
+          }
+        },
+        "comments_list": {
+          "inputs": {
+            "issue_id": "string"
+          },
+          "outputs": {
+            "comments": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "comments",
+        "issues",
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "comments_list_create"
+  },
+  "operations/dashboard_summary": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/dashboard_summary",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/issues",
+        "db/projects"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "get_dashboard_summary",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/dashboard/summary",
+          "route_id": "dashboard_summary",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/dashboard_summary",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "get_dashboard_summary": {
+          "inputs": {},
+          "outputs": {
+            "completion_percentage_per_project": "list",
+            "counts_by_priority": "dict",
+            "recent_activity": "list",
+            "total_issues": "int",
+            "total_projects": "int",
+            "totals_by_status": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "issues",
+        "projects"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "dashboard_summary"
+  },
+  "operations/health_check": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/health_check",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "health_check",
+          "auth": "public",
+          "method": "GET",
+          "path": "/health",
+          "route_id": "health_check",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/health_check",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "health_check": {
+          "inputs": {},
+          "outputs": {
+            "status": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "health_check"
+  },
+  "operations/issues_list_create": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/issues_list_create",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/issues",
+        "db/projects",
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_issues",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/issues",
+          "route_id": "issues_list",
+          "rules": []
+        },
+        {
+          "action": "create_issue",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/issues",
+          "route_id": "issues_create",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/issues_list_create",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_issue": {
+          "inputs": {
+            "assignee_id": "string?",
+            "description": "string?",
+            "priority": "string?",
+            "project_id": "string",
+            "status": "string?",
+            "title": "string"
+          },
+          "outputs": {
+            "issue": "dict"
+          }
+        },
+        "list_issues": {
+          "inputs": {
+            "assignee_id": "string?",
+            "priority": "string?",
+            "project_id": "string?",
+            "search": "string?",
+            "status": "string?"
+          },
+          "outputs": {
+            "count": "int",
+            "issues": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "issues",
+        "projects",
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "issues_list_create"
+  },
+  "operations/issues_update_delete": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/issues_update_delete",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/issues"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "update_issue",
+          "auth": "required",
+          "method": "PATCH",
+          "path": "/api/issues/{id}",
+          "route_id": "issues_update",
+          "rules": []
+        },
+        {
+          "action": "delete_issue",
+          "auth": "required",
+          "method": "DELETE",
+          "path": "/api/issues/{id}",
+          "route_id": "issues_delete",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/issues_update_delete",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "delete_issue": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        },
+        "update_issue": {
+          "inputs": {
+            "assignee_id": "string?",
+            "description": "string?",
+            "id": "string",
+            "priority": "string?",
+            "project_id": "string?",
+            "status": "string?",
+            "title": "string?"
+          },
+          "outputs": {
+            "issue": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "issues"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "issues_update_delete"
+  },
+  "operations/projects_list_create": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/projects_list_create",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/issues",
+        "db/projects"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_projects",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/projects",
+          "route_id": "projects_list",
+          "rules": []
+        },
+        {
+          "action": "create_project",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/projects",
+          "route_id": "projects_create",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/projects_list_create",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_project": {
+          "inputs": {
+            "description": "string?",
+            "key": "string",
+            "name": "string"
+          },
+          "outputs": {
+            "project": "dict"
+          }
+        },
+        "list_projects": {
+          "inputs": {
+            "search": "string?"
+          },
+          "outputs": {
+            "count": "int",
+            "projects": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "projects"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "projects_list_create"
+  },
+  "operations/projects_update_delete": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/projects_update_delete",
+      "outbound_bridges": [
+        "db/activity_log",
+        "db/projects"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "update_project",
+          "auth": "required",
+          "method": "PATCH",
+          "path": "/api/projects/{id}",
+          "route_id": "projects_update",
+          "rules": []
+        },
+        {
+          "action": "delete_project",
+          "auth": "required",
+          "method": "DELETE",
+          "path": "/api/projects/{id}",
+          "route_id": "projects_delete",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/projects_update_delete",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "delete_project": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "id": "string",
+            "success": "bool"
+          }
+        },
+        "update_project": {
+          "inputs": {
+            "archived": "bool?",
+            "description": "string?",
+            "id": "string",
+            "key": "string?",
+            "name": "string?"
+          },
+          "outputs": {
+            "project": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "activity_log",
+        "projects"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "projects_update_delete"
+  }
+}
