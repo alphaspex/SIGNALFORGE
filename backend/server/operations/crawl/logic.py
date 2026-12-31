@@ -50,7 +50,8 @@ def _validate(raw):
         return stripped, "scheme must be http or https", None
     if not p.netloc or not host:
         return stripped, "missing host", None
-    if not re.fullmatch(r"[A-Za-z0-9.\-:]+\.?", host) or host.startswith(".") or ".." in host or host.startswith("-"):
+    labels = host.rstrip(".").split(".")
+    if not re.fullmatch(r"[A-Za-z0-9.\-:]+\.?", host) or host.startswith(".") or ".." in host or any(not l or l.startswith("-") or l.endswith("-") for l in labels):
         return stripped, "invalid host", None
     try:
         host.encode("idna")
@@ -162,7 +163,8 @@ def handle(inputs, transport):
         raw = None
     start_url_resp, reason, start = _validate(raw)
     if reason or not start:
-        return {"success": False, "page_count": 0, "pages": [], "warnings": [], "error": f"Invalid URL: {reason or 'malformed URL'}", "start_url": start_url_resp}
+        msg = f"Invalid URL: {reason or 'malformed URL'}"
+        return {"success": False, "error": msg, "start_url": None, "page_count": 0, "pages": [], "warnings": [msg]}
     warnings = []; pages = []; seen = {start}; host = _host(start)
     # robots.txt
     rp = RobotFileParser(); rp.set_url(urljoin(start, "/robots.txt"))
