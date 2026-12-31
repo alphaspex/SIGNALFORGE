@@ -4,19 +4,10 @@
       "action": "start_crawl",
       "auth": "none",
       "feeds": "operations/crawl",
-      "inputs": {
-        "url": "string"
-      },
+      "inputs": {},
       "kind": "operations",
       "method": "POST",
-      "outputs": {
-        "error": "string?",
-        "page_count": "int",
-        "pages": "list",
-        "start_url": "string?",
-        "success": "boolean",
-        "warnings": "list"
-      },
+      "outputs": {},
       "path": "/api/crawl/start",
       "route_id": "crawl.start",
       "service": "operations/crawl"
@@ -24,43 +15,18 @@
   ],
   "backend_services": {
     "operations/crawl": {
-      "action_contracts": {
-        "start_crawl": {
-          "inputs": {
-            "url": "string"
-          },
-          "outputs": {
-            "error": "string?",
-            "page_count": "int",
-            "pages": "list",
-            "start_url": "string?",
-            "success": "boolean",
-            "warnings": "list"
-          }
-        }
-      },
-      "actions": [
-        "start_crawl"
-      ],
+      "action_contracts": {},
+      "actions": [],
       "allowed_callers": [],
       "feeds": "operations/crawl",
       "http_route_ids": [
         "crawl.start"
       ],
-      "inputs": {
-        "url": "string"
-      },
+      "inputs": {},
       "kind": "operations",
       "name": "crawl",
       "outbound_bridges": [],
-      "outputs": {
-        "error": "string?",
-        "page_count": "int",
-        "pages": "list",
-        "start_url": "string?",
-        "success": "boolean",
-        "warnings": "list"
-      }
+      "outputs": {}
     }
   },
   "frontend": {
@@ -101,5 +67,5 @@
       "crawler"
     ]
   },
-  "updated_at": "2026-12-31T10:27:46.320Z"
+  "updated_at": "2026-12-31T10:29:24.162Z"
 }

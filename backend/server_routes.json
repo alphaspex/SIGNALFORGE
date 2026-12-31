@@ -20,34 +20,11 @@
     "dir": "server/operations/crawl",
     "kind": "operations",
     "logic": {
-      "actions": {
-        "start_crawl": {
-          "inputs": {
-            "url": "string"
-          },
-          "outputs": {
-            "error": "string?",
-            "page_count": "int",
-            "pages": "list",
-            "start_url": "string?",
-            "success": "boolean",
-            "warnings": "list"
-          }
-        }
-      },
+      "actions": {},
       "data": [],
       "db_calls": [],
-      "inputs": {
-        "url": "string"
-      },
-      "outputs": {
-        "error": "string?",
-        "page_count": "int",
-        "pages": "list",
-        "start_url": "string?",
-        "success": "boolean",
-        "warnings": "list"
-      }
+      "inputs": {},
+      "outputs": {}
     },
     "name": "crawl"
   }

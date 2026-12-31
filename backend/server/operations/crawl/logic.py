@@ -1,4 +1,4 @@
-import json, re, time
+import json, re, time, ipaddress
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urljoin, urlunparse
 from urllib.request import Request, urlopen
@@ -20,44 +20,139 @@ def _norm(url):
             return None
         host = p.hostname.lower()
         port = p.port
-        netloc = host
+        disp = f"[{host}]" if ":" in host else host
+        netloc = disp
         if port and not ((p.scheme.lower() == "http" and port == 80) or (p.scheme.lower() == "https" and port == 443)):
-            netloc = f"{host}:{port}"
+            netloc = f"{disp}:{port}"
         path = p.path or "/"
         return urlunparse((p.scheme.lower(), netloc, path, p.params, p.query, ""))
     except Exception:
         return None
 
 def _validate(raw):
-    if not isinstance(raw, str) or raw.strip() == "":
-        return None, "url is missing or empty", None
-    url = raw.strip()
-    if any(ord(c) <= 32 or ord(c) == 127 for c in url):
-        return url, "url contains spaces or control characters", None
+    # returns (start_url_for_error, reason_or_None, normalized_or_None)
     try:
-        p = urlparse(url)
+        if raw is None or not isinstance(raw, str):
+            return None, "url is missing or empty", None
+        if raw == "" or raw.strip() == "":
+            return raw, "url is missing or empty", None
+        if any(ord(c) <= 0x20 or ord(c) == 0x7f for c in raw):
+            return raw, "contains spaces or control characters", None
+        # backslash in scheme/authority: check up to first /,?,# after scheme separator if present, else up to first /,?,#
+        # Reject any backslash before path start
+        _auth_end = len(raw)
+        _idx = raw.find("://")
+        _search_from = _idx + 3 if _idx != -1 else 0
+        for _ch in ("/", "?", "#"):
+            _j = raw.find(_ch, _search_from)
+            if _j != -1:
+                _auth_end = min(_auth_end, _j)
+        if "\\" in raw[:_auth_end] or "\\" in raw[:_search_from]:
+            return raw, "malformed scheme separator", None
+        try:
+            p = urlparse(raw)
+        except ValueError:
+            return raw, "malformed bracketed host", None
+        except Exception:
+            return raw, "url is malformed", None
+        scheme = (p.scheme or "").lower()
+        if scheme == "":
+            return raw, "missing scheme", None
+        if scheme not in ("http", "https"):
+            return raw, "scheme must be http or https", None
+        # scheme separator must be ://
+        if raw[:len(scheme)+3].lower() != scheme + "://":
+            return raw, "malformed scheme separator", None
+        if not p.netloc:
+            return raw, "missing host", None
+        # hostname / port access may raise ValueError
+        try:
+            host = p.hostname
+            port = p.port
+        except ValueError as e:
+            msg = str(e).lower()
+            if "port" in msg:
+                return raw, "invalid port", None
+            return raw, "malformed bracketed host", None
+        except Exception:
+            return raw, "url is malformed", None
+        if not host:
+            return raw, "missing host", None
+        # port validation
+        hostport = p.netloc.rsplit("@", 1)[-1]
+        is_bracketed = hostport.startswith("[")
+        port_str = None
+        if is_bracketed:
+            # bracket checks below, port_str extracted there
+            pass
+        elif ":" in hostport:
+            port_str = hostport.rsplit(":", 1)[-1]
+        if port_str is not None:
+            if port_str == "" or not port_str.isdigit():
+                return raw, "invalid port", None
+        if port is not None:
+            try:
+                if not (1 <= int(port) <= 65535):
+                    return raw, "invalid port", None
+            except Exception:
+                return raw, "invalid port", None
+        # bracket validation
+        if "[" in hostport or "]" in hostport:
+            if hostport.count("[") != 1 or hostport.count("]") != 1:
+                return raw, "malformed bracketed host", None
+            m = re.match(r"^\[([^\]]*)\](?::(.*))?$", hostport)
+            if not m:
+                return raw, "malformed bracketed host", None
+            inside = m.group(1)
+            pstr = m.group(2)
+            if not inside:
+                return raw, "malformed bracketed host", None
+            if pstr is not None:
+                if pstr == "" or not pstr.isdigit():
+                    return raw, "invalid port", None
+                try:
+                    if not (1 <= int(pstr) <= 65535):
+                        return raw, "invalid port", None
+                except Exception:
+                    return raw, "invalid port", None
+            try:
+                ipaddress.IPv6Address(inside)
+            except Exception:
+                return raw, "malformed bracketed host", None
+            # hostname should equal inside lowercased
+            if (host or "").lower() != inside.lower():
+                return raw, "malformed bracketed host", None
+        else:
+            # non-bracketed host validation
+            h = host.lower()
+            if len(h) > 253:
+                return raw, "invalid host", None
+            core = h[:-1] if h.endswith(".") else h
+            if not core or core.endswith(".") or core.startswith("."):
+                return raw, "invalid host", None
+            if len(core) > 253:
+                return raw, "invalid host", None
+            labels = core.split(".")
+            for lab in labels:
+                if lab == "":
+                    return raw, "invalid host", None
+                if len(lab) > 63:
+                    return raw, "invalid host", None
+                if lab.startswith("-") or lab.endswith("-"):
+                    return raw, "invalid host", None
+                if not re.match(r"^[a-z0-9-]+$", lab):
+                    return raw, "invalid host", None
+            if len(labels) == 4 and all(l.isdigit() for l in labels):
+                try:
+                    ipaddress.IPv4Address(core)
+                except Exception:
+                    return raw, "invalid host", None
+        norm = _norm(raw)
+        if not norm:
+            return raw, "invalid host", None
+        return raw, None, norm
     except Exception:
-        return url, "url is malformed", None
-    scheme = (p.scheme or "").lower()
-    if scheme == "":
-        return url, "url is missing scheme", None
-    if scheme not in ("http", "https"):
-        return url, "url scheme must be http or https", None
-    if not p.netloc:
-        return url, "url is missing host", None
-    try:
-        host = p.hostname
-        port = p.port
-    except Exception:
-        return url, "url is malformed", None
-    if not host:
-        return url, "url is missing host", None
-    if not host.strip() or any(ord(c) <= 32 or ord(c) == 127 for c in host):
-        return url, "url is malformed", None
-    norm = _norm(url)
-    if not norm:
-        return url, "url is malformed", None
-    return url, None, norm
+        return (raw if isinstance(raw, str) else None), "url is malformed", None
 
 def _host(url):
     try:
@@ -160,10 +255,10 @@ def handle(inputs, transport):
         start_url_resp, reason, start = _validate(raw)
     except Exception:
         reason, start = "url is malformed", None
+        start_url_resp = raw if isinstance(raw, str) else None
     if reason or not start:
-        return {"success": False, "error": f"Invalid URL: {reason or 'url is malformed'}", "start_url": None, "pages": [], "page_count": 0, "warnings": []}
+        return {"success": False, "error": f"Invalid URL: {reason or 'url is malformed'}", "start_url": raw if isinstance(raw, str) else None, "pages": [], "page_count": 0, "warnings": []}
     warnings = []; pages = []; seen = {start}; host = _host(start)
-    # robots.txt
     rp = RobotFileParser(); rp.set_url(urljoin(start, "/robots.txt"))
     try:
         req = Request(rp.url, headers={"User-Agent": UA})
