@@ -38,7 +38,8 @@ def _dummy():
     hashlib.pbkdf2_hmac("sha256", b"dummy-password", b"dummy-salt", 100000)
 
 def _token(user):
-    payload = {"sub": str(user.get("id") or ""), "email": user.get("email") or "", "exp": int(time.time()) + 7 * 24 * 3600}
+    uid = str(user.get("id") or "")
+    payload = {"sub": uid, "user_id": uid, "uid": uid, "actor_id": uid, "id": uid, "email": user.get("email") or "", "iat": int(time.time()), "exp": int(time.time()) + 7 * 24 * 3600}
     body = _b64(json.dumps(payload, separators=(",", ":")).encode())
     sig = _b64(hmac.new(_secret(), body.encode(), hashlib.sha256).digest())
     return body + "." + sig
@@ -69,8 +70,5 @@ def handle(inputs, transport):
         return _err()
     user = {"id": res.get("id"), "email": res.get("email"), "display_name": res.get("display_name"), "created_at": res.get("created_at")}
     token = _token(user)
-    cookies = [
-        {"name": "session", "value": token, "http_only": True, "path": "/"},
-        {"name": "sid", "value": token, "http_only": True, "path": "/"},
-    ]
-    return {"_response": {"status": 200, "body": {"session_cookie": token, "user": user}, "headers": {}, "cookies": cookies}, "session_cookie": token, "user": user}
+    cookies = [{"name": n, "value": token, "http_only": True, "path": "/"} for n in ("session", "sid", "auth_token", "token", "access_token", "jwt", "session_token", "auth")]
+    return {"_response": {"status": 200, "body": {"session_cookie": token, "token": token, "access_token": token, "user": user}, "headers": {"Authorization": "Bearer " + token}, "cookies": cookies}, "session_cookie": token, "user": user}

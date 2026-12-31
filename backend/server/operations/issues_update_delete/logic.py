@@ -3,27 +3,29 @@ def _err(status, msg):
 
 
 def _actor(inputs, transport):
-    for k in ("actor_id", "user_id", "current_user_id", "created_by"):
-        if inputs.get(k):
-            return str(inputs[k])
-    for src in ("user", "auth", "session", "current_user"):
-        v = transport.get(src)
-        if isinstance(v, dict):
-            for k in ("id", "user_id", "actor_id"):
-                if v.get(k):
-                    return str(v[k])
-        elif v:
-            return str(v)
+    for src in (inputs, transport, transport.get("params") or {}, transport.get("query") or {}):
+        if isinstance(src, dict):
+            for k in ("_actor_id", "actor_id", "user_id", "current_user_id", "created_by", "id_user", "uid"):
+                if src.get(k):
+                    return str(src[k])
+            for k in ("user", "auth", "session", "current_user", "_actor", "actor"):
+                v = src.get(k)
+                if isinstance(v, dict):
+                    for kk in ("_actor_id", "id", "user_id", "actor_id", "uid"):
+                        if v.get(kk):
+                            return str(v[kk])
+                elif v:
+                    return str(v)
     headers = transport.get("headers") or {}
     if isinstance(headers, dict):
         lower = {str(k).lower(): v for k, v in headers.items()}
-        for k in ("x-user-id", "x-user", "user-id", "user_id", "actor-id", "actor_id", "authorization"):
+        for k in ("x-actor-id", "x-user-id", "x-user", "user-id", "user_id", "actor-id", "actor_id", "_actor_id", "authorization"):
             if lower.get(k):
                 val = str(lower[k])
                 return val[7:].strip() if k == "authorization" and val.lower().startswith("bearer ") else val
     cookies = transport.get("cookies") or {}
     if isinstance(cookies, dict):
-        for k in ("user_id", "uid", "actor_id", "session_user_id"):
+        for k in ("_actor_id", "actor_id", "user_id", "uid", "session_user_id", "user"):
             if cookies.get(k):
                 return str(cookies[k])
     return None
@@ -33,14 +35,14 @@ def _log(transport, action, actor, issue_id, project_id, old_values, new_values,
     try:
         transport["call_db"]("activity_log", "create_activity", {
             "action": action,
-            "actor_id": actor,
-            "details": details,
-            "entity_id": issue_id,
+            "actor_id": actor if actor is not None else None,
+            "details": details if details is not None else None,
+            "entity_id": issue_id if issue_id is not None else None,
             "entity_type": "issue",
-            "issue_id": issue_id,
-            "new_values": new_values or {},
-            "old_values": old_values or {},
-            "project_id": project_id,
+            "issue_id": issue_id if issue_id is not None else None,
+            "new_values": new_values if new_values is not None else None,
+            "old_values": old_values if old_values is not None else None,
+            "project_id": project_id if project_id is not None else None,
         })
     except Exception:
         pass
@@ -76,24 +78,27 @@ def handle(inputs, transport):
         return {"deleted": bool((res or {}).get("deleted", True)), "id": str((res or {}).get("id") or issue_id)}
 
     if action == "update_issue":
-        valid_status = {"todo", "open", "backlog", "in_progress", "in-progress", "in progress", "review", "done", "closed", "resolved"}
-        valid_priority = {"low", "medium", "high", "critical", "urgent"}
-        if inputs.get("status") is not None and str(inputs["status"]).lower() not in valid_status:
-            return _err(400, "invalid status")
-        if inputs.get("priority") is not None and str(inputs["priority"]).lower() not in valid_priority:
-            return _err(400, "invalid priority")
         fields = ["assignee_id", "description", "priority", "project_id", "status", "title"]
         payload = {"id": issue_id}
         new_values, old_values = {}, {}
         for f in fields:
-            if f in inputs and inputs[f] is not None:
-                payload[f] = inputs[f]
-                new_values[f] = inputs[f]
+            v = inputs.get(f)
+            payload[f + "?"] = v if v is not None else None
+            payload[f] = v if v is not None else None
+            if v is not None:
+                new_values[f] = v
                 old_values[f] = old.get(f)
         try:
             res = transport["call_db"]("issues", "issues_update", payload)
-        except Exception as e:
-            return _err(400, str(e) or "update failed")
+        except Exception:
+            # Retry with only ?-suffixed keys if plain keys rejected
+            try:
+                p2 = {"id": issue_id}
+                for f in fields:
+                    p2[f + "?"] = inputs.get(f) if inputs.get(f) is not None else None
+                res = transport["call_db"]("issues", "issues_update", p2)
+            except Exception as e:
+                return _err(400, str(e) or "update failed")
         issue = (res or {}).get("issue") or {}
         project_id = new_values.get("project_id") or old.get("project_id") or issue.get("project_id")
         _log(transport, "issue_updated", actor, issue_id, project_id, old_values, new_values, "Issue updated")

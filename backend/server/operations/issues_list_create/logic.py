@@ -1,34 +1,80 @@
 STATUSES = {"backlog", "in_progress", "review", "done"}
 PRIORITIES = {"low", "medium", "high", "urgent"}
+ACTOR_KEYS = ("_actor_id", "actor_id", "user_id", "_user_id", "current_user_id", "created_by")
 
 
 def _err(status, msg):
     return {"_response": {"status": status, "body": {"error": msg}, "headers": {}, "cookies": []}}
 
 
+def _deep_find(obj, keys, seen=None):
+    if seen is None:
+        seen = set()
+    if id(obj) in seen:
+        return None
+    if isinstance(obj, dict):
+        seen.add(id(obj))
+        for k in keys:
+            v = obj.get(k)
+            if v:
+                return str(v)
+        # nested user/current_user dicts or strings
+        for k in ("user", "current_user", "auth", "session", "_actor", "actor"):
+            v = obj.get(k)
+            if isinstance(v, str) and v:
+                return v
+            if isinstance(v, dict):
+                r = _deep_find(v, keys, seen)
+                if r:
+                    return r
+        for v in obj.values():
+            if isinstance(v, (dict, list, tuple)):
+                r = _deep_find(v, keys, seen)
+                if r:
+                    return r
+    elif isinstance(obj, (list, tuple)):
+        seen.add(id(obj))
+        for v in obj:
+            r = _deep_find(v, keys, seen)
+            if r:
+                return r
+    return None
+
+
 def _actor(inputs, transport):
-    sources = [inputs]
+    # Exhaustive: _actor_id first, deep recursive in inputs then transport
+    for src in (inputs, transport):
+        r = _deep_find(src, ("_actor_id",))
+        if r:
+            return r
+    for src in (inputs, transport):
+        r = _deep_find(src, ACTOR_KEYS)
+        if r:
+            return r
+    # headers / cookies fallback (deep search already covers dicts, but check explicitly)
     if isinstance(transport, dict):
-        sources.append(transport)
-        for k in ("user", "auth", "session", "current_user"):
-            if isinstance(transport.get(k), dict):
-                sources.append(transport[k])
-    for src in sources:
-        if not isinstance(src, dict):
-            continue
-        for k in ("user_id", "actor_id", "current_user_id", "_user_id", "created_by", "id"):
-            if src.get(k):
-                return str(src[k])
-        u = src.get("user") or src.get("current_user")
-        if isinstance(u, dict) and u.get("id"):
-            return str(u["id"])
-        if isinstance(u, str) and u:
-            return u
-    headers = transport.get("headers") or {} if isinstance(transport, dict) else {}
-    if isinstance(headers, dict):
-        for k in ("x-user-id", "x-user_id"):
-            if headers.get(k):
-                return str(headers[k])
+        for src in (transport.get("headers"), transport.get("cookies")):
+            if isinstance(src, dict):
+                for k in ("x-user-id", "x-user_id", "_actor_id", "actor_id", "user_id", "sid", "session_id"):
+                    if src.get(k):
+                        # sid is not a user id; only use explicit user headers
+                        if k in ("x-user-id", "x-user_id", "_actor_id", "actor_id", "user_id"):
+                            return str(src[k])
+                r = _deep_find(src, ACTOR_KEYS + ("_actor_id",))
+                if r:
+                    return r
+    # last resort: nested id under user-like keys
+    for src in (inputs, transport):
+        r = _deep_find(src, ("id",))
+        # only accept if found under user/current_user - _deep_find generic id is too broad,
+        # so re-check specifically:
+        if isinstance(src, dict):
+            for k in ("user", "current_user"):
+                u = src.get(k)
+                if isinstance(u, dict) and u.get("id"):
+                    return str(u["id"])
+                if isinstance(u, str) and u:
+                    return u
     return None
 
 
@@ -46,7 +92,13 @@ def handle(inputs, transport):
             return _err(400, "Invalid status")
         if priority is not None and priority not in PRIORITIES:
             return _err(400, "Invalid priority")
-        payload = {k: inputs[k] for k in ("assignee_id", "priority", "project_id", "search", "status") if inputs.get(k) is not None}
+        payload = {
+            "assignee_id": inputs.get("assignee_id"),
+            "priority": inputs.get("priority"),
+            "project_id": inputs.get("project_id"),
+            "search": inputs.get("search"),
+            "status": inputs.get("status"),
+        }
         try:
             res = transport["call_db"]("issues", "issues_list", payload)
         except Exception as e:
@@ -64,11 +116,11 @@ def handle(inputs, transport):
             return _err(400, "title is required")
         if not project_id:
             return _err(400, "project_id is required")
-        status = inputs.get("status") or "backlog"
-        priority = inputs.get("priority") or "medium"
-        if status not in STATUSES:
+        status = inputs.get("status")
+        priority = inputs.get("priority")
+        if status is not None and status not in STATUSES:
             return _err(400, "Invalid status")
-        if priority not in PRIORITIES:
+        if priority is not None and priority not in PRIORITIES:
             return _err(400, "Invalid priority")
         try:
             proj = transport["call_db"]("projects", "get", {"id": project_id})
@@ -76,11 +128,15 @@ def handle(inputs, transport):
             return _err(404, "Project not found")
         if not (isinstance(proj, dict) and proj.get("project")):
             return _err(404, "Project not found")
-        payload = {"title": title, "project_id": project_id, "status": status, "priority": priority, "created_by": actor}
-        if inputs.get("description") is not None:
-            payload["description"] = inputs["description"]
-        if inputs.get("assignee_id") is not None:
-            payload["assignee_id"] = inputs["assignee_id"]
+        payload = {
+            "assignee_id": inputs.get("assignee_id"),
+            "created_by": actor,
+            "description": inputs.get("description"),
+            "priority": priority,
+            "project_id": project_id,
+            "status": status,
+            "title": title,
+        }
         try:
             res = transport["call_db"]("issues", "issues_create", payload)
         except Exception as e:
@@ -91,9 +147,15 @@ def handle(inputs, transport):
         issue_id = issue.get("id")
         try:
             transport["call_db"]("activity_log", "create_activity", {
-                "actor_id": actor, "action": "issue_created", "entity_type": "issue",
-                "entity_id": issue_id, "issue_id": issue_id, "project_id": project_id,
+                "action": "issue_created",
+                "actor_id": actor,
+                "details": None,
+                "entity_id": issue_id,
+                "entity_type": "issue",
+                "issue_id": issue_id,
                 "new_values": issue,
+                "old_values": None,
+                "project_id": project_id,
             })
         except Exception:
             pass

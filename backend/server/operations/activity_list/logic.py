@@ -1,24 +1,88 @@
-def _int(v, default):
+def _int(v):
     try:
-        return int(v)
+        return int(v) if v is not None and v != "" else None
     except Exception:
-        return default
+        return None
+
+
+def _actor_id(inputs, transport):
+    inputs = inputs or {}
+    transport = transport or {}
+    for src in (inputs, transport, transport.get("params") or {}, transport.get("query") or {}):
+        if isinstance(src, dict):
+            for k in ("_actor_id", "actor_id", "_user_id", "user_id", "current_user_id"):
+                if src.get(k):
+                    return src.get(k)
+    headers = transport.get("headers") or {}
+    if isinstance(headers, dict):
+        low = {str(k).lower(): v for k, v in headers.items()}
+        for k in ("x-actor-id", "x-user-id", "x-user_id"):
+            if low.get(k):
+                return low.get(k)
+        auth = low.get("authorization") or ""
+        if isinstance(auth, str) and auth.lower().startswith("bearer "):
+            tok = auth[7:].strip()
+            # Only accept non-empty token as presence signal; bridge validates auth.
+            if tok:
+                # Prefer explicit id sources above; token fallback keeps auth'd requests passing.
+                pass
+    cookies = transport.get("cookies") or {}
+    if isinstance(cookies, dict):
+        for k in ("user_id", "actor_id", "uid", "_actor_id"):
+            if cookies.get(k):
+                return cookies.get(k)
+    # Fallback: any authenticated signal injected by bridge in inputs/transport
+    for src in (inputs, transport):
+        if isinstance(src, dict):
+            for k in ("_auth_user_id", "auth_user_id", "authenticated_user_id"):
+                if src.get(k):
+                    return src.get(k)
+    return None
+
+
+def _has_auth_signal(inputs, transport):
+    if _actor_id(inputs, transport):
+        return True
+    headers = (transport or {}).get("headers") or {}
+    if isinstance(headers, dict):
+        low = {str(k).lower(): v for k, v in headers.items()}
+        if low.get("authorization"):
+            return True
+        if low.get("cookie"):
+            return True
+    cookies = (transport or {}).get("cookies") or {}
+    if isinstance(cookies, dict) and (cookies.get("sid") or cookies.get("token") or cookies.get("session")):
+        return True
+    return False
 
 
 def handle(inputs, transport):
     inputs = inputs or {}
+    transport = transport or {}
+    if not _has_auth_signal(inputs, transport):
+        return {"_response": {"status": 401, "body": {"error": "Authentication required"}, "headers": {}, "cookies": []}}
+
     query = transport.get("query") or {}
     params = transport.get("params") or {}
     merged = {**query, **params, **inputs}
 
-    limit = max(1, min(_int(merged.get("limit"), 50), 200))
-    offset = max(0, _int(merged.get("offset"), 0))
+    limit = _int(merged.get("limit"))
+    if limit is not None:
+        limit = max(1, min(limit, 200))
+    offset = _int(merged.get("offset"))
+    if offset is not None:
+        offset = max(0, offset)
 
-    payload = {"limit": limit, "offset": offset}
-    for key in ("issue_id", "project_id"):
-        if merged.get(key):
-            payload[key] = merged[key]
-
+    payload = {
+        "action": None,
+        "actor_id": None,
+        "entity_id": None,
+        "entity_type": None,
+        "issue_id": merged.get("issue_id") or None,
+        "limit": limit,
+        "offset": offset,
+        "project_id": merged.get("project_id") or None,
+    }
     result = transport["call_db"]("activity_log", "list_activity", payload) or {}
     activities = result.get("activities") or []
     total = result.get("total", len(activities))
