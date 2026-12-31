@@ -1,0 +1,75 @@
+{
+  "analytics": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [
+      "auth:changed",
+      "collections:changed",
+      "snippets:changed"
+    ],
+    "page": "analytics",
+    "shared_tags": [],
+    "signals": {
+      "analytics:load": {
+        "comment": "Load analytics summary for the current user and render KPI cards, language breakdown, and recent activity",
+        "payload": {
+          "user_id": "string"
+        }
+      },
+      "analytics:logout": {
+        "comment": "Call auth_logout, clear auth state, and navigate to auth",
+        "payload": {}
+      }
+    }
+  },
+  "auth": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [
+      "auth:changed"
+    ],
+    "page": "auth",
+    "shared_tags": [],
+    "signals": {
+      "auth:changed": {
+        "comment": "",
+        "payload": {
+          "user": "object|null"
+        }
+      }
+    }
+  },
+  "vault": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [],
+    "listens": [
+      "auth:changed",
+      "collections:changed",
+      "snippets:changed",
+      "toast:show"
+    ],
+    "page": "vault",
+    "shared_tags": [],
+    "signals": {
+      "auth:changed": {
+        "comment": "",
+        "payload": {}
+      },
+      "collections:changed": {
+        "comment": "",
+        "payload": {}
+      },
+      "snippets:changed": {
+        "comment": "",
+        "payload": {}
+      },
+      "toast:show": {
+        "comment": "",
+        "payload": {}
+      }
+    }
+  }
+}

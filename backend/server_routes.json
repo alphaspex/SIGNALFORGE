@@ -1,0 +1,676 @@
+{
+  "db/collections": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/analytics_health",
+        "operations/collections_delete",
+        "operations/collections_list_create"
+      ],
+      "feeds": "db/collections",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/collections",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_collection": {
+          "inputs": {
+            "color": "string?",
+            "name": "string",
+            "user_id": "string"
+          },
+          "outputs": {
+            "collection": "dict"
+          }
+        },
+        "delete_collection": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        },
+        "get_collection": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "collection": "dict?"
+          }
+        },
+        "list_collections": {
+          "inputs": {
+            "user_id": "string"
+          },
+          "outputs": {
+            "collections": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "collections"
+  },
+  "db/snippets": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/analytics_health",
+        "operations/collections_delete",
+        "operations/collections_list_create",
+        "operations/snippets_delete",
+        "operations/snippets_get_update",
+        "operations/snippets_list_create"
+      ],
+      "feeds": "db/snippets",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/snippets",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create": {
+          "inputs": {
+            "code": "string",
+            "collection_id": "string?",
+            "language": "string",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string",
+            "user_id": "string"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        },
+        "delete": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "success": "bool"
+          }
+        },
+        "get": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict?"
+          }
+        },
+        "list": {
+          "inputs": {
+            "collection_id": "string?",
+            "language": "string?",
+            "pinned": "bool?",
+            "search": "string?",
+            "tag": "string?",
+            "user_id": "string"
+          },
+          "outputs": {
+            "snippets": "list"
+          }
+        },
+        "update": {
+          "inputs": {
+            "code": "string?",
+            "collection_id": "string?",
+            "id": "string",
+            "language": "string?",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string?",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict?"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "snippets"
+  },
+  "db/users": {
+    "bridge": {
+      "allowed_callers": [
+        "operations/auth",
+        "operations/auth_session"
+      ],
+      "feeds": "db/users",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [],
+      "rules": []
+    },
+    "dir": "server/db/users",
+    "kind": "db",
+    "logic": {
+      "actions": {
+        "create_user": {
+          "inputs": {
+            "email": "string",
+            "name": "string",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "user": "dict"
+          }
+        },
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "user": "dict?"
+          }
+        },
+        "get_user_by_id": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "user": "dict?"
+          }
+        },
+        "list_users": {
+          "inputs": {},
+          "outputs": {
+            "users": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "users"
+  },
+  "operations/analytics_health": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/analytics_health",
+      "outbound_bridges": [
+        "db/collections",
+        "db/snippets"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "get_analytics_summary",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/analytics/summary",
+          "route_id": "analytics_summary",
+          "rules": []
+        },
+        {
+          "action": "health_check",
+          "auth": "public",
+          "method": "GET",
+          "path": "/api/health",
+          "route_id": "health_check",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/analytics_health",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "get_analytics_summary": {
+          "inputs": {
+            "user_id": "string"
+          },
+          "outputs": {
+            "by_language": "dict",
+            "pinned_count": "int",
+            "recent_activity": "list",
+            "total_collections": "int",
+            "total_snippets": "int"
+          }
+        },
+        "health_check": {
+          "inputs": {},
+          "outputs": {
+            "status": "string",
+            "storage": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "collections",
+        "snippets"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "analytics_health"
+  },
+  "operations/auth": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "register",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "route_id": "auth_register",
+          "rules": []
+        },
+        {
+          "action": "login",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "route_id": "auth_login",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "token": "string",
+            "user": "dict"
+          }
+        },
+        "register": {
+          "inputs": {
+            "email": "string",
+            "name": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "token": "string",
+            "user": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth"
+  },
+  "operations/auth_session": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/auth_session",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "logout",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/auth/logout",
+          "route_id": "auth_logout",
+          "rules": []
+        },
+        {
+          "action": "me",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/auth/me",
+          "route_id": "auth_me",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/auth_session",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "logout": {
+          "inputs": {},
+          "outputs": {
+            "ok": "bool"
+          }
+        },
+        "me": {
+          "inputs": {},
+          "outputs": {
+            "user": "dict?"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "users"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "auth_session"
+  },
+  "operations/collections_delete": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/collections_delete",
+      "outbound_bridges": [
+        "db/collections",
+        "db/snippets"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "delete_collection",
+          "auth": "required",
+          "method": "DELETE",
+          "path": "/api/collections/{id}",
+          "route_id": "collections_delete",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/collections_delete",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "delete_collection": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "collections",
+        "snippets"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "collections_delete"
+  },
+  "operations/collections_list_create": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/collections_list_create",
+      "outbound_bridges": [
+        "db/collections",
+        "db/snippets"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_collections",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/collections",
+          "route_id": "collections_list",
+          "rules": []
+        },
+        {
+          "action": "create_collection",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/collections",
+          "route_id": "collections_create",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/collections_list_create",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_collection": {
+          "inputs": {
+            "color": "string?",
+            "name": "string"
+          },
+          "outputs": {
+            "collection": "dict"
+          }
+        },
+        "list_collections": {
+          "inputs": {},
+          "outputs": {
+            "collections": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "collections",
+        "snippets"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "collections_list_create"
+  },
+  "operations/snippets_delete": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/snippets_delete",
+      "outbound_bridges": [
+        "db/snippets"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "delete_snippet",
+          "auth": "required",
+          "method": "DELETE",
+          "path": "/api/snippets/{id}",
+          "route_id": "snippets_delete",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/snippets_delete",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "delete_snippet": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "snippets"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "snippets_delete"
+  },
+  "operations/snippets_get_update": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/snippets_get_update",
+      "outbound_bridges": [
+        "db/snippets"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "get_snippet",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/snippets/{id}",
+          "route_id": "snippets_get",
+          "rules": []
+        },
+        {
+          "action": "update_snippet",
+          "auth": "required",
+          "method": "PATCH",
+          "path": "/api/snippets/{id}",
+          "route_id": "snippets_update",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/snippets_get_update",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "get_snippet": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        },
+        "update_snippet": {
+          "inputs": {
+            "code": "string?",
+            "collection_id": "string?",
+            "id": "string",
+            "language": "string?",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string?",
+            "toggle_pinned": "bool?",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "snippets"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "snippets_get_update"
+  },
+  "operations/snippets_list_create": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/snippets_list_create",
+      "outbound_bridges": [
+        "db/snippets"
+      ],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "list_snippets",
+          "auth": "required",
+          "method": "GET",
+          "path": "/api/snippets",
+          "route_id": "snippets_list",
+          "rules": []
+        },
+        {
+          "action": "create_snippet",
+          "auth": "required",
+          "method": "POST",
+          "path": "/api/snippets",
+          "route_id": "snippets_create",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/snippets_list_create",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "create_snippet": {
+          "inputs": {
+            "code": "string",
+            "collection_id": "string?",
+            "language": "string",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        },
+        "list_snippets": {
+          "inputs": {
+            "collection_id": "string?",
+            "language": "string?",
+            "pinned": "bool?",
+            "search": "string?",
+            "tag": "string?"
+          },
+          "outputs": {
+            "snippets": "list",
+            "total": "int"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [
+        "snippets"
+      ],
+      "inputs": {},
+      "outputs": {}
+    },
+    "name": "snippets_list_create"
+  }
+}

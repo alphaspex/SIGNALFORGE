@@ -1,0 +1,47 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {},
+  "components": {},
+  "layout_blueprint": {
+    "shell_type": "css-grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [
+      "sh-navbar",
+      "sh-toast"
+    ],
+    "chrome_exempt_pages": [
+      "auth"
+    ],
+    "page_chrome": {
+      "auth": [],
+      "vault": [
+        "sh-modal",
+        "sh-navbar",
+        "sh-toast"
+      ],
+      "analytics": [
+        "sh-navbar",
+        "sh-toast"
+      ]
+    },
+    "layout_tokens": {
+      "--sh-nav-height": "60px",
+      "--sh-sidebar-width": "260px",
+      "--sh-content-max": "1280px",
+      "--sh-radius": "12px",
+      "--sh-gap": "20px"
+    },
+    "immutable_zones": [
+      "top navbar row",
+      "toast overlay bottom-right"
+    ],
+    "mutable_zones": [
+      "main content area",
+      "vault sidebar collection filter",
+      "snippet grid",
+      "analytics KPI/chart/feed"
+    ]
+  },
+  "updated_at": "2026-12-31T12:51:10.229Z"
+}

@@ -1,0 +1,225 @@
+{
+  "analytics": {
+    "endpoints": {
+      "analytics_summary": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "analytics_summary",
+        "schema": {
+          "user_id": "string"
+        },
+        "url": "/api/analytics/summary"
+      },
+      "auth_logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {},
+        "url": "/api/auth/logout"
+      },
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/auth/me"
+      }
+    },
+    "routes": [
+      {
+        "from": "analytics",
+        "to": "auth"
+      },
+      {
+        "from": "analytics",
+        "to": "vault"
+      },
+      {
+        "from": "analytics",
+        "to": "analytics"
+      }
+    ],
+    "rules": []
+  },
+  "auth": {
+    "endpoints": {
+      "auth_login": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_login",
+        "schema": {
+          "email": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/login"
+      },
+      "auth_logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {},
+        "url": "/api/auth/logout"
+      },
+      "auth_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/auth/me"
+      },
+      "auth_register": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_register",
+        "schema": {
+          "email": "string",
+          "name": "string",
+          "password": "string"
+        },
+        "url": "/api/auth/register"
+      }
+    },
+    "routes": [
+      {
+        "from": "auth",
+        "to": "vault"
+      }
+    ],
+    "rules": []
+  },
+  "vault": {
+    "endpoints": {
+      "create_collection": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "collections_create",
+        "schema": {
+          "color": "string?",
+          "name": "string"
+        },
+        "url": "/api/collections"
+      },
+      "create_snippet": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "snippets_create",
+        "schema": {
+          "code": "string",
+          "collection_id": "string?",
+          "language": "string",
+          "notes": "string?",
+          "pinned": "bool?",
+          "tags": "list?",
+          "title": "string"
+        },
+        "url": "/api/snippets"
+      },
+      "delete_collection": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "collections_delete",
+        "schema": {
+          "id": "string",
+          "user_id": "string?"
+        },
+        "url": "/api/collections/{id}"
+      },
+      "delete_snippet": {
+        "credentials": null,
+        "headers": null,
+        "method": "DELETE",
+        "route_id": "snippets_delete",
+        "schema": {
+          "id": "string",
+          "user_id": "string?"
+        },
+        "url": "/api/snippets/{id}"
+      },
+      "get_me": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "auth_me",
+        "schema": {},
+        "url": "/api/auth/me"
+      },
+      "get_snippet": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "snippets_get",
+        "schema": {
+          "id": "string",
+          "user_id": "string?"
+        },
+        "url": "/api/snippets/{id}"
+      },
+      "list_collections": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "collections_list",
+        "schema": {},
+        "url": "/api/collections"
+      },
+      "list_snippets": {
+        "credentials": null,
+        "headers": null,
+        "method": "GET",
+        "route_id": "snippets_list",
+        "schema": {
+          "collection_id": "string?",
+          "language": "string?",
+          "pinned": "bool?",
+          "search": "string?",
+          "tag": "string?"
+        },
+        "url": "/api/snippets"
+      },
+      "logout": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "auth_logout",
+        "schema": {},
+        "url": "/api/auth/logout"
+      },
+      "update_snippet": {
+        "credentials": null,
+        "headers": null,
+        "method": "PATCH",
+        "route_id": "snippets_update",
+        "schema": {
+          "code": "string?",
+          "collection_id": "string?",
+          "id": "string",
+          "language": "string?",
+          "notes": "string?",
+          "pinned": "bool?",
+          "tags": "list?",
+          "title": "string?",
+          "toggle_pinned": "bool?",
+          "user_id": "string?"
+        },
+        "url": "/api/snippets/{id}"
+      }
+    },
+    "routes": [
+      {
+        "from": "vault",
+        "to": "auth"
+      }
+    ],
+    "rules": []
+  }
+}

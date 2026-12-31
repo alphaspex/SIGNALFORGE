@@ -1,0 +1,1035 @@
+{
+  "backend_http": [
+    {
+      "action": "get_analytics_summary",
+      "auth": "required",
+      "feeds": "operations/analytics_health",
+      "inputs": {
+        "user_id": "string"
+      },
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "by_language": "dict",
+        "pinned_count": "int",
+        "recent_activity": "list",
+        "total_collections": "int",
+        "total_snippets": "int"
+      },
+      "path": "/api/analytics/summary",
+      "route_id": "analytics_summary",
+      "service": "operations/analytics_health"
+    },
+    {
+      "action": "health_check",
+      "auth": "public",
+      "feeds": "operations/analytics_health",
+      "inputs": {},
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "status": "string",
+        "storage": "string"
+      },
+      "path": "/api/health",
+      "route_id": "health_check",
+      "service": "operations/analytics_health"
+    },
+    {
+      "action": "register",
+      "auth": "none",
+      "feeds": "operations/auth",
+      "inputs": {
+        "email": "string",
+        "name": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "token": "string",
+        "user": "dict"
+      },
+      "path": "/api/auth/register",
+      "route_id": "auth_register",
+      "service": "operations/auth"
+    },
+    {
+      "action": "login",
+      "auth": "none",
+      "feeds": "operations/auth",
+      "inputs": {
+        "email": "string",
+        "password": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "token": "string",
+        "user": "dict"
+      },
+      "path": "/api/auth/login",
+      "route_id": "auth_login",
+      "service": "operations/auth"
+    },
+    {
+      "action": "logout",
+      "auth": "none",
+      "feeds": "operations/auth_session",
+      "inputs": {},
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "ok": "bool"
+      },
+      "path": "/api/auth/logout",
+      "route_id": "auth_logout",
+      "service": "operations/auth_session"
+    },
+    {
+      "action": "me",
+      "auth": "required",
+      "feeds": "operations/auth_session",
+      "inputs": {},
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "user": "dict?"
+      },
+      "path": "/api/auth/me",
+      "route_id": "auth_me",
+      "service": "operations/auth_session"
+    },
+    {
+      "action": "delete_collection",
+      "auth": "required",
+      "feeds": "operations/collections_delete",
+      "inputs": {
+        "id": "string",
+        "user_id": "string?"
+      },
+      "kind": "operations",
+      "method": "DELETE",
+      "outputs": {
+        "deleted": "bool",
+        "id": "string"
+      },
+      "path": "/api/collections/{id}",
+      "route_id": "collections_delete",
+      "service": "operations/collections_delete"
+    },
+    {
+      "action": "list_collections",
+      "auth": "required",
+      "feeds": "operations/collections_list_create",
+      "inputs": {},
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "collections": "list"
+      },
+      "path": "/api/collections",
+      "route_id": "collections_list",
+      "service": "operations/collections_list_create"
+    },
+    {
+      "action": "create_collection",
+      "auth": "required",
+      "feeds": "operations/collections_list_create",
+      "inputs": {
+        "color": "string?",
+        "name": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "collection": "dict"
+      },
+      "path": "/api/collections",
+      "route_id": "collections_create",
+      "service": "operations/collections_list_create"
+    },
+    {
+      "action": "delete_snippet",
+      "auth": "required",
+      "feeds": "operations/snippets_delete",
+      "inputs": {
+        "id": "string",
+        "user_id": "string?"
+      },
+      "kind": "operations",
+      "method": "DELETE",
+      "outputs": {
+        "deleted": "bool",
+        "id": "string"
+      },
+      "path": "/api/snippets/{id}",
+      "route_id": "snippets_delete",
+      "service": "operations/snippets_delete"
+    },
+    {
+      "action": "get_snippet",
+      "auth": "required",
+      "feeds": "operations/snippets_get_update",
+      "inputs": {
+        "id": "string",
+        "user_id": "string?"
+      },
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "snippet": "dict"
+      },
+      "path": "/api/snippets/{id}",
+      "route_id": "snippets_get",
+      "service": "operations/snippets_get_update"
+    },
+    {
+      "action": "update_snippet",
+      "auth": "required",
+      "feeds": "operations/snippets_get_update",
+      "inputs": {
+        "code": "string?",
+        "collection_id": "string?",
+        "id": "string",
+        "language": "string?",
+        "notes": "string?",
+        "pinned": "bool?",
+        "tags": "list?",
+        "title": "string?",
+        "toggle_pinned": "bool?",
+        "user_id": "string?"
+      },
+      "kind": "operations",
+      "method": "PATCH",
+      "outputs": {
+        "snippet": "dict"
+      },
+      "path": "/api/snippets/{id}",
+      "route_id": "snippets_update",
+      "service": "operations/snippets_get_update"
+    },
+    {
+      "action": "list_snippets",
+      "auth": "required",
+      "feeds": "operations/snippets_list_create",
+      "inputs": {
+        "collection_id": "string?",
+        "language": "string?",
+        "pinned": "bool?",
+        "search": "string?",
+        "tag": "string?"
+      },
+      "kind": "operations",
+      "method": "GET",
+      "outputs": {
+        "snippets": "list",
+        "total": "int"
+      },
+      "path": "/api/snippets",
+      "route_id": "snippets_list",
+      "service": "operations/snippets_list_create"
+    },
+    {
+      "action": "create_snippet",
+      "auth": "required",
+      "feeds": "operations/snippets_list_create",
+      "inputs": {
+        "code": "string",
+        "collection_id": "string?",
+        "language": "string",
+        "notes": "string?",
+        "pinned": "bool?",
+        "tags": "list?",
+        "title": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "snippet": "dict"
+      },
+      "path": "/api/snippets",
+      "route_id": "snippets_create",
+      "service": "operations/snippets_list_create"
+    }
+  ],
+  "backend_services": {
+    "db/collections": {
+      "action_contracts": {
+        "create_collection": {
+          "inputs": {
+            "color": "string?",
+            "name": "string",
+            "user_id": "string"
+          },
+          "outputs": {
+            "collection": "dict"
+          }
+        },
+        "delete_collection": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        },
+        "get_collection": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "collection": "dict?"
+          }
+        },
+        "list_collections": {
+          "inputs": {
+            "user_id": "string"
+          },
+          "outputs": {
+            "collections": "list"
+          }
+        }
+      },
+      "actions": [
+        "create_collection",
+        "delete_collection",
+        "get_collection",
+        "list_collections"
+      ],
+      "allowed_callers": [
+        "operations/analytics_health",
+        "operations/collections_delete",
+        "operations/collections_list_create"
+      ],
+      "feeds": "db/collections",
+      "http_route_ids": [],
+      "inputs": {},
+      "kind": "db",
+      "name": "collections",
+      "outbound_bridges": [],
+      "outputs": {}
+    },
+    "db/snippets": {
+      "action_contracts": {
+        "create": {
+          "inputs": {
+            "code": "string",
+            "collection_id": "string?",
+            "language": "string",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string",
+            "user_id": "string"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        },
+        "delete": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "success": "bool"
+          }
+        },
+        "get": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict?"
+          }
+        },
+        "list": {
+          "inputs": {
+            "collection_id": "string?",
+            "language": "string?",
+            "pinned": "bool?",
+            "search": "string?",
+            "tag": "string?",
+            "user_id": "string"
+          },
+          "outputs": {
+            "snippets": "list"
+          }
+        },
+        "update": {
+          "inputs": {
+            "code": "string?",
+            "collection_id": "string?",
+            "id": "string",
+            "language": "string?",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string?",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict?"
+          }
+        }
+      },
+      "actions": [
+        "create",
+        "delete",
+        "get",
+        "list",
+        "update"
+      ],
+      "allowed_callers": [
+        "operations/analytics_health",
+        "operations/collections_delete",
+        "operations/collections_list_create",
+        "operations/snippets_delete",
+        "operations/snippets_get_update",
+        "operations/snippets_list_create"
+      ],
+      "feeds": "db/snippets",
+      "http_route_ids": [],
+      "inputs": {},
+      "kind": "db",
+      "name": "snippets",
+      "outbound_bridges": [],
+      "outputs": {}
+    },
+    "db/users": {
+      "action_contracts": {
+        "create_user": {
+          "inputs": {
+            "email": "string",
+            "name": "string",
+            "password_hash": "string"
+          },
+          "outputs": {
+            "user": "dict"
+          }
+        },
+        "get_user_by_email": {
+          "inputs": {
+            "email": "string"
+          },
+          "outputs": {
+            "user": "dict?"
+          }
+        },
+        "get_user_by_id": {
+          "inputs": {
+            "id": "string"
+          },
+          "outputs": {
+            "user": "dict?"
+          }
+        },
+        "list_users": {
+          "inputs": {},
+          "outputs": {
+            "users": "list"
+          }
+        }
+      },
+      "actions": [
+        "create_user",
+        "get_user_by_email",
+        "get_user_by_id",
+        "list_users"
+      ],
+      "allowed_callers": [
+        "operations/auth",
+        "operations/auth_session"
+      ],
+      "feeds": "db/users",
+      "http_route_ids": [],
+      "inputs": {},
+      "kind": "db",
+      "name": "users",
+      "outbound_bridges": [],
+      "outputs": {}
+    },
+    "operations/analytics_health": {
+      "action_contracts": {
+        "get_analytics_summary": {
+          "inputs": {
+            "user_id": "string"
+          },
+          "outputs": {
+            "by_language": "dict",
+            "pinned_count": "int",
+            "recent_activity": "list",
+            "total_collections": "int",
+            "total_snippets": "int"
+          }
+        },
+        "health_check": {
+          "inputs": {},
+          "outputs": {
+            "status": "string",
+            "storage": "string"
+          }
+        }
+      },
+      "actions": [
+        "get_analytics_summary",
+        "health_check"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/analytics_health",
+      "http_route_ids": [
+        "analytics_summary",
+        "health_check"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "analytics_health",
+      "outbound_bridges": [
+        "db/collections",
+        "db/snippets"
+      ],
+      "outputs": {}
+    },
+    "operations/auth": {
+      "action_contracts": {
+        "login": {
+          "inputs": {
+            "email": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "token": "string",
+            "user": "dict"
+          }
+        },
+        "register": {
+          "inputs": {
+            "email": "string",
+            "name": "string",
+            "password": "string"
+          },
+          "outputs": {
+            "token": "string",
+            "user": "dict"
+          }
+        }
+      },
+      "actions": [
+        "login",
+        "register"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/auth",
+      "http_route_ids": [
+        "auth_register",
+        "auth_login"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "auth",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "outputs": {}
+    },
+    "operations/auth_session": {
+      "action_contracts": {
+        "logout": {
+          "inputs": {},
+          "outputs": {
+            "ok": "bool"
+          }
+        },
+        "me": {
+          "inputs": {},
+          "outputs": {
+            "user": "dict?"
+          }
+        }
+      },
+      "actions": [
+        "logout",
+        "me"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/auth_session",
+      "http_route_ids": [
+        "auth_logout",
+        "auth_me"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "auth_session",
+      "outbound_bridges": [
+        "db/users"
+      ],
+      "outputs": {}
+    },
+    "operations/collections_delete": {
+      "action_contracts": {
+        "delete_collection": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        }
+      },
+      "actions": [
+        "delete_collection"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/collections_delete",
+      "http_route_ids": [
+        "collections_delete"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "collections_delete",
+      "outbound_bridges": [
+        "db/collections",
+        "db/snippets"
+      ],
+      "outputs": {}
+    },
+    "operations/collections_list_create": {
+      "action_contracts": {
+        "create_collection": {
+          "inputs": {
+            "color": "string?",
+            "name": "string"
+          },
+          "outputs": {
+            "collection": "dict"
+          }
+        },
+        "list_collections": {
+          "inputs": {},
+          "outputs": {
+            "collections": "list"
+          }
+        }
+      },
+      "actions": [
+        "create_collection",
+        "list_collections"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/collections_list_create",
+      "http_route_ids": [
+        "collections_list",
+        "collections_create"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "collections_list_create",
+      "outbound_bridges": [
+        "db/collections",
+        "db/snippets"
+      ],
+      "outputs": {}
+    },
+    "operations/snippets_delete": {
+      "action_contracts": {
+        "delete_snippet": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "deleted": "bool",
+            "id": "string"
+          }
+        }
+      },
+      "actions": [
+        "delete_snippet"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/snippets_delete",
+      "http_route_ids": [
+        "snippets_delete"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "snippets_delete",
+      "outbound_bridges": [
+        "db/snippets"
+      ],
+      "outputs": {}
+    },
+    "operations/snippets_get_update": {
+      "action_contracts": {
+        "get_snippet": {
+          "inputs": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        },
+        "update_snippet": {
+          "inputs": {
+            "code": "string?",
+            "collection_id": "string?",
+            "id": "string",
+            "language": "string?",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string?",
+            "toggle_pinned": "bool?",
+            "user_id": "string?"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        }
+      },
+      "actions": [
+        "get_snippet",
+        "update_snippet"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/snippets_get_update",
+      "http_route_ids": [
+        "snippets_get",
+        "snippets_update"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "snippets_get_update",
+      "outbound_bridges": [
+        "db/snippets"
+      ],
+      "outputs": {}
+    },
+    "operations/snippets_list_create": {
+      "action_contracts": {
+        "create_snippet": {
+          "inputs": {
+            "code": "string",
+            "collection_id": "string?",
+            "language": "string",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string"
+          },
+          "outputs": {
+            "snippet": "dict"
+          }
+        },
+        "list_snippets": {
+          "inputs": {
+            "collection_id": "string?",
+            "language": "string?",
+            "pinned": "bool?",
+            "search": "string?",
+            "tag": "string?"
+          },
+          "outputs": {
+            "snippets": "list",
+            "total": "int"
+          }
+        }
+      },
+      "actions": [
+        "create_snippet",
+        "list_snippets"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/snippets_list_create",
+      "http_route_ids": [
+        "snippets_list",
+        "snippets_create"
+      ],
+      "inputs": {},
+      "kind": "operations",
+      "name": "snippets_list_create",
+      "outbound_bridges": [
+        "db/snippets"
+      ],
+      "outputs": {}
+    }
+  },
+  "frontend": {
+    "analytics": {
+      "endpoints": {
+        "analytics_summary": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "analytics_summary",
+          "schema": {
+            "user_id": "string"
+          },
+          "url": "/api/analytics/summary"
+        },
+        "auth_logout": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_logout",
+          "schema": {},
+          "url": "/api/auth/logout"
+        },
+        "auth_me": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "auth_me",
+          "schema": {},
+          "url": "/api/auth/me"
+        }
+      },
+      "routes": [
+        {
+          "from": "analytics",
+          "to": "auth"
+        },
+        {
+          "from": "analytics",
+          "to": "vault"
+        },
+        {
+          "from": "analytics",
+          "to": "analytics"
+        }
+      ]
+    },
+    "auth": {
+      "endpoints": {
+        "auth_login": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_login",
+          "schema": {
+            "email": "string",
+            "password": "string"
+          },
+          "url": "/api/auth/login"
+        },
+        "auth_logout": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_logout",
+          "schema": {},
+          "url": "/api/auth/logout"
+        },
+        "auth_me": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "auth_me",
+          "schema": {},
+          "url": "/api/auth/me"
+        },
+        "auth_register": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_register",
+          "schema": {
+            "email": "string",
+            "name": "string",
+            "password": "string"
+          },
+          "url": "/api/auth/register"
+        }
+      },
+      "routes": [
+        {
+          "from": "auth",
+          "to": "vault"
+        }
+      ]
+    },
+    "vault": {
+      "endpoints": {
+        "create_collection": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "collections_create",
+          "schema": {
+            "color": "string?",
+            "name": "string"
+          },
+          "url": "/api/collections"
+        },
+        "create_snippet": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "snippets_create",
+          "schema": {
+            "code": "string",
+            "collection_id": "string?",
+            "language": "string",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string"
+          },
+          "url": "/api/snippets"
+        },
+        "delete_collection": {
+          "credentials": null,
+          "headers": null,
+          "method": "DELETE",
+          "route_id": "collections_delete",
+          "schema": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "url": "/api/collections/{id}"
+        },
+        "delete_snippet": {
+          "credentials": null,
+          "headers": null,
+          "method": "DELETE",
+          "route_id": "snippets_delete",
+          "schema": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "url": "/api/snippets/{id}"
+        },
+        "get_me": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "auth_me",
+          "schema": {},
+          "url": "/api/auth/me"
+        },
+        "get_snippet": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "snippets_get",
+          "schema": {
+            "id": "string",
+            "user_id": "string?"
+          },
+          "url": "/api/snippets/{id}"
+        },
+        "list_collections": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "collections_list",
+          "schema": {},
+          "url": "/api/collections"
+        },
+        "list_snippets": {
+          "credentials": null,
+          "headers": null,
+          "method": "GET",
+          "route_id": "snippets_list",
+          "schema": {
+            "collection_id": "string?",
+            "language": "string?",
+            "pinned": "bool?",
+            "search": "string?",
+            "tag": "string?"
+          },
+          "url": "/api/snippets"
+        },
+        "logout": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "auth_logout",
+          "schema": {},
+          "url": "/api/auth/logout"
+        },
+        "update_snippet": {
+          "credentials": null,
+          "headers": null,
+          "method": "PATCH",
+          "route_id": "snippets_update",
+          "schema": {
+            "code": "string?",
+            "collection_id": "string?",
+            "id": "string",
+            "language": "string?",
+            "notes": "string?",
+            "pinned": "bool?",
+            "tags": "list?",
+            "title": "string?",
+            "toggle_pinned": "bool?",
+            "user_id": "string?"
+          },
+          "url": "/api/snippets/{id}"
+        }
+      },
+      "routes": [
+        {
+          "from": "vault",
+          "to": "auth"
+        }
+      ]
+    }
+  },
+  "plan_0_locked": true,
+  "plan_0_roster": {
+    "db": [
+      "users",
+      "snippets",
+      "collections"
+    ],
+    "operations": [
+      "auth",
+      "auth_session",
+      "snippets_list_create",
+      "snippets_get_update",
+      "snippets_delete",
+      "collections_list_create",
+      "collections_delete",
+      "analytics_health"
+    ],
+    "pages": [
+      "auth",
+      "vault",
+      "analytics"
+    ]
+  },
+  "plan_0_scope": {
+    "db": [
+      "users",
+      "snippets",
+      "collections"
+    ],
+    "delete_targets": [],
+    "mode": "full",
+    "operations": [
+      "auth",
+      "auth_session",
+      "snippets_list_create",
+      "snippets_get_update",
+      "snippets_delete",
+      "collections_list_create",
+      "collections_delete",
+      "analytics_health"
+    ],
+    "pages": [
+      "auth",
+      "vault",
+      "analytics"
+    ]
+  },
+  "updated_at": "2026-12-31T12:51:43.459Z"
+}
