@@ -78,8 +78,12 @@
       "kind": "operations",
       "method": "POST",
       "outputs": {
+        "access_token": "string",
+        "reg_token": "string",
         "session": "dict",
-        "user": "dict"
+        "token": "string",
+        "user": "dict",
+        "user_id": "string"
       },
       "path": "/api/auth/register",
       "route_id": "auth_register",
@@ -836,8 +840,12 @@
             "password": "string"
           },
           "outputs": {
+            "access_token": "string",
+            "reg_token": "string",
             "session": "dict",
-            "user": "dict"
+            "token": "string",
+            "user": "dict",
+            "user_id": "string"
           }
         }
       },
@@ -1456,5 +1464,5 @@
       "analytics"
     ]
   },
-  "updated_at": "2026-12-31T10:01:46.646Z"
+  "updated_at": "2026-12-31T10:03:18.664Z"
 }

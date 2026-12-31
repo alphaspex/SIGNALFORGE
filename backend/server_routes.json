@@ -623,8 +623,12 @@
             "password": "string"
           },
           "outputs": {
+            "access_token": "string",
+            "reg_token": "string",
             "session": "dict",
-            "user": "dict"
+            "token": "string",
+            "user": "dict",
+            "user_id": "string"
           }
         }
       },

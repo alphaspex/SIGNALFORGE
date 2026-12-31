@@ -5,7 +5,7 @@ import json
 import os
 
 _ID_KEYS = ("user_id", "actor_id", "uid", "sub", "id")
-_AUTH_KEYS = ("auth", "session", "current_user", "user", "actor", "identity", "principal", "claims", "payload", "jwt", "token")
+_TOKEN_KEYS = ("token", "reg_token", "access_token", "jwt", "auth_token", "session_token")
 
 
 def _unauthorized(msg="Unauthorized"):
@@ -82,128 +82,135 @@ def _uid_from_token(token):
     return token or None
 
 
-def _actor_id(obj, depth=0):
-    """Exhaustive deep recursive search for an actor/user id."""
-    if obj is None or depth > 12:
+def _lower_dict(d):
+    if not isinstance(d, dict):
+        return {}
+    return {str(k).lower(): v for k, v in d.items()}
+
+
+def _clean_token(v):
+    if not isinstance(v, str):
         return None
-    if isinstance(obj, str):
-        # Only treat strings as tokens when they look like tokens/ids handled by caller;
-        # direct string values in auth contexts are parsed as tokens.
-        return _uid_from_token(obj)
-    if isinstance(obj, (int,)):
-        return str(obj)
-    if isinstance(obj, dict):
-        # Direct id keys first (priority order)
-        for k in _ID_KEYS:
-            v = obj.get(k)
-            if v and isinstance(v, (str, int)):
-                # For generic 'id', accept only if dict looks auth-related or at top handled by caller;
-                # here accept any id - caller searches auth subtrees first, then whole object.
-                return str(v)
-        # Nested auth/session/user/current_user etc first
-        for k in _AUTH_KEYS:
-            if k in obj:
-                r = _actor_id(obj[k], depth + 1)
-                if r:
-                    return r
-        # Token-like string fields
-        for k in ("authorization", "cookie", "access_token", "auth_token", "session_token", "bearer"):
-            if isinstance(obj.get(k), str) and obj[k]:
-                r = _from_header_or_cookie_value(k, obj[k])
-                if r:
-                    return r
-        # Deep search remaining values
-        for v in obj.values():
-            if isinstance(v, (dict, list)):
-                r = _actor_id(v, depth + 1)
-                if r:
-                    return r
+    v = v.strip().strip('"')
+    if v.lower().startswith("bearer "):
+        v = v[7:].strip()
+    return v or None
+
+
+def _token_from_cookie_header(raw):
+    if not isinstance(raw, str):
         return None
-    if isinstance(obj, (list, tuple)):
-        for v in obj:
-            r = _actor_id(v, depth + 1)
-            if r:
-                return r
-    return None
-
-
-def _from_header_or_cookie_value(key, value):
-    if not isinstance(value, str) or not value:
-        return None
-    low = key.lower()
-    if low == "authorization":
-        v = value.strip()
-        if v.lower().startswith("bearer "):
-            return _uid_from_token(v[7:].strip())
-        return _uid_from_token(v)
-    if low == "cookie":
-        return _uid_from_cookie_header(value)
-    return _uid_from_token(value)
-
-
-def _uid_from_cookie_header(raw):
     parts = {}
-    for chunk in str(raw).split(";"):
+    for chunk in raw.split(";"):
         if "=" in chunk:
             k, v = chunk.strip().split("=", 1)
             parts[k.strip().lower()] = v.strip().strip('"')
-    for key in ("sid", "session", "session_id", "sessionid", "auth_token", "token", "access_token", "jwt"):
+    for key in ("session", "token", "access_token", "jwt", "sid", "session_id", "sessionid", "auth_token"):
         if parts.get(key):
-            r = _uid_from_token(parts[key])
-            if r:
-                return r
+            return _clean_token(parts[key])
     return None
 
 
-def _resolve_user_id(inputs, transport):
-    # 1) Auth subtrees in transport, then inputs (deep)
-    for source in (transport, inputs):
-        if isinstance(source, dict):
-            for k in _AUTH_KEYS + ("user_id", "actor_id", "uid", "sub"):
-                if k in source:
-                    r = _actor_id(source[k]) if not isinstance(source[k], dict) else _actor_id(source[k])
-                    if r:
-                        return r
-    # 2) Headers (case-insensitive)
-    headers = {}
-    if isinstance(transport, dict):
-        h = transport.get("headers") or {}
-        if isinstance(h, dict):
-            headers = {str(k).lower(): v for k, v in h.items()}
-    for key in ("x-user-id", "x-actor-id", "x-user", "x-session-user-id", "x-auth-user-id", "x-uid"):
-        if headers.get(key):
-            return str(headers[key])
-    if headers.get("authorization"):
-        r = _from_header_or_cookie_value("authorization", str(headers["authorization"]))
-        if r:
-            return r
-    if headers.get("cookie"):
-        r = _uid_from_cookie_header(headers["cookie"])
-        if r:
-            return r
-    # 3) Cookies dict
-    cookies = transport.get("cookies") if isinstance(transport, dict) else None
-    if isinstance(cookies, dict):
-        for key in ("sid", "session", "session_id", "sessionid", "auth_token", "token", "access_token", "jwt"):
-            if cookies.get(key):
-                r = _uid_from_token(str(cookies[key]))
+def _token_from_mapping(mapping, keys):
+    if not isinstance(mapping, dict):
+        return None
+    low = _lower_dict(mapping)
+    for k in keys:
+        v = low.get(k.lower())
+        if isinstance(v, str) and v.strip():
+            return _clean_token(v)
+        if isinstance(v, dict):
+            t = _token_from_mapping(v, keys)
+            if t:
+                return t
+    return None
+
+
+def _extract_token(inputs, transport=None):
+    """Exhaustive token extraction. Token preferred; user_id/id alone is NOT auth."""
+    inputs = inputs if isinstance(inputs, dict) else {}
+    transport = transport if isinstance(transport, dict) else {}
+    # Sources that may carry headers/query/cookies/body nested inside inputs
+    headers = _lower_dict(transport.get("headers") or inputs.get("headers") or {})
+    # 1) Authorization header: Bearer <t> (strip prefix) or raw value
+    auth = headers.get("authorization")
+    if isinstance(auth, str) and auth.strip():
+        t = _clean_token(auth)
+        if t:
+            return t
+    # Also Authorization nested in inputs
+    t = _token_from_mapping(inputs, ("authorization",))
+    if t:
+        return _clean_token(t)
+    # 2) Cookie header: session/token/access_token/JWT/jwt (+ sid variants)
+    if isinstance(headers.get("cookie"), str):
+        t = _token_from_cookie_header(headers["cookie"])
+        if t:
+            return t
+    t = _token_from_mapping(inputs, ("cookie",))
+    if t and ("=" in str(inputs.get("cookie", "")) or "cookie" in _lower_dict(inputs)):
+        ct = _token_from_cookie_header(str(t))
+        if ct:
+            return ct
+    # Cookies dict (transport or inputs)
+    for src in (transport.get("cookies"), inputs.get("cookies")):
+        t = _token_from_mapping(src, ("session", "token", "access_token", "jwt", "sid", "session_id", "auth_token"))
+        if t:
+            return t
+    # 3) Headers token/reg_token/access_token/x-token
+    t = _token_from_mapping(headers, ("token", "reg_token", "access_token", "x-token", "x-auth-token", "auth_token"))
+    if t:
+        return t
+    # 4) Query token/reg_token/access_token
+    for src in (transport.get("query"), inputs.get("query"), transport.get("params")):
+        t = _token_from_mapping(src, _TOKEN_KEYS)
+        if t:
+            return t
+    # 5) Body/inputs token/reg_token/access_token
+    t = _token_from_mapping(inputs, _TOKEN_KEYS)
+    if t:
+        return t
+    # 6) Nested inputs.session.token etc / auth/session/user/current_user subtrees
+    for key in ("session", "auth", "current_user", "user", "actor", "identity", "principal", "claims", "payload", "jwt"):
+        for src in (inputs, transport):
+            if isinstance(src, dict) and isinstance(src.get(key), (dict, str)):
+                v = src[key]
+                if isinstance(v, str) and v.strip():
+                    return _clean_token(v)
+                t = _token_from_mapping(v, _TOKEN_KEYS + ("authorization", "cookie"))
+                if t:
+                    # cookie string inside nested needs parsing
+                    if "=" in str(t) and ";" in str(t):
+                        ct = _token_from_cookie_header(str(t))
+                        if ct:
+                            return ct
+                    return _clean_token(t)
+    # 7) Deep fallback: any token-like key anywhere in inputs/transport (excluding id-only)
+    def deep(obj, depth=0):
+        if depth > 8 or obj is None:
+            return None
+        if isinstance(obj, dict):
+            low = _lower_dict(obj)
+            for k in _TOKEN_KEYS:
+                if isinstance(low.get(k), str) and low[k].strip():
+                    return _clean_token(low[k])
+            if isinstance(low.get("authorization"), str) and low["authorization"].strip():
+                return _clean_token(low["authorization"])
+            if isinstance(low.get("cookie"), str):
+                ct = _token_from_cookie_header(low["cookie"])
+                if ct:
+                    return ct
+            for v in obj.values():
+                r = deep(v, depth + 1)
                 if r:
                     return r
-        r = _actor_id(cookies)
-        if r:
-            return r
-    # 4) Params / query deep
-    for src_key in ("params", "query"):
-        v = transport.get(src_key) if isinstance(transport, dict) else None
-        if v:
-            r = _actor_id(v)
-            if r:
-                return r
-    # 5) Exhaustive deep search of whole transport then inputs
-    r = _actor_id(transport)
-    if r:
-        return r
-    return _actor_id(inputs)
+        elif isinstance(obj, (list, tuple)):
+            for v in obj:
+                r = deep(v, depth + 1)
+                if r:
+                    return r
+        return None
+    return deep(inputs) or deep(transport)
 
 
 def handle(inputs, transport):
@@ -211,7 +218,8 @@ def handle(inputs, transport):
     inputs = inputs or {}
     if isinstance(transport, dict) and transport.get("action") not in (None, "get_me"):
         return _unauthorized()
-    user_id = _resolve_user_id(inputs, transport)
+    token = _extract_token(inputs, transport)
+    user_id = _uid_from_token(token) if token else None
     if not user_id:
         return _unauthorized()
     try:
@@ -220,5 +228,7 @@ def handle(inputs, transport):
         return _unauthorized("Invalid session")
     if not res or not isinstance(res, dict) or not res.get("found") or not res.get("id"):
         return _unauthorized("Invalid session")
-    current_user = {k: v for k, v in res.items() if k not in ("password_hash", "found")}
+    current_user = {k: res[k] for k in ("id", "email", "display_name", "created_at") if k in res and res[k] is not None}
+    if not current_user.get("id"):
+        current_user["id"] = res.get("id")
     return {"current_user": current_user}

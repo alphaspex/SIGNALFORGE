@@ -1,87 +1,130 @@
+import base64
+import json
+
 STATUSES = {"backlog", "in_progress", "review", "done"}
 PRIORITIES = {"low", "medium", "high", "urgent"}
 ACTOR_KEYS = ("_actor_id", "actor_id", "user_id", "_user_id", "current_user_id", "created_by")
+TOKEN_KEYS = ("token", "reg_token", "access_token")
 
 
 def _err(status, msg):
     return {"_response": {"status": status, "body": {"error": msg}, "headers": {}, "cookies": []}}
 
 
-def _deep_find(obj, keys, seen=None):
-    if seen is None:
-        seen = set()
-    if id(obj) in seen:
-        return None
-    if isinstance(obj, dict):
-        seen.add(id(obj))
-        for k in keys:
-            v = obj.get(k)
+def _clean(v):
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    return v or None
+
+
+def _extract_token(inputs, transport):
+    inputs = inputs if isinstance(inputs, dict) else {}
+    transport = transport if isinstance(transport, dict) else {}
+    headers = transport.get("headers") if isinstance(transport.get("headers"), dict) else {}
+    # headers: case-insensitive lookup
+    lower = {str(k).lower(): v for k, v in headers.items()}
+    auth = _clean(lower.get("authorization") or lower.get("x-authorization"))
+    if auth:
+        parts = str(auth).split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            return parts[1].strip()
+        return str(auth).strip()
+    for k in ("x-auth-token", "x-access-token", "token", "reg_token", "access_token"):
+        v = _clean(lower.get(k))
+        if v:
+            return str(v)
+    # cookies dict
+    cookies = transport.get("cookies") if isinstance(transport.get("cookies"), dict) else {}
+    for k in ("session", "token", "access_token", "JWT", "jwt", "session_id", "sid"):
+        v = _clean(cookies.get(k))
+        if v:
+            return str(v)
+    # Cookie header string
+    cookie_hdr = lower.get("cookie")
+    if cookie_hdr:
+        for part in str(cookie_hdr).split(";"):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                if k.strip() in ("session", "token", "access_token", "JWT", "jwt", "session_id", "sid"):
+                    v = v.strip().strip('"')
+                    if v:
+                        return v
+    # header/query/body token keys in inputs, transport query/params/headers/cookies
+    sources = [inputs, transport.get("query"), transport.get("params"), transport.get("headers"), transport.get("cookies"), transport]
+    for src in sources:
+        if isinstance(src, dict):
+            for k in TOKEN_KEYS:
+                v = _clean(src.get(k))
+                if v:
+                    return str(v)
+            # nested containers
+            for nk in ("body", "data", "query", "params"):
+                nested = src.get(nk)
+                if isinstance(nested, dict):
+                    for k in TOKEN_KEYS:
+                        v = _clean(nested.get(k))
+                        if v:
+                            return str(v)
+    # raw_body dict
+    raw = transport.get("raw_body")
+    if isinstance(raw, dict):
+        for k in TOKEN_KEYS:
+            v = _clean(raw.get(k))
             if v:
                 return str(v)
-        # nested user/current_user dicts or strings
-        for k in ("user", "current_user", "auth", "session", "_actor", "actor"):
-            v = obj.get(k)
-            if isinstance(v, str) and v:
-                return v
-            if isinstance(v, dict):
-                r = _deep_find(v, keys, seen)
-                if r:
-                    return r
-        for v in obj.values():
-            if isinstance(v, (dict, list, tuple)):
-                r = _deep_find(v, keys, seen)
-                if r:
-                    return r
-    elif isinstance(obj, (list, tuple)):
-        seen.add(id(obj))
-        for v in obj:
-            r = _deep_find(v, keys, seen)
-            if r:
-                return r
     return None
 
 
-def _actor(inputs, transport):
-    # Exhaustive: _actor_id first, deep recursive in inputs then transport
+def _jwt_actor(token):
+    try:
+        parts = str(token).split(".")
+        if len(parts) != 3:
+            return None
+        payload = parts[1] + "=" * (-len(parts[1]) % 4)
+        data = json.loads(base64.urlsafe_b64decode(payload.encode()).decode("utf-8", "ignore"))
+        if isinstance(data, dict):
+            for k in ("_actor_id", "actor_id", "user_id", "_user_id", "id", "sub"):
+                if data.get(k):
+                    return str(data[k])
+    except Exception:
+        pass
+    return None
+
+
+def _actor_id(inputs, transport):
+    inputs = inputs if isinstance(inputs, dict) else {}
+    transport = transport if isinstance(transport, dict) else {}
     for src in (inputs, transport):
-        r = _deep_find(src, ("_actor_id",))
-        if r:
-            return r
-    for src in (inputs, transport):
-        r = _deep_find(src, ACTOR_KEYS)
-        if r:
-            return r
-    # headers / cookies fallback (deep search already covers dicts, but check explicitly)
-    if isinstance(transport, dict):
-        for src in (transport.get("headers"), transport.get("cookies")):
-            if isinstance(src, dict):
-                for k in ("x-user-id", "x-user_id", "_actor_id", "actor_id", "user_id", "sid", "session_id"):
-                    if src.get(k):
-                        # sid is not a user id; only use explicit user headers
-                        if k in ("x-user-id", "x-user_id", "_actor_id", "actor_id", "user_id"):
-                            return str(src[k])
-                r = _deep_find(src, ACTOR_KEYS + ("_actor_id",))
-                if r:
-                    return r
-    # last resort: nested id under user-like keys
-    for src in (inputs, transport):
-        r = _deep_find(src, ("id",))
-        # only accept if found under user/current_user - _deep_find generic id is too broad,
-        # so re-check specifically:
         if isinstance(src, dict):
-            for k in ("user", "current_user"):
-                u = src.get(k)
-                if isinstance(u, dict) and u.get("id"):
-                    return str(u["id"])
-                if isinstance(u, str) and u:
-                    return u
+            for k in ACTOR_KEYS:
+                v = _clean(src.get(k))
+                if v:
+                    return str(v)
+            for nk in ("user", "current_user", "auth", "session", "_actor", "actor"):
+                u = src.get(nk)
+                if isinstance(u, dict):
+                    for k in ACTOR_KEYS + ("id",):
+                        if u.get(k):
+                            return str(u[k])
+                elif isinstance(u, str) and u.strip():
+                    return u.strip()
+    headers = transport.get("headers") if isinstance(transport.get("headers"), dict) else {}
+    lower = {str(k).lower(): v for k, v in headers.items()}
+    for k in ("x-user-id", "x-user_id", "_actor_id", "actor_id", "user_id"):
+        if lower.get(k):
+            return str(lower[k])
+    token = _extract_token(inputs, transport)
+    if token:
+        return _jwt_actor(token) or str(token)
     return None
 
 
 def handle(inputs, transport):
     inputs = inputs or {}
-    action = transport.get("action") if isinstance(transport, dict) else None
-    actor = _actor(inputs, transport)
+    transport = transport if isinstance(transport, dict) else {}
+    action = transport.get("action")
+    actor = _actor_id(inputs, transport)
     if not actor:
         return _err(401, "Authentication required")
 

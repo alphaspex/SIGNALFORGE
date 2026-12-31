@@ -71,4 +71,6 @@ def handle(inputs, transport):
     user = {"id": res.get("id"), "email": res.get("email"), "display_name": res.get("display_name"), "created_at": res.get("created_at")}
     token = _token(user)
     cookies = [{"name": n, "value": token, "http_only": True, "path": "/"} for n in ("session", "sid", "auth_token", "token", "access_token", "jwt", "session_token", "auth")]
-    return {"_response": {"status": 200, "body": {"session_cookie": token, "token": token, "access_token": token, "user": user}, "headers": {"Authorization": "Bearer " + token}, "cookies": cookies}, "session_cookie": token, "user": user}
+    uid = str(user.get("id") or "")
+    body = {"session_cookie": token, "session": token, "token": token, "reg_token": token, "access_token": token, "user_id": uid, "user": user}
+    return {"_response": {"status": 200, "body": body, "headers": {"Authorization": "Bearer " + token}, "cookies": cookies}, "session_cookie": token, "session": token, "token": token, "reg_token": token, "access_token": token, "user_id": uid, "user": user}

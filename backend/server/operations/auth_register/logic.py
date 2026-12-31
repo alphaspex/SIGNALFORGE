@@ -74,9 +74,12 @@ def handle(inputs, transport):
     if display_name and not safe_user.get("display_name"):
         safe_user["display_name"] = display_name
     token, exp = _make_token(safe_user)
-    session = {"token": token, "user_id": str(safe_user.get("id")), "expires_at": exp}
+    user_id = str(safe_user.get("id"))
+    safe_user["id"] = user_id
+    session = {"token": token, "reg_token": token, "access_token": token, "user_id": user_id, "expires_at": exp}
     cookies = [
         {"name": "session", "value": token, "http_only": True, "path": "/", "max_age": 604800},
         {"name": "sid", "value": token, "http_only": True, "path": "/", "max_age": 604800},
     ]
-    return {"user": safe_user, "session": session, "_response": {"status": 201, "body": {}, "headers": {}, "cookies": cookies}}
+    body = {"user": safe_user, "session": session, "token": token, "reg_token": token, "access_token": token, "user_id": user_id}
+    return {"user": safe_user, "session": session, "token": token, "reg_token": token, "access_token": token, "user_id": user_id, "_response": {"status": 201, "body": body, "headers": {}, "cookies": cookies}}

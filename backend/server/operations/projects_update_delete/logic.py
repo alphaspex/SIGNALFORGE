@@ -6,6 +6,50 @@ def _norm(k):
     return str(k).lower().lstrip("_").replace("-", "_")
 
 
+def _extract_token(inputs, transport):
+    inputs = inputs or {}
+    transport = transport or {}
+    headers = transport.get("headers") or {}
+    cookies = transport.get("cookies") or {}
+    query = transport.get("query") or {}
+    params = transport.get("params") or {}
+    # Authorization: Bearer xxx or raw token
+    if isinstance(headers, dict):
+        for k, v in headers.items():
+            if _norm(k) == "authorization" and v:
+                t = str(v).strip()
+                if t.lower().startswith("bearer "):
+                    t = t[7:].strip()
+                if t:
+                    return t
+    # Cookie header string: session=..; token=..; access_token=..; JWT=..
+    if isinstance(headers, dict):
+        for k, v in headers.items():
+            if _norm(k) == "cookie" and v:
+                for part in str(v).split(";"):
+                    if "=" in part:
+                        ck, cv = part.split("=", 1)
+                        if _norm(ck.strip()) in {"session", "session_id", "sid", "token", "access_token", "jwt", "auth_token", "reg_token"} and cv.strip():
+                            return cv.strip()
+    # Cookies dict
+    if isinstance(cookies, dict):
+        for k, v in cookies.items():
+            if _norm(k) in {"session", "session_id", "sid", "token", "access_token", "jwt", "auth_token", "reg_token"} and v:
+                return str(v)
+    # Header / query / body / params token keys
+    token_keys = {"token", "reg_token", "access_token", "auth_token", "x_auth_token", "x_access_token"}
+    for src in (headers, query, inputs, params, transport):
+        if isinstance(src, dict):
+            for k, v in src.items():
+                if _norm(k) in token_keys and v:
+                    t = str(v).strip()
+                    if t.lower().startswith("bearer "):
+                        t = t[7:].strip()
+                    if t:
+                        return t
+    return None
+
+
 def _actor_id(inputs, transport):
     keys = {"actor_id", "user_id", "x_user_id", "x_actor_id", "created_by", "current_user_id", "auth_user_id", "uid", "sub"}
     sources = [inputs, transport.get("headers") or {}, transport.get("cookies") or {}, transport.get("params") or {}, transport.get("query") or {}, transport]
@@ -23,20 +67,7 @@ def _actor_id(inputs, transport):
                 for kk in ("id", "user_id", "actor_id"):
                     if v.get(kk):
                         return str(v[kk])
-    # Last-resort: Authorization Bearer / token cookies (bridge may propagate session there)
-    headers = transport.get("headers") or {}
-    for k, v in headers.items():
-        if _norm(k) == "authorization" and v:
-            token = str(v)
-            if token.lower().startswith("bearer "):
-                token = token[7:].strip()
-            if token:
-                return token
-    cookies = transport.get("cookies") or {}
-    for k, v in cookies.items():
-        if _norm(k) in {"sid", "session_id", "token", "access_token", "auth_token"} and v:
-            return str(v)
-    return None
+    return _extract_token(inputs, transport)
 
 
 def _pid(inputs, transport):

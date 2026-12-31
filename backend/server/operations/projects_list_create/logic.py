@@ -3,41 +3,76 @@ import base64, json
 def _jwt_id(token):
     if not token or not isinstance(token, str):
         return None
-    token = token.strip()
-    if token.lower().startswith("bearer "):
-        token = token[7:].strip()
-    if "." in token:
-        parts = token.split(".")
-        if len(parts) >= 2:
-            seg = parts[1] + "=" * (-len(parts[1]) % 4)
+    t = token.strip()
+    if t.lower().startswith("bearer "):
+        t = t[7:].strip()
+    if "." in t:
+        p = t.split(".")
+        if len(p) >= 2:
+            seg = p[1] + "=" * (-len(p[1]) % 4)
             try:
-                data = json.loads(base64.urlsafe_b64decode(seg.encode()).decode("utf-8", "ignore"))
-                if isinstance(data, dict):
+                d = json.loads(base64.urlsafe_b64decode(seg.encode()).decode("utf-8", "ignore"))
+                if isinstance(d, dict):
                     for k in ("user_id", "sub", "uid", "actor_id", "id", "userId"):
-                        if data.get(k):
-                            return str(data[k])
-                    u = data.get("user") or data.get("current_user")
+                        if d.get(k):
+                            return str(d[k])
+                    u = d.get("user") or d.get("current_user")
                     if isinstance(u, dict) and u.get("id"):
                         return str(u["id"])
             except Exception:
                 pass
         return None
-    return token if token else None
+    return t or None
+
+def _from_cookie_str(s):
+    if not isinstance(s, str) or "=" not in s:
+        return None
+    pairs = {}
+    for part in s.split(";"):
+        part = part.strip()
+        if "=" in part:
+            k, v = part.split("=", 1)
+            pairs[k.strip().lower()] = v.strip().strip('"')
+    for k in ("token", "access_token", "reg_token", "auth_token", "jwt", "sid", "session", "session_id", "user_id", "uid", "actor_id"):
+        if pairs.get(k):
+            r = _jwt_id(pairs[k])
+            if r:
+                return r
+    for v in pairs.values():
+        if v and v.count(".") >= 2:
+            r = _jwt_id(v)
+            if r:
+                return r
+    return None
+
+def _token_id(raw):
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    if "=" in s and ";" in s:
+        return _from_cookie_str(s)
+    return _jwt_id(s)
 
 def _deep_id(obj, depth=0):
     if depth > 8 or obj is None:
         return None
     if isinstance(obj, dict):
         low = {str(k).lower(): k for k in obj.keys()}
-        for lk in ("user_id", "current_user_id", "auth_user_id", "session_user_id", "actor_id", "principal_id", "identity_id", "uid", "sub", "_user_id", "__user_id", "x-user-id"):
+        for lk in ("user_id", "current_user_id", "auth_user_id", "session_user_id", "actor_id", "principal_id", "identity_id", "uid", "sub", "_user_id", "x-user-id"):
             if lk in low and obj[low[lk]]:
                 v = obj[low[lk]]
-                if isinstance(v, dict):
-                    if v.get("id"):
-                        return str(v["id"])
-                elif isinstance(v, (str, int)):
+                if isinstance(v, dict) and v.get("id"):
+                    return str(v["id"])
+                if isinstance(v, (str, int)):
                     return str(v)
-        for lk in ("user", "current_user", "auth_user", "session_user", "auth", "session", "identity", "principal", "actor", "currentuser", "_auth", "jwt_claims", "claims", "token_payload"):
+        for lk in ("token", "reg_token", "access_token", "auth_token", "jwt", "authorization"):
+            if lk in low and obj[low[lk]]:
+                r = _token_id(obj[low[lk]])
+                if r:
+                    return r
+        for lk in ("user", "current_user", "auth_user", "session_user", "auth", "session", "identity", "principal", "actor", "claims", "jwt_claims", "token_payload"):
             if lk in low:
                 v = obj[low[lk]]
                 if isinstance(v, dict):
@@ -64,40 +99,44 @@ def _deep_id(obj, depth=0):
                 return r
     return None
 
-def _token_id(raw):
-    if raw is None:
-        return None
-    s = str(raw).strip()
-    if not s:
-        return None
-    # Cookie header: "a=1; token=<jwt-or-id>; sid=..."
-    if "=" in s and (";" in s or " " in s or s.count("=") >= 1 and not s.startswith("Bearer")):
-        pairs = {}
-        for part in s.split(";"):
-            part = part.strip()
-            if "=" in part:
-                k, v = part.split("=", 1)
-                pairs[k.strip().lower()] = v.strip().strip('"')
-        for k in ("token", "access_token", "auth_token", "jwt", "sid", "session", "session_id", "user_id", "uid", "actor_id"):
-            if pairs.get(k):
-                r = _jwt_id(pairs[k])
-                if r:
-                    return r
-        for v in pairs.values():
-            if v and v.count(".") >= 2:
-                r = _jwt_id(v)
-                if r:
-                    return r
-        # fall through: plain cookie value may itself be an id
-        if ";" not in s and "=" not in s:
-            return _jwt_id(s)
-        return None
-    return _jwt_id(s)
+def _extract_token(inputs, transport):
+    # Returns raw token string from any form, case-insensitive headers
+    if isinstance(transport, dict):
+        headers = transport.get("headers") or {}
+        if isinstance(headers, dict):
+            hl = {str(k).lower(): v for k, v in headers.items()}
+            for k in ("authorization", "x-auth-token", "x-access-token", "x-reg-token", "cookie"):
+                if hl.get(k):
+                    return str(hl[k])
+        cookies = transport.get("cookies")
+        if isinstance(cookies, dict):
+            for k in ("token", "access_token", "reg_token", "auth_token", "jwt", "sid", "session", "session_id", "user_id", "uid", "actor_id", "id"):
+                if cookies.get(k):
+                    return str(cookies[k])
+        elif isinstance(cookies, str) and cookies:
+            return cookies
+        for src in (transport.get("query") or {}, transport.get("params") or {}):
+            if isinstance(src, dict):
+                low = {str(k).lower(): v for k, v in src.items()}
+                for k in ("token", "reg_token", "access_token", "auth_token", "jwt", "authorization"):
+                    if low.get(k):
+                        return str(low[k])
+        for k in ("token", "reg_token", "access_token", "auth_token", "jwt", "authorization", "cookie"):
+            if transport.get(k):
+                return str(transport[k])
+    if isinstance(inputs, dict):
+        low = {str(k).lower(): v for k, v in inputs.items()}
+        for k in ("token", "reg_token", "access_token", "auth_token", "jwt", "authorization"):
+            if low.get(k):
+                return str(low[k])
+    return None
 
 def _actor_id(inputs, transport):
+    # Deep id first (covers user_id etc in inputs/transport)
     for src in (inputs, transport):
         if isinstance(src, dict):
             clean = {k: v for k, v in src.items() if not callable(v)}
+            # exclude raw_body/callables handled; deep search params/query/headers/cookies too via transport itself
             r = _deep_id(clean)
             if r:
                 return r
@@ -108,48 +147,25 @@ def _actor_id(inputs, transport):
             for k in ("x-user-id", "x-auth-user-id", "x-current-user-id", "x-actor-id", "x-userid"):
                 if hl.get(k):
                     return str(hl[k])
-            for k in ("authorization", "cookie", "x-auth-token", "x-access-token"):
-                if hl.get(k):
-                    r = _token_id(hl[k])
-                    if r:
-                        return r
         cookies = transport.get("cookies") or {}
         if isinstance(cookies, dict):
-            for k in ("token", "access_token", "auth_token", "jwt", "sid", "session", "session_id", "user_id", "uid", "actor_id", "id"):
-                if cookies.get(k):
-                    r = _token_id(cookies[k])
-                    if r:
-                        return r
             for v in cookies.values():
                 if isinstance(v, str) and v:
                     r = _token_id(v)
                     if r:
                         return r
-        elif isinstance(cookies, str):
-            r = _token_id(cookies)
-            if r:
-                return r
-        for k in ("token", "access_token", "auth_token", "jwt", "authorization", "cookie"):
-            if transport.get(k):
-                r = _token_id(transport[k])
-                if r:
-                    return r
-        # raw_body may carry token in some transports
         rb = transport.get("raw_body")
         if isinstance(rb, (str, bytes)) and rb:
             try:
                 parsed = json.loads(rb.decode() if isinstance(rb, bytes) else rb)
-                r = _deep_id(parsed) or _token_id(parsed.get("token") if isinstance(parsed, dict) else None)
+                r = _deep_id(parsed)
                 if r:
                     return r
             except Exception:
                 pass
-    if isinstance(inputs, dict):
-        for k in ("token", "access_token", "auth_token", "jwt"):
-            if inputs.get(k):
-                r = _token_id(inputs[k])
-                if r:
-                    return r
+    tok = _extract_token(inputs, transport)
+    if tok:
+        return _token_id(tok)
     return None
 
 def _err(status, msg):
