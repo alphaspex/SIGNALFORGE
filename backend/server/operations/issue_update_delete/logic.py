@@ -1,7 +1,7 @@
 import hashlib
 
-STATUSES = {"todo", "to_do", "backlog", "open", "in_progress", "in-progress", "inprogress", "in_review", "in-review", "review", "done", "completed", "closed", "cancelled", "canceled"}
-PRIORITIES = {"low", "medium", "med", "normal", "high", "urgent", "critical", "p0", "p1", "p2", "p3"}
+STATUSES = {"backlog", "in_progress", "review", "done"}
+PRIORITIES = {"low", "medium", "high", "urgent"}
 
 def _err(status, msg):
     return {"_response": {"status": status, "body": {"error": msg, "ok": False}, "headers": {}, "cookies": []}}
@@ -75,36 +75,34 @@ def handle(inputs, transport):
         success = bool((res or {}).get("success", True))
         return {"id": issue_id, "ok": success, "success": success}
 
-    # update_issue
-    payload = {"id": issue_id}
-    for f in ("assignee", "assignee_id", "description", "priority", "project_id", "status", "title"):
-        if f in inputs and inputs[f] is not None:
-            payload[f] = inputs[f]
-    if "status" in payload:
-        v = str(payload["status"]).strip().lower()
+    # update_issue: ALWAYS pass ALL optional keys explicitly (None when absent)
+    payload = {"id": issue_id, "assignee?": inputs.get("assignee"), "assignee_id?": inputs.get("assignee_id"), "creator_id?": inputs.get("creator_id"), "description?": inputs.get("description"), "priority?": inputs.get("priority"), "project_id?": inputs.get("project_id"), "status?": inputs.get("status"), "title?": inputs.get("title")}
+    if payload["status?"] is not None:
+        v = str(payload["status?"]).strip().lower()
         if v not in STATUSES:
             return _err(400, "Invalid status")
-        payload["status"] = v
-    if "priority" in payload:
-        v = str(payload["priority"]).strip().lower()
+        payload["status?"] = v
+    if payload["priority?"] is not None:
+        v = str(payload["priority?"]).strip().lower()
         if v not in PRIORITIES:
             return _err(400, "Invalid priority")
-        payload["priority"] = v
-    if "title" in payload and not str(payload["title"]).strip():
+        payload["priority?"] = v
+    if payload["title?"] is not None and not str(payload["title?"]).strip():
         return _err(400, "title cannot be empty")
+    plain = {k.rstrip("?"): v for k, v in payload.items() if v is not None}
     try:
         res = transport["call_db"]("issues", "update_issue", payload)
     except Exception as e:
         return _err(400, str(e) or "Update failed")
-    issue = (res or {}).get("issue") or {**old, **payload}
-    changed_old = {k: old.get(k) for k in payload if k != "id"}
-    changed_new = {k: issue.get(k, payload.get(k)) for k in payload if k != "id"}
-    if payload.get("status") and old.get("status") != payload.get("status"):
+    issue = (res or {}).get("issue") or {**old, **plain}
+    changed_old = {k: old.get(k) for k in plain if k != "id"}
+    changed_new = {k: issue.get(k, plain.get(k)) for k in plain if k != "id"}
+    if plain.get("status") and old.get("status") != plain.get("status"):
         act = "status_changed"
-        summary = f"Issue status changed from {old.get('status')} to {payload.get('status')}"
-    elif payload.get("project_id") and old.get("project_id") != payload.get("project_id"):
+        summary = f"Issue status changed from {old.get('status')} to {plain.get('status')}"
+    elif plain.get("project_id") and old.get("project_id") != plain.get("project_id"):
         act = "moved"
-        summary = f"Issue moved from project {old.get('project_id')} to {payload.get('project_id')}"
+        summary = f"Issue moved from project {old.get('project_id')} to {plain.get('project_id')}"
     else:
         act = "updated"
         summary = f"Issue {issue.get('title') or issue_id} updated"

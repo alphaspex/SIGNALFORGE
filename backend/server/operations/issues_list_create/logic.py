@@ -62,10 +62,7 @@ def handle(inputs, transport):
             return _err(400, "Invalid status")
         if priority and priority not in PRIORITIES:
             return _err(400, "Invalid priority")
-        payload = {}
-        for k in ("project_id", "status", "priority", "search"):
-            if data.get(k):
-                payload[k] = data[k]
+        payload = {"assignee_id?": None, "creator_id?": None, "priority?": priority, "project_id?": data.get("project_id") or None, "search?": data.get("search") or None, "status?": status}
         res = transport["call_db"]("issues", "list_issues", payload)
         return {"issues": res.get("issues", []), "count": res.get("count", len(res.get("issues", [])))}
     if action == "create":
@@ -81,11 +78,7 @@ def handle(inputs, transport):
             return _err(400, "Invalid status")
         if priority not in PRIORITIES:
             return _err(400, "Invalid priority")
-        payload = {"project_id": project_id, "title": title, "status": status, "priority": priority, "creator_id": user.get("id")}
-        if data.get("description") is not None:
-            payload["description"] = data["description"]
-        if data.get("assignee"):
-            payload["assignee"] = data["assignee"]
+        payload = {"project_id": project_id, "title": title, "assignee?": data.get("assignee") or None, "assignee_id?": data.get("assignee_id") or None, "creator_id?": user.get("id") if user else None, "description?": data.get("description") or None, "priority?": priority, "status?": status}
         res = transport["call_db"]("issues", "create_issue", payload)
         issue = res.get("issue") or res
         try:
@@ -96,6 +89,7 @@ def handle(inputs, transport):
                 "entity_type": "issue",
                 "entity_id": issue.get("id") if isinstance(issue, dict) else res.get("id"),
                 "summary": f"Created issue '{title}'",
+                "old_values": None,
                 "new_values": issue if isinstance(issue, dict) else {},
             })
         except Exception:

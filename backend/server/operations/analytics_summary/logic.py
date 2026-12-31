@@ -9,7 +9,7 @@ def handle(inputs, transport):
         except Exception:
             return {}
 
-    issues_res = call("issues", "list_issues", {})
+    issues_res = call("issues", "list_issues", {"assignee_id?": None, "creator_id?": None, "priority?": None, "project_id?": None, "search?": None, "status?": None})
     issues = issues_res.get("issues") or []
     projects_res = call("projects", "list_projects", {})
     projects = projects_res.get("projects") or []
