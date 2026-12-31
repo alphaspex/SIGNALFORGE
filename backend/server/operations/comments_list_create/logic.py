@@ -2,7 +2,7 @@ def _err(status, msg):
     return {"_response": {"status": status, "body": {"error": msg}, "headers": {}, "cookies": []}}
 
 
-def _current_user_id(inputs, transport):
+def _user_id(inputs, transport):
     for src in (inputs, transport):
         if not isinstance(src, dict):
             continue
@@ -31,43 +31,30 @@ def _issue_id(inputs, transport):
     return str(v) if v else None
 
 
-def _get_issue(transport, issue_id):
-    try:
-        res = transport["call_db"]("issues", "issues_get", {"id": issue_id})
-    except Exception:
-        return None
-    if not isinstance(res, dict):
-        return None
-    issue = res.get("issue", res)
-    return issue if isinstance(issue, dict) and issue.get("id") else None
-
-
-def _verify_user(transport, user_id):
-    # Best-effort validation via db/users; only reject on explicit not-found.
-    try:
-        res = transport["call_db"]("users", "get_user_by_id", {"id": user_id})
-        if isinstance(res, dict) and "found" in res and not res.get("found"):
-            return False
-    except Exception:
-        pass
-    return True
-
-
 def handle(inputs, transport):
     inputs = inputs or {}
     action = transport.get("action")
-    user_id = _current_user_id(inputs, transport)
+    user_id = _user_id(inputs, transport)
     if not user_id:
         return _err(401, "Authentication required")
-    if not _verify_user(transport, user_id):
-        return _err(401, "Authentication required")
+    # Verify user exists when db/users reports explicitly not found.
+    try:
+        res = transport["call_db"]("users", "get_user_by_id", {"id": user_id})
+        if isinstance(res, dict) and "found" in res and not res.get("found"):
+            return _err(401, "Authentication required")
+    except Exception:
+        pass
 
     issue_id = _issue_id(inputs, transport)
     if not issue_id:
         return _err(400, "issue_id is required")
 
-    issue = _get_issue(transport, issue_id)
-    if not issue:
+    try:
+        res = transport["call_db"]("issues", "issues_get", {"id": issue_id})
+    except Exception:
+        return _err(404, "Issue not found")
+    issue = res.get("issue", res) if isinstance(res, dict) else None
+    if not isinstance(issue, dict) or not issue.get("id"):
         return _err(404, "Issue not found")
 
     if action == "comments_list":
@@ -84,7 +71,7 @@ def handle(inputs, transport):
         try:
             transport["call_db"]("activity_log", "create_activity", {
                 "actor_id": user_id,
-                "action": "create",
+                "action": "comment_created",
                 "entity_type": "comment",
                 "entity_id": str(comment.get("id")) if isinstance(comment, dict) and comment.get("id") else None,
                 "issue_id": issue_id,

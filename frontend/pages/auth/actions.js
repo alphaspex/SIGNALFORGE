@@ -28,7 +28,9 @@ function showTab(isLogin) {
   showError(signupError, '');
 }
 function onSuccess(user) {
-  tk.emit('auth-changed', user || {});
+  const u = user || {};
+  tk.setState('current_user', u);
+  tk.emit('auth-changed', u);
   tk.emit('toast-show', { message: 'Welcome' });
   if (toast) toast.textContent = 'Welcome';
   tk.navigate('board');

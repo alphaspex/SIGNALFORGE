@@ -11,21 +11,18 @@ def handle(inputs, transport):
     params = transport.get("params") or {}
     merged = {**query, **params, **inputs}
 
-    limit = _int(merged.get("limit"), 50)
-    offset = _int(merged.get("offset"), 0)
-    limit = max(1, min(limit, 200))
-    offset = max(0, offset)
+    limit = max(1, min(_int(merged.get("limit"), 50), 200))
+    offset = max(0, _int(merged.get("offset"), 0))
 
     payload = {"limit": limit, "offset": offset}
     for key in ("issue_id", "project_id"):
         if merged.get(key):
             payload[key] = merged[key]
 
-    result = transport["call_db"]("activity_log", "list_activity", payload)
+    result = transport["call_db"]("activity_log", "list_activity", payload) or {}
     activities = result.get("activities") or []
     total = result.get("total", len(activities))
 
-    # Best-effort actor enrichment; never break the contract on failure.
     cache = {}
     for act in activities:
         if not isinstance(act, dict):
@@ -35,7 +32,7 @@ def handle(inputs, transport):
             continue
         if actor_id not in cache:
             try:
-                user = transport["call_db"]("users", "get_user_by_id", {"id": actor_id})
+                user = transport["call_db"]("users", "get_user_by_id", {"id": actor_id}) or {}
                 cache[actor_id] = user if user.get("found") else None
             except Exception:
                 cache[actor_id] = None

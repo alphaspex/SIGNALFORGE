@@ -108,7 +108,7 @@ def handle(inputs, transport):
         try:
             transport["call_db"]("activity_log", "create_activity", {
                 "actor_id": actor,
-                "action": "create",
+                "action": "issue_created",
                 "entity_type": "issue",
                 "entity_id": issue_id,
                 "issue_id": issue_id,

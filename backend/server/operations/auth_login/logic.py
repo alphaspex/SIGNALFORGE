@@ -14,7 +14,7 @@ def _verify(password, stored):
         return False
     pw = password.encode()
     try:
-        if stored.startswith("$2a$") or stored.startswith("$2b$") or stored.startswith("$2y$"):
+        if stored.startswith(("$2a$", "$2b$", "$2y$")):
             try:
                 import bcrypt
                 return bool(bcrypt.checkpw(pw, stored.encode()))
@@ -22,28 +22,14 @@ def _verify(password, stored):
                 return False
         if stored.startswith("pbkdf2_sha256$"):
             _, iters, salt, expected = stored.split("$", 3)
-            iters = int(iters)
-            dk = hashlib.pbkdf2_hmac("sha256", pw, salt.encode(), iters)
-            # expected may be b64 or hex
+            dk = hashlib.pbkdf2_hmac("sha256", pw, salt.encode(), int(iters))
             try:
                 exp = _unb64(expected)
             except Exception:
                 exp = bytes.fromhex(expected)
-            if hmac.compare_digest(dk, exp):
-                return True
-            try:
-                return hmac.compare_digest(dk.hex(), expected)
-            except Exception:
-                return False
-        if stored.startswith("pbkdf2$") or "$" in stored and stored.count("$") >= 2:
-            parts = stored.split("$")
-            # salt$hash (sha256 hex) fallback
-            if len(parts) == 2:
-                calc = hashlib.sha256(parts[0].encode() + pw).hexdigest()
-                return hmac.compare_digest(calc, parts[1])
+            return hmac.compare_digest(dk, exp) or hmac.compare_digest(dk.hex(), expected)
         if len(stored) == 64 and all(c in "0123456789abcdefABCDEF" for c in stored):
             return hmac.compare_digest(hashlib.sha256(pw).hexdigest(), stored.lower())
-        # plain fallback (constant-time)
         return hmac.compare_digest(password, stored)
     except Exception:
         return False
@@ -52,7 +38,7 @@ def _dummy():
     hashlib.pbkdf2_hmac("sha256", b"dummy-password", b"dummy-salt", 100000)
 
 def _token(user):
-    payload = {"sub": str(user.get("id") or ""), "email": user.get("email") or "", "exp": int(time.time()) + 7*24*3600}
+    payload = {"sub": str(user.get("id") or ""), "email": user.get("email") or "", "exp": int(time.time()) + 7 * 24 * 3600}
     body = _b64(json.dumps(payload, separators=(",", ":")).encode())
     sig = _b64(hmac.new(_secret(), body.encode(), hashlib.sha256).digest())
     return body + "." + sig
@@ -64,10 +50,8 @@ def handle(inputs, transport):
     inputs = inputs or {}
     action = transport.get("action") if isinstance(transport, dict) else None
     if action == "get_user_by_email":
-        email = inputs.get("email") or ""
-        res = transport["call_db"]("users", "get_user_by_email", {"email": email})
+        res = transport["call_db"]("users", "get_user_by_email", {"email": inputs.get("email") or ""}) or {}
         return {"found": bool(res.get("found")), "id": res.get("id"), "email": res.get("email"), "display_name": res.get("display_name"), "created_at": res.get("created_at"), "password_hash": res.get("password_hash")}
-    # login (default)
     email = (inputs.get("email") or "").strip()
     password = inputs.get("password") or ""
     if not email or not password:

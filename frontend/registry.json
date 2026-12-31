@@ -93,18 +93,18 @@
         "payload": {}
       },
       "auth_login": {
-        "comment": "POST /api/auth/login",
+        "comment": "",
         "payload": {
           "email": "string",
           "password": "string"
         }
       },
       "auth_me": {
-        "comment": "GET /api/auth/me",
+        "comment": "",
         "payload": {}
       },
       "auth_register": {
-        "comment": "POST /api/auth/register",
+        "comment": "",
         "payload": {
           "display_name": "string?",
           "email": "string",

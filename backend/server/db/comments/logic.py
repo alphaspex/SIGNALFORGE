@@ -17,7 +17,7 @@ def _init(cur):
         )
     """)
     cur.execute("ALTER TABLE comments ADD COLUMN IF NOT EXISTS author_id TEXT")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_comments_issue_id ON comments(issue_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_comments_issue_id_created_at ON comments(issue_id, created_at)")
 
 
 def handle(inputs, transport):

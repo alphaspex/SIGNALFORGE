@@ -95,6 +95,7 @@ function openIssueModal(issue){
 async function init(){
   const me=await tk.call('auth_me',{});
   if(!me.ok){ tk.navigate('auth'); return; }
+  tk.emit('auth-changed', me.data.current_user||{});
   await loadProjects();
   await loadIssues();
 }
@@ -156,4 +157,7 @@ $('btnAddComment').addEventListener('click',async()=>{
 });
 tk.on('project-changed',async()=>{ await loadIssues(); });
 tk.on('issue-changed',async()=>{ await loadIssues(); });
+tk.on('auth-changed',u=>{ if(!u) tk.navigate('auth'); });
+tk.on('navigate',e=>{ const to=e&&e.to; if(to) tk.navigate(to); });
+tk.on('toast-show',e=>{ const t=$('toast'); if(t&&e) t.textContent=e.message||e.text||''; });
 init();

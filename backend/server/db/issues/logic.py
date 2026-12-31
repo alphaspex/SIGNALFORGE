@@ -52,10 +52,12 @@ def handle(inputs, transport):
             clauses, params = [], []
             for k in ("project_id", "status", "priority", "assignee_id"):
                 if inputs.get(k) is not None:
-                    clauses.append(f"{k}=%s"); params.append(inputs[k])
+                    clauses.append(f"{k}=%s")
+                    params.append(inputs[k])
             if inputs.get("search"):
                 clauses.append("(title ILIKE %s OR description ILIKE %s)")
-                p = f"%{inputs['search']}%"; params += [p, p]
+                p = f"%{inputs['search']}%"
+                params += [p, p]
             sql = "SELECT * FROM issues" + (f" WHERE {' AND '.join(clauses)}" if clauses else "") + " ORDER BY created_at DESC"
             cur.execute(sql, params)
             rows = [dict(r) for r in cur.fetchall()]

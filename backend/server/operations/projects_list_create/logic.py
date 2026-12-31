@@ -25,11 +25,9 @@ def _err(status, msg):
 
 def handle(inputs, transport):
     inputs = inputs or {}
-    # If auth context is explicitly present but empty, reject. Engine enforces auth=required otherwise.
-    if isinstance(transport, dict) and ("user" in transport or "current_user" in transport):
-        if not _actor_id(inputs, transport):
-            return _err(401, "Authentication required")
     actor_id = _actor_id(inputs, transport)
+    if not actor_id:
+        return _err(401, "Authentication required")
     action = transport.get("action") if isinstance(transport, dict) else None
 
     if action == "list_projects":
@@ -75,7 +73,7 @@ def handle(inputs, transport):
         try:
             transport["call_db"]("activity_log", "create_activity", {
                 "actor_id": actor_id,
-                "action": "create",
+                "action": "project_created",
                 "entity_type": "project",
                 "entity_id": str(pid) if pid else None,
                 "project_id": str(pid) if pid else None,

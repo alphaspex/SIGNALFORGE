@@ -122,7 +122,6 @@
       }
     }
   },
-  "updated_at": "2026-12-31T09:43:22.840Z",
   "layout_blueprint": {
     "shell_type": "css-grid",
     "shell_tag": "sh-app-shell",
@@ -145,11 +144,11 @@
       ]
     },
     "layout_tokens": {
-      "--sh-nav-height": "56px",
-      "--sh-sidebar-width": "280px",
       "--sh-content-max": "1280px",
+      "--sh-gap": "16px",
+      "--sh-nav-height": "56px",
       "--sh-radius": "12px",
-      "--sh-gap": "16px"
+      "--sh-sidebar-width": "280px"
     },
     "immutable_zones": [
       "top navigation bar with brand, Board/Analytics links, current user and logout",
@@ -159,5 +158,6 @@
       "page main content",
       "modals and drawers inside page content"
     ]
-  }
+  },
+  "updated_at": "2026-12-31T09:45:31.400Z"
 }

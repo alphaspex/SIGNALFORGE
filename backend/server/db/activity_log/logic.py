@@ -3,6 +3,9 @@ import uuid
 import psycopg2
 import psycopg2.extras
 
+KNOWN = ("create_activity", "get_activity", "list_activity")
+FIELDS = ("id", "actor_id", "action", "entity_type", "entity_id", "project_id", "issue_id", "old_values", "new_values", "details", "created_at")
+
 def _init(cur):
     cur.execute("""
         CREATE TABLE IF NOT EXISTS activity_log (
@@ -11,47 +14,58 @@ def _init(cur):
             action TEXT NOT NULL,
             entity_type TEXT NOT NULL,
             entity_id TEXT,
-            issue_id TEXT,
             project_id TEXT,
+            issue_id TEXT,
             old_values JSONB NOT NULL DEFAULT '{}'::jsonb,
             new_values JSONB NOT NULL DEFAULT '{}'::jsonb,
             details TEXT DEFAULT '',
             created_at TIMESTAMPTZ DEFAULT now()
         )
     """)
-    for col in ["actor_id", "entity_type", "entity_id", "issue_id", "project_id"]:
-        cur.execute(f"CREATE INDEX IF NOT EXISTS idx_activity_log_{col} ON activity_log({col})")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_project_id ON activity_log(project_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_issue_id ON activity_log(issue_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_entity ON activity_log(entity_type, entity_id)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_created_at ON activity_log(created_at DESC)")
 
 def _row(r):
     if not r:
         return None
     d = dict(r)
-    d["details"] = d.get("details") or ""
-    d["old_values"] = d.get("old_values") or {}
-    d["new_values"] = d.get("new_values") or {}
-    if d.get("created_at") is not None and not isinstance(d["created_at"], str):
-        d["created_at"] = d["created_at"].isoformat()
-    else:
-        d["created_at"] = d.get("created_at") or ""
-    return d
+    out = {k: d.get(k) for k in FIELDS}
+    out["details"] = out.get("details") or ""
+    out["old_values"] = out.get("old_values") or {}
+    out["new_values"] = out.get("new_values") or {}
+    ca = out.get("created_at")
+    out["created_at"] = ca.isoformat() if ca is not None and not isinstance(ca, str) else (ca or "")
+    out["action"] = out.get("action") or ""
+    out["entity_type"] = out.get("entity_type") or ""
+    out["id"] = out.get("id") or ""
+    return out
 
 def _empty(id_=""):
-    return {"id": id_, "actor_id": None, "action": "", "entity_type": "", "entity_id": None, "issue_id": None, "project_id": None, "old_values": {}, "new_values": {}, "details": "", "created_at": ""}
+    return {"id": id_, "actor_id": None, "action": "", "entity_type": "", "entity_id": None, "project_id": None, "issue_id": None, "old_values": {}, "new_values": {}, "details": "", "created_at": ""}
 
 def handle(inputs, transport):
     inputs = inputs or {}
-    action = inputs.get("action") or (transport or {}).get("action")
+    transport = transport or {}
+    t_action = transport.get("action")
+    i_action = inputs.get("action")
+    if t_action in KNOWN:
+        action = t_action
+    elif i_action in KNOWN:
+        action = i_action
+    else:
+        action = t_action or i_action
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             _init(cur)
             if action == "create_activity":
-                row_id = str(uuid.uuid4())
+                field_action = i_action if i_action != action else ""
                 cur.execute("""
-                    INSERT INTO activity_log (id, actor_id, action, entity_type, entity_id, issue_id, project_id, old_values, new_values, details)
+                    INSERT INTO activity_log (id, actor_id, action, entity_type, entity_id, project_id, issue_id, old_values, new_values, details)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *
-                """, (row_id, inputs.get("actor_id"), inputs.get("action"), inputs.get("entity_type"), inputs.get("entity_id"), inputs.get("issue_id"), inputs.get("project_id"), psycopg2.extras.Json(inputs.get("old_values") or {}), psycopg2.extras.Json(inputs.get("new_values") or {}), inputs.get("details") or ""))
+                """, (str(uuid.uuid4()), inputs.get("actor_id"), field_action, inputs.get("entity_type") or "", inputs.get("entity_id"), inputs.get("project_id"), inputs.get("issue_id"), psycopg2.extras.Json(inputs.get("old_values") or {}), psycopg2.extras.Json(inputs.get("new_values") or {}), inputs.get("details") or ""))
                 row = _row(cur.fetchone())
                 conn.commit()
                 return row
@@ -62,27 +76,29 @@ def handle(inputs, transport):
                 return row or _empty(inputs.get("id") or "")
             if action == "list_activity":
                 clauses, params = [], []
-                for key in ["action", "actor_id", "entity_id", "entity_type", "issue_id", "project_id"]:
-                    if inputs.get(key) is not None:
+                for key in ("action", "actor_id", "entity_id", "entity_type", "issue_id", "project_id"):
+                    val = inputs.get(key)
+                    if key == "action" and val == action:
+                        continue
+                    if val is not None:
                         clauses.append(f"{key}=%s")
-                        params.append(inputs.get(key))
+                        params.append(val)
                 where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
                 cur.execute(f"SELECT COUNT(*) AS total FROM activity_log{where}", params)
                 total = cur.fetchone()["total"]
-                limit = inputs.get("limit") or 50
-                offset = inputs.get("offset") or 0
                 try:
-                    limit = max(1, min(int(limit), 200))
+                    limit = max(1, min(int(inputs.get("limit") or 50), 200))
                 except Exception:
                     limit = 50
                 try:
-                    offset = max(0, int(offset))
+                    offset = max(0, int(inputs.get("offset") or 0))
                 except Exception:
                     offset = 0
                 cur.execute(f"SELECT * FROM activity_log{where} ORDER BY created_at DESC LIMIT %s OFFSET %s", params + [limit, offset])
                 rows = [_row(r) for r in cur.fetchall()]
                 conn.commit()
                 return {"activities": rows, "total": int(total)}
+            conn.commit()
             return {"error": "unknown action", "action": action}
     finally:
         conn.close()

@@ -24,6 +24,8 @@ def _init(cur):
     cur.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS created_by TEXT")
     cur.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now()")
     cur.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now()")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_projects_key ON projects(key)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_projects_archived ON projects(archived)")
 
 def handle(inputs, transport):
     inputs = inputs or {}

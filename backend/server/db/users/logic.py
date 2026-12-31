@@ -15,8 +15,7 @@ def _init(cur):
     global _initialized
     if _initialized:
         return
-    cur.execute(
-        """
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY,
             email TEXT UNIQUE NOT NULL,
@@ -24,8 +23,8 @@ def _init(cur):
             display_name TEXT,
             created_at TIMESTAMPTZ DEFAULT now()
         )
-        """
-    )
+    """)
+    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email)")
     _initialized = True
 
 
@@ -35,7 +34,7 @@ def _s(value):
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
-def _public(row, found=True):
+def _public(row):
     if not row:
         return {"found": False, "id": None, "email": None, "display_name": None, "created_at": None}
     return {
@@ -58,11 +57,10 @@ def handle(inputs, transport):
                 _init(cur)
                 if action == "create_user":
                     email = str(inputs["email"]).strip().lower()
-                    display_name = inputs.get("display_name")
                     uid = str(uuid.uuid4())
                     cur.execute(
                         "INSERT INTO users (id, email, password_hash, display_name) VALUES (%s, %s, %s, %s) RETURNING id, email, display_name, created_at",
-                        (uid, email, inputs["password_hash"], display_name),
+                        (uid, email, inputs["password_hash"], inputs.get("display_name")),
                     )
                     row = cur.fetchone()
                     return {

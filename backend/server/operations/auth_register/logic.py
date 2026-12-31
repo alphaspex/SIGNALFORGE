@@ -4,8 +4,9 @@ import hmac
 import json
 import os
 import re
-import secrets
 import time
+
+import bcrypt
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -15,20 +16,26 @@ def _err(status, msg):
 
 
 def _secret():
-    return (os.environ.get("SESSION_SECRET") or os.environ.get("AUTH_SECRET")
-            or os.environ.get("SECRET_KEY") or "dev-secret-change-me").encode()
+    # SESSION_SECRET if present, else derived from DATABASE_URL.
+    # Final fallback is a dev-only placeholder, never a production secret.
+    s = os.environ.get("SESSION_SECRET")
+    if s:
+        return s.encode()
+    db_url = os.environ.get("DATABASE_URL")
+    if db_url:
+        return hashlib.sha256(db_url.encode()).hexdigest().encode()
+    return b"dev-only-change-me"
 
 
 def _hash_password(password):
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 200000)
-    return "pbkdf2_sha256$200000$%s$%s" % (salt.hex(), digest.hex())
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def _make_token(user):
     payload = {"user_id": str(user.get("id")), "email": user.get("email"),
                "exp": int(time.time()) + 7 * 24 * 3600}
-    raw = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
+    raw = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
     sig = hmac.new(_secret(), raw.encode(), hashlib.sha256).hexdigest()
     return raw + "." + sig, payload["exp"]
 
@@ -38,14 +45,10 @@ def handle(inputs, transport):
     if isinstance(inputs, dict):
         data.update(inputs)
     if isinstance(transport, dict):
-        for src in (transport.get("params"), transport.get("query")):
+        for src in (transport.get("params"), transport.get("query"), transport.get("raw_body")):
             if isinstance(src, dict):
                 for k, v in src.items():
                     data.setdefault(k, v)
-        body = transport.get("raw_body")
-        if isinstance(body, dict):
-            for k, v in body.items():
-                data.setdefault(k, v)
 
     email = str(data.get("email") or "").strip().lower()
     password = data.get("password") or ""
