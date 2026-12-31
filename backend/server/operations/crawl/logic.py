@@ -2,7 +2,7 @@ import json, re, time
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urljoin, urlunparse
 from urllib.request import Request, urlopen
-from urllib.robotparser import RobotParser
+from urllib.robotparser import RobotFileParser
 from urllib.error import HTTPError, URLError
 
 UA = "TitanKronCrawler/1.0 (personal-use crawler)"
@@ -124,7 +124,7 @@ def handle(inputs, transport):
         return {"success": False, "page_count": 0, "pages": [], "warnings": [], "error": f"Invalid URL: {raw!r} (require http/https URL with host)", "start_url": raw if isinstance(raw, str) else None}
     warnings = []; pages = []; seen = {start}; host = _host(start)
     # robots.txt
-    rp = RobotParser(); rp.set_url(urljoin(start, "/robots.txt"))
+    rp = RobotFileParser(); rp.set_url(urljoin(start, "/robots.txt"))
     try:
         req = Request(rp.url, headers={"User-Agent": UA})
         with urlopen(req, timeout=TIMEOUT) as r:
