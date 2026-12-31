@@ -1,0 +1,105 @@
+{
+  "backend_http": [
+    {
+      "action": "start_crawl",
+      "auth": "none",
+      "feeds": "operations/crawl",
+      "inputs": {
+        "url": "string"
+      },
+      "kind": "operations",
+      "method": "POST",
+      "outputs": {
+        "error": "string?",
+        "page_count": "int",
+        "pages": "list",
+        "start_url": "string?",
+        "success": "boolean",
+        "warnings": "list"
+      },
+      "path": "/api/crawl/start",
+      "route_id": "crawl.start",
+      "service": "operations/crawl"
+    }
+  ],
+  "backend_services": {
+    "operations/crawl": {
+      "action_contracts": {
+        "start_crawl": {
+          "inputs": {
+            "url": "string"
+          },
+          "outputs": {
+            "error": "string?",
+            "page_count": "int",
+            "pages": "list",
+            "start_url": "string?",
+            "success": "boolean",
+            "warnings": "list"
+          }
+        }
+      },
+      "actions": [
+        "start_crawl"
+      ],
+      "allowed_callers": [],
+      "feeds": "operations/crawl",
+      "http_route_ids": [
+        "crawl.start"
+      ],
+      "inputs": {
+        "url": "string"
+      },
+      "kind": "operations",
+      "name": "crawl",
+      "outbound_bridges": [],
+      "outputs": {
+        "error": "string?",
+        "page_count": "int",
+        "pages": "list",
+        "start_url": "string?",
+        "success": "boolean",
+        "warnings": "list"
+      }
+    }
+  },
+  "frontend": {
+    "crawler": {
+      "endpoints": {
+        "start_crawl": {
+          "credentials": null,
+          "headers": null,
+          "method": "POST",
+          "route_id": "crawl.start",
+          "schema": {
+            "url": "string"
+          },
+          "url": "/api/crawl/start"
+        }
+      },
+      "routes": []
+    }
+  },
+  "plan_0_locked": true,
+  "plan_0_roster": {
+    "db": [],
+    "operations": [
+      "crawl"
+    ],
+    "pages": [
+      "crawler"
+    ]
+  },
+  "plan_0_scope": {
+    "db": [],
+    "delete_targets": [],
+    "mode": "full",
+    "operations": [
+      "crawl"
+    ],
+    "pages": [
+      "crawler"
+    ]
+  },
+  "updated_at": "2026-12-31T10:13:54.494Z"
+}

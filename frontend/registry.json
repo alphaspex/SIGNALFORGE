@@ -1,0 +1,37 @@
+{
+  "crawler": {
+    "assets": [],
+    "capabilities": {},
+    "elements": [
+      "crawl-form",
+      "crawl-url",
+      "empty-state",
+      "error-box",
+      "error-text",
+      "pages-list",
+      "results",
+      "start-btn",
+      "status",
+      "summary",
+      "warnings-list",
+      "warnings-wrap"
+    ],
+    "listens": [],
+    "page": "crawler",
+    "shared_tags": [],
+    "signals": {
+      "start_crawl": {
+        "comment": "",
+        "payload": {
+          "method": "POST",
+          "route_id": "crawl.start",
+          "schema": {
+            "url": "string"
+          },
+          "url": "/api/crawl/start"
+        }
+      }
+    },
+    "title": "crawler"
+  }
+}

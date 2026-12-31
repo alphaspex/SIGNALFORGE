@@ -1,0 +1,11 @@
+{
+  "default_page": "crawler",
+  "pages": {
+    "crawler": {
+      "actions": "pages/crawler/actions.js",
+      "bridge": "pages/crawler/bridge.js",
+      "html": "pages/crawler/crawler.html",
+      "title": "crawler"
+    }
+  }
+}

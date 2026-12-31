@@ -1,0 +1,18 @@
+{
+  "crawler": {
+    "endpoints": {
+      "start_crawl": {
+        "credentials": null,
+        "headers": null,
+        "method": "POST",
+        "route_id": "crawl.start",
+        "schema": {
+          "url": "string"
+        },
+        "url": "/api/crawl/start"
+      }
+    },
+    "routes": [],
+    "rules": []
+  }
+}

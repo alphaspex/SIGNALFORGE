@@ -1,0 +1,54 @@
+{
+  "operations/crawl": {
+    "bridge": {
+      "allowed_callers": [],
+      "feeds": "operations/crawl",
+      "outbound_bridges": [],
+      "response_format": "json",
+      "routes": [
+        {
+          "action": "start_crawl",
+          "auth": "none",
+          "method": "POST",
+          "path": "/api/crawl/start",
+          "route_id": "crawl.start",
+          "rules": []
+        }
+      ],
+      "rules": []
+    },
+    "dir": "server/operations/crawl",
+    "kind": "operations",
+    "logic": {
+      "actions": {
+        "start_crawl": {
+          "inputs": {
+            "url": "string"
+          },
+          "outputs": {
+            "error": "string?",
+            "page_count": "int",
+            "pages": "list",
+            "start_url": "string?",
+            "success": "boolean",
+            "warnings": "list"
+          }
+        }
+      },
+      "data": [],
+      "db_calls": [],
+      "inputs": {
+        "url": "string"
+      },
+      "outputs": {
+        "error": "string?",
+        "page_count": "int",
+        "pages": "list",
+        "start_url": "string?",
+        "success": "boolean",
+        "warnings": "list"
+      }
+    },
+    "name": "crawl"
+  }
+}

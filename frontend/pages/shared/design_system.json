@@ -1,0 +1,72 @@
+{
+  "theme_file": "pages/shared/theme.css",
+  "components_file": "pages/shared/shared.js",
+  "tokens": {
+    "--sh-bg": {
+      "value": "color"
+    },
+    "--sh-surface": {
+      "value": "color"
+    },
+    "--sh-text": {
+      "value": "color"
+    },
+    "--sh-muted": {
+      "value": "color"
+    },
+    "--sh-border": {
+      "value": "color"
+    },
+    "--sh-accent": {
+      "value": "color"
+    },
+    "--sh-accent-text": {
+      "value": "color"
+    },
+    "--sh-danger": {
+      "value": "color"
+    },
+    "--sh-success": {
+      "value": "color"
+    },
+    "--sh-radius": {
+      "value": "length"
+    },
+    "--sh-gap": {
+      "value": "length"
+    },
+    "--sh-max-width": {
+      "value": "length"
+    },
+    "--sh-font": {
+      "value": "font-family"
+    }
+  },
+  "components": {},
+  "updated_at": "2026-12-31T10:13:36.019Z",
+  "layout_blueprint": {
+    "shell_type": "css-grid",
+    "shell_tag": "sh-app-shell",
+    "required_chrome": [],
+    "chrome_exempt_pages": [
+      "crawler"
+    ],
+    "page_chrome": {
+      "crawler": []
+    },
+    "layout_tokens": {
+      "--sh-max-width": "960px",
+      "--sh-gap": "16px",
+      "--sh-radius": "10px"
+    },
+    "immutable_zones": [
+      "header: title and short description",
+      "controls: URL input and Start Crawl button",
+      "feedback: loading/progress and error area",
+      "results: summary and grouped per-page structured results"
+    ],
+    "mutable_zones": [
+      "results content rendered from crawl.start pages array"
+    ]
+  }
+}
