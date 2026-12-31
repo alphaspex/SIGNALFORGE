@@ -9,21 +9,59 @@ UA = "TitanKronCrawler/1.0 (personal-use crawler)"
 MAX_PAGES, MAX_DEPTH, TIMEOUT = 50, 3, 10
 
 def _norm(url):
-    if not url or not isinstance(url, str):
+    try:
+        if not url or not isinstance(url, str):
+            return None
+        url = url.strip()
+        if not url or any(ord(c) <= 32 or ord(c) == 127 for c in url):
+            return None
+        p = urlparse(url)
+        if p.scheme.lower() not in ("http", "https") or not p.netloc or not p.hostname:
+            return None
+        host = p.hostname.lower()
+        port = p.port
+        netloc = host
+        if port and not ((p.scheme.lower() == "http" and port == 80) or (p.scheme.lower() == "https" and port == 443)):
+            netloc = f"{host}:{port}"
+        path = p.path or "/"
+        return urlunparse((p.scheme.lower(), netloc, path, p.params, p.query, ""))
+    except Exception:
         return None
-    url = url.strip()
-    if not url:
-        return None
-    p = urlparse(url)
-    if p.scheme not in ("http", "https") or not p.hostname:
-        return None
-    host = p.hostname.lower()
-    port = p.port
-    netloc = host
-    if port and not ((p.scheme == "http" and port == 80) or (p.scheme == "https" and port == 443)):
-        netloc = f"{host}:{port}"
-    path = p.path or "/"
-    return urlunparse((p.scheme.lower(), netloc, path, p.params, p.query, ""))
+
+def _validate(raw):
+    # Returns (start_url_for_response, reason_or_None, normalized_or_None)
+    if raw is None:
+        return None, "missing URL", None
+    if not isinstance(raw, str):
+        return None, "URL must be a string", None
+    stripped = raw.strip()
+    if not stripped:
+        return None, "URL is empty", None
+    if any(ord(c) <= 32 or ord(c) == 127 for c in stripped):
+        return stripped, "URL contains whitespace or control characters", None
+    try:
+        p = urlparse(stripped)
+        scheme = p.scheme.lower()
+        host = p.hostname
+        port = p.port
+    except Exception as e:
+        return stripped, f"malformed URL ({e})", None
+    if scheme not in ("http", "https"):
+        return stripped, "scheme must be http or https", None
+    if not p.netloc or not host:
+        return stripped, "missing host", None
+    if not re.fullmatch(r"[A-Za-z0-9.\-:]+\.?", host) or host.startswith(".") or ".." in host or host.startswith("-"):
+        return stripped, "invalid host", None
+    try:
+        host.encode("idna")
+    except Exception:
+        return stripped, "invalid host", None
+    if port is not None and not (0 < port <= 65535):
+        return stripped, "invalid port", None
+    norm = _norm(stripped)
+    if not norm:
+        return stripped, "malformed URL", None
+    return stripped, None, norm
 
 def _host(url):
     try:
@@ -118,10 +156,13 @@ def _fetch(url, warnings):
     return None, None, ""
 
 def handle(inputs, transport):
-    raw = (inputs or {}).get("url") or ""
-    start = _norm(raw)
-    if not start:
-        return {"success": False, "page_count": 0, "pages": [], "warnings": [], "error": f"Invalid URL: {raw!r} (require http/https URL with host)", "start_url": raw if isinstance(raw, str) else None}
+    try:
+        raw = (inputs or {}).get("url") if isinstance(inputs, dict) else None
+    except Exception:
+        raw = None
+    start_url_resp, reason, start = _validate(raw)
+    if reason or not start:
+        return {"success": False, "page_count": 0, "pages": [], "warnings": [], "error": f"Invalid URL: {reason or 'malformed URL'}", "start_url": start_url_resp}
     warnings = []; pages = []; seen = {start}; host = _host(start)
     # robots.txt
     rp = RobotFileParser(); rp.set_url(urljoin(start, "/robots.txt"))
