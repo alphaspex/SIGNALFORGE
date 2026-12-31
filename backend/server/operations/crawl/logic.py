@@ -29,40 +29,35 @@ def _norm(url):
         return None
 
 def _validate(raw):
-    # Returns (start_url_for_response, reason_or_None, normalized_or_None)
-    if raw is None:
-        return None, "missing URL", None
-    if not isinstance(raw, str):
-        return None, "URL must be a string", None
-    stripped = raw.strip()
-    if not stripped:
-        return None, "URL is empty", None
-    if any(ord(c) <= 32 or ord(c) == 127 for c in stripped):
-        return stripped, "URL contains whitespace or control characters", None
+    if not isinstance(raw, str) or raw.strip() == "":
+        return None, "url is missing or empty", None
+    url = raw.strip()
+    if any(ord(c) <= 32 or ord(c) == 127 for c in url):
+        return url, "url contains spaces or control characters", None
     try:
-        p = urlparse(stripped)
-        scheme = p.scheme.lower()
+        p = urlparse(url)
+    except Exception:
+        return url, "url is malformed", None
+    scheme = (p.scheme or "").lower()
+    if scheme == "":
+        return url, "url is missing scheme", None
+    if scheme not in ("http", "https"):
+        return url, "url scheme must be http or https", None
+    if not p.netloc:
+        return url, "url is missing host", None
+    try:
         host = p.hostname
         port = p.port
-    except Exception as e:
-        return stripped, f"malformed URL ({e})", None
-    if scheme not in ("http", "https"):
-        return stripped, "scheme must be http or https", None
-    if not p.netloc or not host:
-        return stripped, "missing host", None
-    labels = host.rstrip(".").split(".")
-    if not re.fullmatch(r"[A-Za-z0-9.\-:]+\.?", host) or host.startswith(".") or ".." in host or any(not l or l.startswith("-") or l.endswith("-") for l in labels):
-        return stripped, "invalid host", None
-    try:
-        host.encode("idna")
     except Exception:
-        return stripped, "invalid host", None
-    if port is not None and not (0 < port <= 65535):
-        return stripped, "invalid port", None
-    norm = _norm(stripped)
+        return url, "url is malformed", None
+    if not host:
+        return url, "url is missing host", None
+    if not host.strip() or any(ord(c) <= 32 or ord(c) == 127 for c in host):
+        return url, "url is malformed", None
+    norm = _norm(url)
     if not norm:
-        return stripped, "malformed URL", None
-    return stripped, None, norm
+        return url, "url is malformed", None
+    return url, None, norm
 
 def _host(url):
     try:
@@ -161,10 +156,12 @@ def handle(inputs, transport):
         raw = (inputs or {}).get("url") if isinstance(inputs, dict) else None
     except Exception:
         raw = None
-    start_url_resp, reason, start = _validate(raw)
+    try:
+        start_url_resp, reason, start = _validate(raw)
+    except Exception:
+        reason, start = "url is malformed", None
     if reason or not start:
-        msg = f"Invalid URL: {reason or 'malformed URL'}"
-        return {"success": False, "error": msg, "start_url": None, "page_count": 0, "pages": [], "warnings": [msg]}
+        return {"success": False, "error": f"Invalid URL: {reason or 'url is malformed'}", "start_url": None, "pages": [], "page_count": 0, "warnings": []}
     warnings = []; pages = []; seen = {start}; host = _host(start)
     # robots.txt
     rp = RobotFileParser(); rp.set_url(urljoin(start, "/robots.txt"))
