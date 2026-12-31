@@ -43,14 +43,12 @@ def handle(inputs, transport):
             conn.commit()
             return {"comment": dict(row) if row else {}}
         if action == "list_comments":
-            limit = inputs.get("limit") or 100
-            offset = inputs.get("offset") or 0
             try:
-                limit = max(1, int(limit))
+                limit = max(1, int(inputs.get("limit") or 100))
             except Exception:
                 limit = 100
             try:
-                offset = max(0, int(offset))
+                offset = max(0, int(inputs.get("offset") or 0))
             except Exception:
                 offset = 0
             cur.execute(

@@ -37,6 +37,10 @@
         "comment": "",
         "payload": {}
       },
+      "auth-changed": {
+        "comment": "",
+        "payload": {}
+      },
       "auth_logout": {
         "comment": "",
         "payload": {}

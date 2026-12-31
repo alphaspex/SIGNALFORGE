@@ -448,6 +448,8 @@
       "data": [],
       "db_calls": [
         "activity_log",
+        "issues",
+        "projects",
         "users"
       ],
       "inputs": {},

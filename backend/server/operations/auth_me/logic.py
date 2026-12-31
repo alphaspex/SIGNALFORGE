@@ -66,7 +66,7 @@ def _uid_from_token(token):
 
 
 def _resolve_user_id(transport):
-    for key in ("session", "current_user", "user", "auth"):
+    for key in ("session", "current_user", "user", "auth", "actor"):
         v = transport.get(key)
         if isinstance(v, dict):
             uid = v.get("user_id") or v.get("id") or v.get("sub")

@@ -1,4 +1,4 @@
-let projects=[], issues=[], selectedIssue=null, editingId=null, deletingId=null, view='kanban';
+let projects=[], issues=[], selectedIssue=null, editingId=null, deletingId=null, view='kanban', editingProjectId=null, deletingProjectId=null, deletingKind='issue';
 const $=id=>document.getElementById(id);
 const STATUSES=['backlog','in_progress','review','done'];
 function toast(msg){ try{ tk.emit('toast-show',{message:msg}); }catch(e){} const t=$('toast'); if(t){ t.textContent=msg; } }
@@ -112,14 +112,22 @@ $('projectSelect').addEventListener('change',async e=>{
   tk.emit('project_selected',{id:e.target.value});
   await loadIssues();
 });
-$('btnNewProject').addEventListener('click',()=>{ tk.emit('open_create_project',{}); openModal('projectModal'); });
+$('btnNewProject').addEventListener('click',()=>{ editingProjectId=null; $('projKey').value=''; $('projName').value=''; $('projDesc').value=''; tk.emit('open_create_project',{}); openModal('projectModal'); });
+const btnEditProj=document.createElement('button'); btnEditProj.textContent='Edit Project'; btnEditProj.addEventListener('click',()=>{ const p=projects.find(x=>String(x.id)===String($('projectSelect').value)); if(!p) return; editingProjectId=p.id; $('projKey').value=p.key||''; $('projName').value=p.name||''; $('projDesc').value=p.description||''; openModal('projectModal'); }); $('btnNewProject').after(btnEditProj);
+const btnDelProj=document.createElement('button'); btnDelProj.textContent='Delete Project'; btnDelProj.addEventListener('click',()=>{ const id=$('projectSelect').value; if(!id) return; deletingKind='project'; deletingId=null; deletingProjectId=id; openModal('deleteModal'); }); btnEditProj.after(btnDelProj);
 $('btnCloseProject').addEventListener('click',()=>closeModal('projectModal'));
 $('btnSaveProject').addEventListener('click',async()=>{
-  const res=await tk.call('projects_create',{key:$('projKey').value.trim(),name:$('projName').value.trim(),description:$('projDesc').value.trim()});
-  if(!res.ok){ toast('Create project failed'); return; }
-  closeModal('projectModal'); toast('Project created');
+  const payload={key:$('projKey').value.trim(),name:$('projName').value.trim(),description:$('projDesc').value.trim()};
+  let res;
+  if(editingProjectId){ payload.id=editingProjectId; res=await tk.call('projects_update',payload); }
+  else { res=await tk.call('projects_create',payload); }
+  if(!res.ok){ toast('Save project failed'); return; }
+  closeModal('projectModal'); toast(editingProjectId?'Project updated':'Project created');
+  const savedId=editingProjectId;
+  editingProjectId=null;
   await loadProjects();
-  const p=res.data.project; if(p&&p.id){ $('projectSelect').value=p.id; tk.setState('selected_project_id',p.id); tk.emit('project-changed',{id:p.id}); }
+  const p=res.data.project; const pid=(p&&p.id)||savedId;
+  if(pid){ $('projectSelect').value=pid; tk.setState('selected_project_id',pid); tk.emit('project-changed',{id:pid}); }
   await loadIssues();
 });
 ['searchInput','statusFilter','priorityFilter'].forEach(id=>{
@@ -140,9 +148,15 @@ $('btnSaveIssue').addEventListener('click',async()=>{
 });
 $('btnCloseDrawer').addEventListener('click',()=>{ $('drawer').style.display='none'; tk.emit('close_drawer',{}); });
 $('btnEditIssue').addEventListener('click',()=>{ if(selectedIssue){ tk.emit('open_edit_issue',{id:selectedIssue.id}); openIssueModal(selectedIssue); } });
-$('btnDeleteIssue').addEventListener('click',()=>{ if(selectedIssue){ deletingId=selectedIssue.id; openModal('deleteModal'); } });
+$('btnDeleteIssue').addEventListener('click',()=>{ if(selectedIssue){ deletingKind='issue'; deletingProjectId=null; deletingId=selectedIssue.id; openModal('deleteModal'); } });
 $('btnCancelDelete').addEventListener('click',()=>closeModal('deleteModal'));
 $('btnConfirmDelete').addEventListener('click',async()=>{
+  if(deletingKind==='project'){
+    if(!deletingProjectId) return;
+    const res=await tk.call('projects_delete',{id:deletingProjectId});
+    if(!res.ok){ toast('Delete project failed'); return; }
+    closeModal('deleteModal'); const pid=deletingProjectId; deletingProjectId=null; deletingKind='issue'; toast('Project deleted'); tk.emit('project-changed',{id:pid}); await loadProjects(); await loadIssues(); return;
+  }
   if(!deletingId) return;
   const res=await tk.call('issues_delete',{id:deletingId});
   if(!res.ok){ toast('Delete failed'); return; }

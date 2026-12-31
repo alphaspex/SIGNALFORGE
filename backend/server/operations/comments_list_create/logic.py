@@ -24,20 +24,12 @@ def _user_id(inputs, transport):
     return None
 
 
-def _issue_id(inputs, transport):
-    v = inputs.get("issue_id")
-    if not v and isinstance(transport.get("params"), dict):
-        v = transport["params"].get("issue_id")
-    return str(v) if v else None
-
-
 def handle(inputs, transport):
     inputs = inputs or {}
     action = transport.get("action")
     user_id = _user_id(inputs, transport)
     if not user_id:
         return _err(401, "Authentication required")
-    # Verify user exists when db/users reports explicitly not found.
     try:
         res = transport["call_db"]("users", "get_user_by_id", {"id": user_id})
         if isinstance(res, dict) and "found" in res and not res.get("found"):
@@ -45,9 +37,12 @@ def handle(inputs, transport):
     except Exception:
         pass
 
-    issue_id = _issue_id(inputs, transport)
+    issue_id = inputs.get("issue_id")
+    if not issue_id and isinstance(transport.get("params"), dict):
+        issue_id = transport["params"].get("issue_id")
     if not issue_id:
         return _err(400, "issue_id is required")
+    issue_id = str(issue_id)
 
     try:
         res = transport["call_db"]("issues", "issues_get", {"id": issue_id})
@@ -59,8 +54,7 @@ def handle(inputs, transport):
 
     if action == "comments_list":
         res = transport["call_db"]("comments", "list_comments", {"issue_id": issue_id})
-        comments = res.get("comments", []) if isinstance(res, dict) else []
-        return {"comments": comments}
+        return {"comments": res.get("comments", []) if isinstance(res, dict) else []}
 
     if action == "comments_create":
         body = inputs.get("body")

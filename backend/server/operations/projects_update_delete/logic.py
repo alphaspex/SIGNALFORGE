@@ -3,17 +3,14 @@ def _err(status, msg):
 
 
 def _actor(inputs, transport):
-    headers = transport.get("headers") or {}
-    cookies = transport.get("cookies") or {}
-    for src in (inputs, headers, cookies):
+    for src in (inputs, transport.get("headers") or {}, transport.get("cookies") or {}):
         if isinstance(src, dict):
-            for k in ("actor_id", "user_id", "x-user-id", "x-actor-id", "created_by", "user-id", "actor-id"):
+            for k in ("actor_id", "user_id", "x-user-id", "x-actor-id", "created_by"):
                 if src.get(k):
                     return str(src.get(k))
-    if isinstance(headers, dict):
-        for k, v in headers.items():
-            if str(k).lower() in ("x-user-id", "x-actor-id", "user-id", "actor-id", "authorization") and v:
-                return str(v)
+            for k, v in src.items():
+                if str(k).lower() in ("x-user-id", "x-actor-id", "user-id", "actor-id") and v:
+                    return str(v)
     return None
 
 
@@ -50,6 +47,11 @@ def _get_old(transport, pid):
     return project
 
 
+def _is_conflict(e):
+    s = str(e).lower()
+    return any(x in s for x in ("unique", "duplicate", "conflict", "already exists", "23505"))
+
+
 def handle(inputs, transport):
     inputs = inputs or {}
     action = transport.get("action")
@@ -72,7 +74,7 @@ def handle(inputs, transport):
         try:
             res = transport["call_db"]("projects", "update", payload)
         except Exception as e:
-            return _err(400, str(e))
+            return _err(409, str(e)) if _is_conflict(e) else _err(400, str(e))
         project = res.get("project") if isinstance(res, dict) else res
         _log(transport, "project_updated", actor, pid, old, project)
         return {"project": project}
@@ -85,7 +87,7 @@ def handle(inputs, transport):
         try:
             res = transport["call_db"]("projects", "delete", {"id": pid})
         except Exception as e:
-            return _err(400, str(e))
+            return _err(409, str(e)) if _is_conflict(e) else _err(400, str(e))
         success = res.get("success", True) if isinstance(res, dict) else True
         _log(transport, "project_deleted", actor, pid, old, {})
         return {"id": pid, "success": bool(success)}

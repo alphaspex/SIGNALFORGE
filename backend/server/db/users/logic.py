@@ -25,6 +25,10 @@ def _init(cur):
         )
     """)
     cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email)")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()")
     _initialized = True
 
 

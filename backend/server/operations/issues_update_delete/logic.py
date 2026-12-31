@@ -20,7 +20,6 @@ def _actor(inputs, transport):
         for k in ("x-user-id", "x-user", "user-id", "user_id", "actor-id", "actor_id", "authorization"):
             if lower.get(k):
                 val = str(lower[k])
-                # Authorization may be "Bearer <id>" in tests; keep raw if no actor elsewhere
                 return val[7:].strip() if k == "authorization" and val.lower().startswith("bearer ") else val
     cookies = transport.get("cookies") or {}
     if isinstance(cookies, dict):
@@ -58,7 +57,6 @@ def handle(inputs, transport):
     if not issue_id:
         return _err(400, "id is required")
     issue_id = str(issue_id)
-
     try:
         old_res = transport["call_db"]("issues", "issues_get", {"id": issue_id})
     except Exception:
@@ -84,7 +82,6 @@ def handle(inputs, transport):
             return _err(400, "invalid status")
         if inputs.get("priority") is not None and str(inputs["priority"]).lower() not in valid_priority:
             return _err(400, "invalid priority")
-
         fields = ["assignee_id", "description", "priority", "project_id", "status", "title"]
         payload = {"id": issue_id}
         new_values, old_values = {}, {}
@@ -98,12 +95,8 @@ def handle(inputs, transport):
         except Exception as e:
             return _err(400, str(e) or "update failed")
         issue = (res or {}).get("issue") or {}
-        status_changed = "status" in new_values and str(new_values["status"]) != str(old.get("status"))
-        project_changed = "project_id" in new_values and str(new_values["project_id"]) != str(old.get("project_id"))
-        moved = status_changed or project_changed
-        log_action = "issue_moved" if moved else "issue_updated"
         project_id = new_values.get("project_id") or old.get("project_id") or issue.get("project_id")
-        _log(transport, log_action, actor, issue_id, project_id, old_values, new_values, "Issue moved" if moved else "Issue updated")
+        _log(transport, "issue_updated", actor, issue_id, project_id, old_values, new_values, "Issue updated")
         return {"issue": issue}
 
     return _err(400, "unknown action")

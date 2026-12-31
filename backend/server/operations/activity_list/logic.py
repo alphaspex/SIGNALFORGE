@@ -23,24 +23,48 @@ def handle(inputs, transport):
     activities = result.get("activities") or []
     total = result.get("total", len(activities))
 
-    cache = {}
-    for act in activities:
+    caches = {"users": {}, "projects": {}, "issues": {}}
+
+    def enrich(act):
         if not isinstance(act, dict):
-            continue
+            return
         actor_id = act.get("actor_id")
-        if not actor_id:
-            continue
-        if actor_id not in cache:
+        if actor_id and actor_id not in caches["users"]:
             try:
                 user = transport["call_db"]("users", "get_user_by_id", {"id": actor_id}) or {}
-                cache[actor_id] = user if user.get("found") else None
+                caches["users"][actor_id] = user if user.get("found") else None
             except Exception:
-                cache[actor_id] = None
-        user = cache[actor_id]
+                caches["users"][actor_id] = None
+        user = caches["users"].get(actor_id) if actor_id else None
         if user:
             if user.get("display_name"):
                 act["actor_display_name"] = user["display_name"]
             if user.get("email"):
                 act["actor_email"] = user["email"]
+
+        project_id = act.get("project_id")
+        if project_id and project_id not in caches["projects"]:
+            try:
+                res = transport["call_db"]("projects", "get", {"id": project_id}) or {}
+                caches["projects"][project_id] = res.get("project") or None
+            except Exception:
+                caches["projects"][project_id] = None
+        project = caches["projects"].get(project_id) if project_id else None
+        if project and project.get("name"):
+            act["project_name"] = project["name"]
+
+        issue_id = act.get("issue_id")
+        if issue_id and issue_id not in caches["issues"]:
+            try:
+                res = transport["call_db"]("issues", "issues_get", {"id": issue_id}) or {}
+                caches["issues"][issue_id] = res.get("issue") or None
+            except Exception:
+                caches["issues"][issue_id] = None
+        issue = caches["issues"].get(issue_id) if issue_id else None
+        if issue and issue.get("title"):
+            act["issue_title"] = issue["title"]
+
+    for act in activities:
+        enrich(act)
 
     return {"activities": activities, "total": int(total)}

@@ -30,7 +30,7 @@ function showTab(isLogin) {
 function onSuccess(user) {
   const u = user || {};
   tk.setState('current_user', u);
-  tk.emit('auth-changed', u);
+  tk.emit('auth-changed', { user: u });
   tk.emit('toast-show', { message: 'Welcome' });
   if (toast) toast.textContent = 'Welcome';
   tk.navigate('board');
@@ -68,7 +68,9 @@ signupForm.addEventListener('submit', async function (ev) {
   if (email.indexOf('@') < 0) { showError(signupError, 'Enter a valid email.'); return; }
   if (password.length < 6) { showError(signupError, 'Password must be at least 6 characters.'); return; }
   showError(signupError, '');
-  const res = await tk.call('auth_register', { display_name: display_name, email: email, password: password });
+  const payload = { email: email, password: password };
+  if (display_name) payload.display_name = display_name;
+  const res = await tk.call('auth_register', payload);
   if (res && res.ok) { onSuccess(res.data && res.data.user); }
   else { const m = errMsg(res, 'Signup failed.'); showError(signupError, m); tk.emit('toast-show', { message: m }); }
 });

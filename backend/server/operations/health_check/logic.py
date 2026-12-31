@@ -1,10 +1,11 @@
 import os
 import psycopg2
+from psycopg2.extras import RealDictCursor
 
 
 def handle(inputs, transport):
     try:
-        conn = psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=5)
+        conn = psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=5, cursor_factory=RealDictCursor)
         try:
             cur = conn.cursor()
             try:
@@ -18,5 +19,5 @@ def handle(inputs, transport):
     except Exception:
         return {
             'status': 'error',
-            '_response': {'status': 500, 'body': {'status': 'error'}, 'headers': {}, 'cookies': []},
+            '_response': {'status': 503, 'body': {'status': 'error'}, 'headers': {}, 'cookies': []},
         }

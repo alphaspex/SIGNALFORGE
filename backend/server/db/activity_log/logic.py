@@ -11,8 +11,8 @@ def _init(cur):
         CREATE TABLE IF NOT EXISTS activity_log (
             id TEXT PRIMARY KEY,
             actor_id TEXT,
-            action TEXT NOT NULL,
-            entity_type TEXT NOT NULL,
+            action TEXT NOT NULL DEFAULT '',
+            entity_type TEXT NOT NULL DEFAULT '',
             entity_id TEXT,
             project_id TEXT,
             issue_id TEXT,
@@ -22,9 +22,19 @@ def _init(cur):
             created_at TIMESTAMPTZ DEFAULT now()
         )
     """)
+    for col, ddl in [
+        ("actor_id", "TEXT"), ("action", "TEXT NOT NULL DEFAULT ''"),
+        ("entity_type", "TEXT NOT NULL DEFAULT ''"), ("entity_id", "TEXT"),
+        ("project_id", "TEXT"), ("issue_id", "TEXT"),
+        ("old_values", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
+        ("new_values", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
+        ("details", "TEXT DEFAULT ''"), ("created_at", "TIMESTAMPTZ DEFAULT now()"),
+    ]:
+        cur.execute(f"ALTER TABLE activity_log ADD COLUMN IF NOT EXISTS {col} {ddl}")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_actor_id ON activity_log(actor_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_entity ON activity_log(entity_type, entity_id)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_project_id ON activity_log(project_id)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_issue_id ON activity_log(issue_id)")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_entity ON activity_log(entity_type, entity_id)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_created_at ON activity_log(created_at DESC)")
 
 def _row(r):
@@ -56,16 +66,20 @@ def handle(inputs, transport):
         action = i_action
     else:
         action = t_action or i_action
+    # inputs.action is the data/filter value when transport carries routing;
+    # only treat it as routing duplicate when there is no transport action.
+    data_action = i_action
+    if not t_action and data_action == action:
+        data_action = ""
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             _init(cur)
             if action == "create_activity":
-                field_action = i_action if i_action != action else ""
                 cur.execute("""
                     INSERT INTO activity_log (id, actor_id, action, entity_type, entity_id, project_id, issue_id, old_values, new_values, details)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *
-                """, (str(uuid.uuid4()), inputs.get("actor_id"), field_action, inputs.get("entity_type") or "", inputs.get("entity_id"), inputs.get("project_id"), inputs.get("issue_id"), psycopg2.extras.Json(inputs.get("old_values") or {}), psycopg2.extras.Json(inputs.get("new_values") or {}), inputs.get("details") or ""))
+                """, (str(uuid.uuid4()), inputs.get("actor_id"), data_action or "", inputs.get("entity_type") or "", inputs.get("entity_id"), inputs.get("project_id"), inputs.get("issue_id"), psycopg2.extras.Json(inputs.get("old_values") or {}), psycopg2.extras.Json(inputs.get("new_values") or {}), inputs.get("details") or ""))
                 row = _row(cur.fetchone())
                 conn.commit()
                 return row
@@ -76,10 +90,9 @@ def handle(inputs, transport):
                 return row or _empty(inputs.get("id") or "")
             if action == "list_activity":
                 clauses, params = [], []
-                for key in ("action", "actor_id", "entity_id", "entity_type", "issue_id", "project_id"):
-                    val = inputs.get(key)
-                    if key == "action" and val == action:
-                        continue
+                filters = {k: inputs.get(k) for k in ("actor_id", "entity_id", "entity_type", "issue_id", "project_id")}
+                filters["action"] = data_action or None
+                for key, val in filters.items():
                     if val is not None:
                         clauses.append(f"{key}=%s")
                         params.append(val)

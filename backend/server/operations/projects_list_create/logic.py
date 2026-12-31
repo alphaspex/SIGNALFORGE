@@ -37,7 +37,7 @@ def handle(inputs, transport):
         payload = {}
         if search:
             payload["search"] = str(search).strip()
-        res = transport["call_db"]("projects", "list", payload)
+        res = transport["call_db"]("projects", "list", payload) or {}
         projects = res.get("projects", []) if isinstance(res, dict) else []
         count = res.get("count", len(projects)) if isinstance(res, dict) else len(projects)
         return {"count": int(count), "projects": projects}
@@ -52,31 +52,34 @@ def handle(inputs, transport):
             return _err(400, "name is required")
         if not key:
             return _err(400, "key is required")
-        # Validate unique key (case-insensitive) via list search
         try:
-            existing = transport["call_db"]("projects", "list", {"search": key})
+            existing = transport["call_db"]("projects", "list", {"search": key}) or {}
             for p in (existing.get("projects") or []):
                 if str(p.get("key") or "").strip().lower() == key.lower():
                     return _err(409, "Project key already exists")
         except Exception:
             pass
-        payload = {"key": key, "name": name}
+        payload = {"key": key, "name": name, "created_by": actor_id}
         if description is not None:
             payload["description"] = description
-        if actor_id:
-            payload["created_by"] = actor_id
-        res = transport["call_db"]("projects", "create", payload)
+        try:
+            res = transport["call_db"]("projects", "create", payload) or {}
+        except Exception as e:
+            msg = str(e).lower()
+            if "unique" in msg or "duplicate" in msg or "already exists" in msg or "key" in msg:
+                return _err(409, "Project key already exists")
+            raise
         project = res.get("project") if isinstance(res, dict) else res
         if not isinstance(project, dict):
             project = {}
-        pid = project.get("id")
+        pid = str(project["id"]) if project.get("id") else None
         try:
             transport["call_db"]("activity_log", "create_activity", {
                 "actor_id": actor_id,
                 "action": "project_created",
                 "entity_type": "project",
-                "entity_id": str(pid) if pid else None,
-                "project_id": str(pid) if pid else None,
+                "entity_id": pid,
+                "project_id": pid,
                 "old_values": {},
                 "new_values": project,
             })

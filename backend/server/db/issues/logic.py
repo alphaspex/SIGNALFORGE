@@ -22,8 +22,11 @@ def _init(cur):
     except Exception:
         cur.connection.rollback()
         cur.execute(f"CREATE TABLE IF NOT EXISTS issues ({cols})")
+    for col, ddl in (("project_id", "TEXT"), ("title", "TEXT"), ("description", "TEXT"), ("status", "TEXT DEFAULT 'backlog'"), ("priority", "TEXT DEFAULT 'medium'"), ("assignee_id", "TEXT"), ("created_by", "TEXT"), ("created_at", "TIMESTAMPTZ DEFAULT now()"), ("updated_at", "TIMESTAMPTZ DEFAULT now()")):
+        cur.execute(f"ALTER TABLE issues ADD COLUMN IF NOT EXISTS {col} {ddl}")
     for c in ("project_id", "status", "priority", "assignee_id"):
         cur.execute(f"CREATE INDEX IF NOT EXISTS idx_issues_{c} ON issues({c})")
+    cur.connection.commit()
     _ready = True
 
 def handle(inputs, transport):
